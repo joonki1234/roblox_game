@@ -27,6 +27,9 @@ local sigTrackVolume = 0.4
 local mixBgm: NumberValue
 local mixSig: NumberValue
 local mixDuck: NumberValue
+local lobbySound: Sound? = nil
+local mixLobby: NumberValue? = nil
+local lobbyMode = false
 local duckToken = 0
 local sigToken = 0
 local lastHornAt = -math.huge
@@ -35,6 +38,11 @@ local function apply()
 	local master = Audio.MasterVolume
 	bgm.Volume = Audio.Bgm.Volume * master * mixBgm.Value * mixDuck.Value
 	sigSound.Volume = sigTrackVolume * master * mixSig.Value * mixDuck.Value
+	local lobby = lobbySound
+	local lobbyMix = mixLobby
+	if lobby and lobbyMix then
+		lobby.Volume = (Config.Assets.SoundVolumes.LobbyBgm or 0.25) * master * lobbyMix.Value
+	end
 end
 
 local function newMix(name: string, value: number): NumberValue
@@ -99,9 +107,41 @@ function StudioSoundController.Init()
 	mixBgm = newMix("MixBgm", 1)
 	mixSig = newMix("MixSig", 0)
 	mixDuck = newMix("MixDuck", 1)
+	local lobbyId = Config.Assets.Sounds.LobbyBgm
+	if typeof(lobbyId) == "string" and lobbyId ~= "" then
+		lobbySound = newSound("LobbyBGM", lobbyId, true)
+		mixLobby = newMix("MixLobby", 0)
+	end
 	apply()
 	if Audio.Bgm.SoundId ~= "" then
 		bgm:Play()
+	end
+end
+
+-- 로비 화면: 스튜디오 클럽 BGM을 내리고 로비 BGM으로 크로스페이드 (방송 입장 시 반대로)
+function StudioSoundController.SetLobbyMode(on: boolean)
+	if not started or lobbyMode == on then
+		return
+	end
+	lobbyMode = on
+	local fade = 1.2
+	tweenTo(mixBgm, if on then 0 else 1, fade)
+	local lobby = lobbySound
+	local lobbyMix = mixLobby
+	if lobby and lobbyMix then
+		if on then
+			if not lobby.IsPlaying then
+				lobby:Play()
+			end
+			tweenTo(lobbyMix, 1, fade)
+		else
+			local tween = tweenTo(lobbyMix, 0, fade)
+			tween.Completed:Once(function()
+				if not lobbyMode then
+					lobby:Pause()
+				end
+			end)
+		end
 	end
 end
 
@@ -199,7 +239,7 @@ end
 function StudioSoundController.StopSigMusic()
 	sigToken += 1
 	local token = sigToken
-	tweenTo(mixBgm, 1, Audio.SigFadeOut)
+	tweenTo(mixBgm, if lobbyMode then 0 else 1, Audio.SigFadeOut)
 	local tween = tweenTo(mixSig, 0, Audio.SigFadeOut)
 	tween.Completed:Once(function()
 		if token == sigToken then

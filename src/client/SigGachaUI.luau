@@ -1,7 +1,8 @@
 --!strict
 -- src/client/SigGachaUI.luau
 -- 시그 가챠 · 보유 시그 · 대표 시그 장착 UI (클라이언트 전용, 추첨·차감·장착 판정은 서버 SigGachaService).
---  - 화면 오른쪽 위 [🎰 시그 뽑기] 버튼 -> 가운데 패널
+--  - 로비 메뉴 [시그 가챠 & 장착] / 방송 HUD 아이콘 -> ClientState.Do("OpenGacha") -> 가운데 패널
+--  - 뽑기권(GachaTickets)이 있으면 먼저 쓰고, 없으면 코인으로 뽑는다 (서버 판정)
 --  - 패널: 보유 코인, 확률표, 장착 시그와 등급 혜택, [1회 뽑기] / [10회 뽑기], 뽑기 결과 카드, 보유 시그 목록 + [장착]
 --  - 요청은 Remotes.Functions.SigGacha(RemoteFunction)로 보내고, 서버가 돌려준 인벤토리 스냅샷으로 화면을 다시 그린다.
 
@@ -13,6 +14,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local SigCatalog = require(Shared:WaitForChild("SigCatalog"))
+local UIKit = require(script.Parent:WaitForChild("UIKit"))
+local ClientState = require(script.Parent:WaitForChild("ClientState"))
 
 local SigGachaUI = {}
 
@@ -28,13 +31,13 @@ type Snapshot = {
 	Inventory: { [string]: number },
 	Equipped: string,
 	Coins: number,
+	Tickets: number,
 }
 
 local player = Players.LocalPlayer
 local started = false
 local gachaRemote: RemoteFunction
 local gui: ScreenGui
-local openButton: TextButton
 local panel: Frame
 local coinsLabel: TextLabel
 local equippedLabel: TextLabel
@@ -263,7 +266,7 @@ end
 
 local function render(snapshot: Snapshot, keepResults: boolean)
 	lastSnapshot = snapshot
-	coinsLabel.Text = ("💰 %d 코인"):format(snapshot.Coins)
+	coinsLabel.Text = ("💰 %s 코인 · 🎟 %d장"):format(UIKit.Comma(snapshot.Coins), snapshot.Tickets)
 	renderEquipped(snapshot)
 	renderInventory(snapshot)
 	if not keepResults then
@@ -282,6 +285,7 @@ local function toSnapshot(raw: any): Snapshot?
 		Inventory = raw.Inventory,
 		Equipped = tostring(raw.Equipped or ""),
 		Coins = tonumber(raw.Coins) or 0,
+		Tickets = tonumber(raw.Tickets) or 0,
 	}
 end
 
@@ -294,21 +298,23 @@ local function build()
 	gui.Name = "SigGachaUI"
 	gui.ResetOnSpawn = false
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.DisplayOrder = 60 -- 로비(40)·방송 HUD 위에 뜬다
+	gui.IgnoreGuiInset = true
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	openButton = button(
-		gui,
-		"OpenGacha",
-		"🎰 시그 뽑기",
-		UDim2.fromScale(0.985, 0.12),
-		UDim2.fromScale(0.16, 0.065),
-		Color3.fromRGB(150, 60, 220)
-	)
-	openButton.AnchorPoint = Vector2.new(1, 0)
-	stroke(openButton, Color3.fromRGB(255, 210, 80), 2)
-	local minSize = Instance.new("UISizeConstraint")
-	minSize.MinSize = Vector2.new(150, 40)
-	minSize.Parent = openButton
+	-- 패널 뒤 어두운 막 (클릭 시 닫힘)
+	local shade = Instance.new("TextButton")
+	shade.Name = "Shade"
+	shade.Text = ""
+	shade.AutoButtonColor = false
+	shade.Size = UDim2.fromScale(1, 1)
+	shade.BackgroundColor3 = Color3.new(0, 0, 0)
+	shade.BackgroundTransparency = 0.45
+	shade.Visible = false
+	shade.Parent = gui
+	shade.Activated:Connect(function()
+		SigGachaUI.Close()
+	end)
 
 	panel = Instance.new("Frame")
 	panel.Name = "Panel"
@@ -321,6 +327,12 @@ local function build()
 	panel.Parent = gui
 	corner(panel, 0.03)
 	stroke(panel, Color3.fromRGB(190, 90, 255), 2)
+	local bg = UIKit.Image(panel, { Name = "Bg", Image = "GachaBackground", Transparency = 0.78, Fallback = { PANEL } })
+	bg.ZIndex = 0
+	UIKit.Corner(bg, 0.03)
+	panel:GetPropertyChangedSignal("Visible"):Connect(function()
+		shade.Visible = panel.Visible
+	end)
 	local aspect = Instance.new("UIAspectRatioConstraint")
 	aspect.AspectRatio = 1.35
 	aspect.Parent = panel
@@ -331,7 +343,7 @@ local function build()
 	coinsLabel.TextXAlignment = Enum.TextXAlignment.Right
 	local close = button(panel, "Close", "X", UDim2.fromScale(0.9, 0.015), UDim2.fromScale(0.08, 0.07), Color3.fromRGB(170, 50, 70))
 	close.Activated:Connect(function()
-		panel.Visible = false
+		SigGachaUI.Close()
 	end)
 
 	local rates = label(panel, "Rates", ratesText(), UDim2.fromScale(0.03, 0.09), UDim2.fromScale(0.94, 0.035), Color3.fromRGB(190, 185, 210))
@@ -346,7 +358,7 @@ local function build()
 	roll1Button = button(
 		panel,
 		"Roll1",
-		("1회 뽑기 (%d코인)"):format(Gacha.SingleCost),
+		("1회 뽑기 (🎟1장 또는 %d코인)"):format(Gacha.SingleCost),
 		UDim2.fromScale(0.03, 0.24),
 		UDim2.fromScale(0.45, 0.08),
 		Color3.fromRGB(70, 110, 220)
@@ -354,7 +366,7 @@ local function build()
 	roll10Button = button(
 		panel,
 		"Roll10",
-		("10회 뽑기 (%d코인)"):format(Gacha.TenCost),
+		("10회 뽑기 (🎟10장 또는 %d코인)"):format(Gacha.TenCost),
 		UDim2.fromScale(0.52, 0.24),
 		UDim2.fromScale(0.45, 0.08),
 		Color3.fromRGB(200, 70, 170)
@@ -407,18 +419,56 @@ local function build()
 	pad.PaddingTop = UDim.new(0, 4)
 	pad.PaddingBottom = UDim.new(0, 4)
 	pad.Parent = inventoryList
-
-	openButton.Activated:Connect(function()
-		panel.Visible = not panel.Visible
-		if panel.Visible then
-			SigGachaUI.Request("Get", nil)
-		end
-	end)
 end
 
 -- ============================================================
 -- Public API
 -- ============================================================
+
+function SigGachaUI.Open()
+	if not panel then
+		return
+	end
+	if not panel.Visible then
+		UIKit.PlaySound("PanelOpen")
+	end
+	panel.Visible = true
+	SigGachaUI.Request("Get", nil)
+end
+
+function SigGachaUI.Close()
+	if panel and panel.Visible then
+		UIKit.PlaySound("PanelClose")
+		panel.Visible = false
+	end
+end
+
+-- 뽑기 결과 등급에 맞춘 효과음·화면 효과 (드럼롤 -> 리빌)
+local function playRevealFx(snapshot: Snapshot)
+	local results = snapshot.Results
+	if not results then
+		return
+	end
+	local best = "Common"
+	local order = { Common = 1, Rare = 2, Epic = 3, Mythic = 4 }
+	for _, r in results do
+		local def = SigCatalog.Get(r.Id)
+		if def and (order[def.Rarity] or 0) > (order[best] or 0) then
+			best = def.Rarity
+		end
+	end
+	UIKit.StopSound("DrumRoll")
+	if best == "Mythic" then
+		UIKit.PlaySound("MythicReveal")
+		UIKit.Burst(panel, "Firework", 18, Vector2.new(0.5, 0.5), { Color3.fromRGB(255, 80, 200), Color3.fromRGB(255, 220, 90), Color3.fromRGB(120, 220, 255) })
+	elseif best == "Epic" then
+		UIKit.PlaySound("Reveal")
+		UIKit.Burst(panel, "StarBurst", 12, Vector2.new(0.5, 0.5), { Color3.fromRGB(190, 110, 255), Color3.fromRGB(255, 220, 90) })
+	else
+		UIKit.PlaySound("Reveal")
+		UIKit.Burst(panel, "Sparkle", 8, Vector2.new(0.5, 0.5), nil)
+	end
+end
 
 -- 서버에 요청하고 결과로 화면을 갱신한다.
 function SigGachaUI.Request(action: string, sigId: string?)
@@ -428,6 +478,10 @@ function SigGachaUI.Request(action: string, sigId: string?)
 	busy = true
 	roll1Button.AutoButtonColor = false
 	roll10Button.AutoButtonColor = false
+	local isRollAction = action == "Roll1" or action == "Roll10"
+	if isRollAction then
+		UIKit.PlaySound("DrumRoll")
+	end
 	task.spawn(function()
 		local ok, raw = pcall(function()
 			return gachaRemote:InvokeServer(action, sigId)
@@ -436,17 +490,26 @@ function SigGachaUI.Request(action: string, sigId: string?)
 		roll1Button.AutoButtonColor = true
 		roll10Button.AutoButtonColor = true
 		if not ok then
+			UIKit.StopSound("DrumRoll")
 			showMessage("서버 응답이 없어요. 잠시 후 다시 시도해 주세요.", true)
 			return
 		end
 		local snapshot = toSnapshot(raw)
 		if not snapshot then
+			UIKit.StopSound("DrumRoll")
 			showMessage(if typeof(raw) == "table" and typeof(raw.Message) == "string" then raw.Message else "요청 실패", true)
 			return
 		end
 		local isRoll = action == "Roll1" or action == "Roll10"
 		-- 장착/조회는 직전 뽑기 결과 카드를 유지한다
 		render(snapshot, not (isRoll and snapshot.Ok))
+		if isRoll then
+			if snapshot.Ok then
+				playRevealFx(snapshot)
+			else
+				UIKit.StopSound("DrumRoll")
+			end
+		end
 		if snapshot.Message then
 			showMessage(snapshot.Message, not snapshot.Ok)
 		elseif isRoll and snapshot.Ok then
@@ -464,6 +527,10 @@ function SigGachaUI.Init()
 	started = true
 	gachaRemote = Remotes.GetFunction(Remotes.Functions.SigGacha)
 	build()
+	ClientState.Register("OpenGacha", SigGachaUI.Open)
+	ClientState.Changed:Connect(function()
+		SigGachaUI.Close()
+	end)
 
 	-- 코인이 바뀌면 열린 패널의 잔액도 갱신
 	task.spawn(function()
@@ -471,11 +538,11 @@ function SigGachaUI.Init()
 		local coins = stats and stats:WaitForChild(Config.Economy.CoinStatName, 30)
 		if coins and coins:IsA("NumberValue") then
 			coins.Changed:Connect(function(value: number)
-				coinsLabel.Text = ("💰 %d 코인"):format(value)
 				local snap = lastSnapshot
 				if snap then
 					snap.Coins = value
 				end
+				coinsLabel.Text = ("💰 %s 코인 · 🎟 %d장"):format(UIKit.Comma(value), if snap then snap.Tickets else 0)
 			end)
 		end
 	end)

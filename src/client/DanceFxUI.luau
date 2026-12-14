@@ -10,6 +10,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local CollectionService = game:GetService("CollectionService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
@@ -286,9 +287,9 @@ local function buildHud()
 
 	local box = Instance.new("Frame")
 	box.Name = "LevelBox"
-	box.AnchorPoint = Vector2.new(1, 0)
-	box.Position = UDim2.fromScale(0.985, 0.2)
-	box.Size = UDim2.fromScale(0.16, 0.065)
+	box.AnchorPoint = Vector2.new(0, 0)
+	box.Position = UDim2.fromScale(0.01, 0.6) -- 방송 HUD 왼쪽 카메라 버튼 열 아래 (오른쪽은 채팅·순위 패널)
+	box.Size = UDim2.fromScale(0.12, 0.06)
 	box.BackgroundColor3 = Color3.fromRGB(18, 12, 28)
 	box.BackgroundTransparency = 0.15
 	box.Parent = hudGui
@@ -400,6 +401,36 @@ function DanceFxUI.Init()
 
 	Remotes.GetEvent(Remotes.Names.DanceFx).OnClientEvent:Connect(onDanceFx)
 	RunService.RenderStepped:Connect(updateAuras)
+
+	-- 무지개 네온 머리띠 (서버 ItemService가 "RainbowCosmetic" 태그 + RainbowOffset 속성을 붙인다): 로컬에서 색 순환
+	local rainbowParts: { [BasePart]: number } = {}
+	local function addRainbow(inst: Instance)
+		if inst:IsA("BasePart") then
+			local offset = inst:GetAttribute("RainbowOffset")
+			rainbowParts[inst] = if typeof(offset) == "number" then offset else 0
+		end
+	end
+	for _, inst in CollectionService:GetTagged("RainbowCosmetic") do
+		addRainbow(inst)
+	end
+	CollectionService:GetInstanceAddedSignal("RainbowCosmetic"):Connect(addRainbow)
+	CollectionService:GetInstanceRemovedSignal("RainbowCosmetic"):Connect(function(inst)
+		if inst:IsA("BasePart") then
+			rainbowParts[inst] = nil
+		end
+	end)
+	local rainbowAccum = 0
+	RunService.Heartbeat:Connect(function(dt)
+		rainbowAccum += dt
+		if rainbowAccum < 1 / 20 then
+			return
+		end
+		rainbowAccum = 0
+		local t = os.clock() * 0.35
+		for part, offset in rainbowParts do
+			part.Color = Color3.fromHSV((t + offset) % 1, 0.85, 1)
+		end
+	end)
 end
 
 return DanceFxUI

@@ -76,6 +76,9 @@ local nextAmbientReaction = 0
 local accumulator = 0
 
 local rng = Random.new()
+local currentPattern = theme.Pattern -- 시그 전용 LED 패턴(SigPattern)이 있으면 덮어쓴다
+local channelMood: { Primary: Color3, Secondary: Color3, Tint: Color3 }? = nil -- 내가 고른 방송 채널 무드 (로컬)
+local CHANNEL_MOOD_WEIGHT = 0.55 -- 기본 테마에 채널 무드를 섞는 비율
 
 local function paletteOf(t: ThemeSpec): Palette
 	return {
@@ -283,12 +286,45 @@ end
 -- 테마 전환
 -- ============================================================
 
+local function colorAttr(name: string): Color3?
+	local v = ReplicatedStorage:GetAttribute(name)
+	return if typeof(v) == "Color3" then v else nil
+end
+
+-- 목표 팔레트: 시그 중이면 시그 전용 색(SigPrimary/SigSecondary), 평소에는 채널 무드를 섞은 기본 테마
+local function targetPalette(name: string, spec: ThemeSpec): Palette
+	local palette = paletteOf(spec)
+	if name ~= Themes.DefaultTheme then
+		local p1 = colorAttr(Attrs.SigPrimary)
+		local p2 = colorAttr(Attrs.SigSecondary)
+		if p1 then
+			palette.Primary = p1
+			palette.Accent = palette.Accent:Lerp(p1:Lerp(Color3.new(1, 1, 1), 0.35), 0.5)
+		end
+		if p2 then
+			palette.Secondary = p2
+		end
+	else
+		local mood = channelMood
+		if mood then
+			palette.Primary = palette.Primary:Lerp(mood.Primary, CHANNEL_MOOD_WEIGHT)
+			palette.Secondary = palette.Secondary:Lerp(mood.Secondary, CHANNEL_MOOD_WEIGHT)
+			palette.Tint = palette.Tint:Lerp(mood.Tint, CHANNEL_MOOD_WEIGHT)
+		end
+	end
+	return palette
+end
+
 local function applyTheme(name: string)
 	local nextTheme = Themes.Themes[name] or Themes.Themes[Themes.DefaultTheme]
 	local now = os.clock()
 	fromPalette = currentPalette(now) -- 블렌드 도중 바뀌어도 튀지 않게 현재 색에서 출발
-	toPalette = paletteOf(nextTheme)
+	toPalette = targetPalette(name, nextTheme)
 	blendStart = now
+	local sigPattern = ReplicatedStorage:GetAttribute(Attrs.SigPattern)
+	currentPattern = if name ~= Themes.DefaultTheme and typeof(sigPattern) == "string" and sigPattern ~= ""
+		then sigPattern
+		else nextTheme.Pattern
 	if name ~= themeName and name ~= Themes.DefaultTheme then
 		-- 시그 발동/등급 상승 순간 리액션 폭발
 		burstReactions(6, true)
@@ -316,7 +352,7 @@ end
 local function update(dt: number)
 	local now = os.clock()
 	local palette = currentPalette(now)
-	local pattern = theme.Pattern
+	local pattern = currentPattern
 	local fx = if themeName ~= Themes.DefaultTheme then boost else 1
 	if fx > 1 then
 		-- 희귀 시그 ThemeBoost: 이퀄라이저·Bloom·스포트라이트를 조금 더 키운다 (Bloom은 눈부심 완화 상한 1 안에서)
@@ -428,6 +464,27 @@ end
 -- ============================================================
 -- Public API
 -- ============================================================
+
+-- 방송 채널(혼성/남자/여자) 무드: 평소 LED·색보정에 채널 색을 섞는다 (내 화면에서만, 서버 무대 테마는 그대로)
+function StudioLEDController.SetChannelMood(channelId: string)
+	local spec = nil
+	for _, ch in Config.Channels.List do
+		if ch.Id == channelId then
+			spec = ch
+		end
+	end
+	if spec then
+		channelMood = { Primary = spec.MoodPrimary, Secondary = spec.MoodSecondary, Tint = spec.MoodTint }
+	else
+		channelMood = nil
+	end
+	if started and themeName == Themes.DefaultTheme then
+		local now = os.clock()
+		fromPalette = currentPalette(now)
+		toPalette = targetPalette(themeName, theme)
+		blendStart = now
+	end
+end
 
 function StudioLEDController.Init()
 	if started then

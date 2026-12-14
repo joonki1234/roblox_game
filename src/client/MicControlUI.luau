@@ -198,14 +198,14 @@ local function build()
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	openButton = button(gui, "OpenMicPanel", "🎤 마이크 관리", UDim2.fromScale(0.015, 0.84), UDim2.fromScale(0.13, 0.06), Color3.fromRGB(120, 60, 180))
+	openButton = button(gui, "OpenMicPanel", "🎤 마이크 관리", UDim2.fromScale(0.01, 0.53), UDim2.fromScale(0.11, 0.05), Color3.fromRGB(120, 60, 180))
 	openButton.Visible = false
 	stroke(openButton, Color3.fromRGB(255, 205, 70), 2)
 
 	panel = Instance.new("Frame")
 	panel.Name = "MicPanel"
-	panel.Position = UDim2.fromScale(0.015, 0.34)
-	panel.Size = UDim2.fromScale(0.26, 0.48)
+	panel.Position = UDim2.fromScale(0.13, 0.16) -- 방송 HUD 카메라 버튼 열 오른쪽
+	panel.Size = UDim2.fromScale(0.24, 0.46)
 	panel.BackgroundColor3 = PANEL
 	panel.BackgroundTransparency = 0.08
 	panel.Visible = false
@@ -260,7 +260,7 @@ local function build()
 	badge = Instance.new("TextLabel")
 	badge.Name = "MutedBadge"
 	badge.AnchorPoint = Vector2.new(0.5, 1)
-	badge.Position = UDim2.fromScale(0.5, 0.97)
+	badge.Position = UDim2.fromScale(0.5, 0.78) -- 하단 방송 버튼 줄 위
 	badge.Size = UDim2.fromScale(0.2, 0.04)
 	badge.BackgroundColor3 = Mic.MutedColor:Lerp(Color3.new(0, 0, 0), 0.35)
 	badge.Font = Enum.Font.GothamBold

@@ -1,21 +1,23 @@
 --!strict
 -- src/client/init.client.luau
 -- 클라이언트 진입점.
---  - 서버 안내(Notify)를 기본 알림으로 표시
---  - StudioLEDController: 5면 LED 스튜디오 네온 루프 + 시그 등급별 테마 연출 재생
---  - StudioSoundController: 기본 클럽 BGM, 후원 덕킹·에어혼·빵빠레·전자음성, 시그 댄스 곡 크로스페이드
---  - DonationFeedUI: 후원 채팅 멘트 카드/배너, "앞으로 나가서 춤을 추세요!" 시그 출격 안내
---  - MicControlUI: 대표 전용 마이크 관리 패널, 음소거 알림
---  - SigGachaUI: 시그 뽑기(1회/10회)·보유 시그·대표 시그 장착 패널 (3단계)
---  - SigDanceController: 내 시그 턴에 장착 시그 전용 댄스 모션 재생 (3단계)
---  - DanceFxUI: 춤출 때 머리 위 +EXP/텐션/콤보/리액션 보너스 플로팅 텍스트, 댄스 레벨 HUD, 발밑 네온 오라 (3단계)
--- 퀵 채팅·CameraDirector는 이후 단계에서 추가한다.
+--  화면 흐름 (ClientState): Loading(로딩) -> Attendance(접속 보상) -> Lobby(3D 로비) -> Broadcast(방송 HUD)
+--   - 로비 [방송 입장 / 역할 선택]에서 채널(혼성/남자/여자)과 역할을 고른다.
+--     시청자 -> 바로 방송 HUD(AUTO 카메라) / 플레이어(BJ) -> 좌석 배치도(RoleSelectUI) -> 착석 후 방송 HUD(내 시점)
+--   - 방송 HUD [로비로]로 다시 로비, [역할 변경]으로 좌석 배치도
+--  모듈
+--  - StudioLEDController: 5면 LED 네온 루프 + 시그 등급/시그 전용 테마 + 채널 무드
+--  - StudioSoundController: 클럽 BGM·로비 BGM, 후원 덕킹·에어혼·빵빠레·전자음성, 시그 곡 크로스페이드
+--  - CameraDirector(+MultiCamView): AUTO 패닝·시그 비트 컷·고정 앵글·3분할 멀티캠 (카메라는 여기서만 제어)
+--  - LoadingScreen / AttendanceUI / LobbyUI / RoleSelectUI / BroadcastHUD(+BroadcastChat) / ShopUI / SigGachaUI
+--  - DonationFeedUI: 후원 멘트 카드/배너, 시그 출격 안내 · MicControlUI: 대표 마이크 관리
+--  - SigDanceController: 내 시그 턴 댄스 모션 · DanceFxUI: +EXP/텐션 플로팅, 댄스 레벨 HUD, 무지개 머리띠
 --
 -- 후원 -> 시그 출격 시퀀스 (DonationFx Kind="SigCall"):
 --   0s  BGM 덕킹 + 에어혼/빵빠레
 --   AnnounceDelay  전자음성 + 화면 중앙 후원 멘트, 퍼포머 화면/DanceFloor에 출격 안내
---   DanceCallSeconds  서버 SigTurn "Start" -> 시그 곡 크로스페이드 + 5면 LED 시그 테마(StudioLEDController)
---   SigTurn "End"  기본 클럽 BGM + 기본 LED 루프로 복귀
+--   DanceCallSeconds  서버 SigTurn "Start" -> 시그 곡 + 5면 LED 시그 테마 + AUTO 카메라 비트 추적 + HUD 시그 카드
+--   SigTurn "End"  기본 클럽 BGM + 기본 LED 루프 + AUTO 아이들 패닝으로 복귀
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,8 +25,16 @@ local StarterGui = game:GetService("StarterGui")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
+local ClientState = require(script:WaitForChild("ClientState"))
 local StudioLEDController = require(script:WaitForChild("StudioLEDController"))
 local StudioSoundController = require(script:WaitForChild("StudioSoundController"))
+local CameraDirector = require(script:WaitForChild("CameraDirector"))
+local LoadingScreen = require(script:WaitForChild("LoadingScreen"))
+local AttendanceUI = require(script:WaitForChild("AttendanceUI"))
+local LobbyUI = require(script:WaitForChild("LobbyUI"))
+local RoleSelectUI = require(script:WaitForChild("RoleSelectUI"))
+local BroadcastHUD = require(script:WaitForChild("BroadcastHUD"))
+local ShopUI = require(script:WaitForChild("ShopUI"))
 local DonationFeedUI = require(script:WaitForChild("DonationFeedUI"))
 local MicControlUI = require(script:WaitForChild("MicControlUI"))
 local SigGachaUI = require(script:WaitForChild("SigGachaUI"))
@@ -33,13 +43,61 @@ local DanceFxUI = require(script:WaitForChild("DanceFxUI"))
 
 local localPlayer = Players.LocalPlayer
 
+-- 로딩 화면을 가장 먼저 띄운다 (나머지 초기화는 로딩 뒤에서 진행)
+task.spawn(LoadingScreen.Run, function()
+	ClientState.Set("Attendance")
+	AttendanceUI.Open(function()
+		ClientState.Set("Lobby")
+	end)
+end)
+
 StudioLEDController.Init()
 StudioSoundController.Init()
+CameraDirector.Init()
+CameraDirector.SetMode("Lobby")
+StudioSoundController.SetLobbyMode(true)
+AttendanceUI.Init()
+LobbyUI.Init()
+RoleSelectUI.Init()
+BroadcastHUD.Init()
+ShopUI.Init()
 DonationFeedUI.Init()
 task.spawn(MicControlUI.Init) -- MicBoard 폴더를 기다리는 동안 다른 초기화를 막지 않는다
 task.spawn(SigGachaUI.Init) -- RemoteFunction을 기다리는 동안 다른 초기화를 막지 않는다
 SigDanceController.Init()
 task.spawn(DanceFxUI.Init)
+
+-- 화면 전환 동작 (모듈끼리 직접 require하지 않고 이름으로 호출)
+ClientState.Register("EnterBroadcast", function()
+	ClientState.Set("Broadcast")
+end)
+ClientState.Register("GoLobby", function()
+	ClientState.Set("Lobby")
+end)
+
+ClientState.Changed:Connect(function(screen: string)
+	if screen == "Broadcast" then
+		StudioSoundController.SetLobbyMode(false)
+		CameraDirector.ApplyRoleDefault(ClientState.GetRole())
+	else
+		StudioSoundController.SetLobbyMode(true)
+		CameraDirector.SetMode("Lobby")
+	end
+end)
+
+-- 역할이 바뀌면(대기열 착석·시청자 전환) 방송 중 기본 카메라도 맞춘다
+localPlayer:GetAttributeChangedSignal(Config.Role.Attribute):Connect(function()
+	if ClientState.Get() == "Broadcast" then
+		CameraDirector.ApplyRoleDefault(ClientState.GetRole())
+	end
+end)
+
+-- 채널 무드 (내 화면 LED 색·색보정에 채널 색을 섞는다)
+local function applyChannelMood()
+	StudioLEDController.SetChannelMood(ClientState.GetChannel())
+end
+localPlayer:GetAttributeChangedSignal(Config.Channels.Attribute):Connect(applyChannelMood)
+applyChannelMood()
 
 local notifyRemote = Remotes.GetEvent(Remotes.Names.Notify)
 local donationRemote = Remotes.GetEvent(Remotes.Names.DonationFx)
@@ -103,6 +161,7 @@ sigTurnRemote.OnClientEvent:Connect(function(phase: string, performer: Player?, 
 	local grade = if typeof(info) == "table" and typeof(info.Grade) == "string" then info.Grade else "Common"
 	local name = if typeof(performer) == "Instance" then performer.DisplayName else ""
 	SigDanceController.OnSigTurn(phase, performer, info)
+	CameraDirector.OnSigTurn(phase, performer, info)
 	if phase == "Start" then
 		StudioSoundController.StartSigMusic(grade)
 		DonationFeedUI.OnSigStart(name)

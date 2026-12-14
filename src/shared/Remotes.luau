@@ -26,7 +26,8 @@ Remotes.Names = {
 	-- Server -> Client: 댄스 EXP 플로팅 연출 (fx: { Player: Player, Kind: "Tick" | "Reaction" | "LevelUp",
 	--   Exp: number?, Tension: number?, Combo: number?, ComboUp: boolean?, Level: number? })
 	DanceFx = "DanceFx",
-	-- Server -> Client: 선물 연출 (fx: { Sender: string, SenderClub: string, Target: string, GiftId: string, Count: number })
+	-- Server -> Client: 선물 연출 (fx: { Sender: string, SenderChannel: string, Target: string, TargetPlayer: Player,
+--   GiftId: string, Count: number, Episode: number }). 선물은 별풍선을 옮기지 않고 텐션·하이프·보낸 사람 기여도만 올린다.
 	GiftFx = "GiftFx",
 	-- Server -> Client(1명): 참가 대기 순번이 돌아와 빈 좌석을 제안 (seatNumber: number, seconds: number)
 	--   수락은 SeatRequest("AcceptOffer"), 거절은 SeatRequest("DeclineOffer")

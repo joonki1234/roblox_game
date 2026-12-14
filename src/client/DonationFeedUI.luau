@@ -100,8 +100,8 @@ local function build()
 	feed.Name = "Feed"
 	feed.BackgroundTransparency = 1
 	feed.AnchorPoint = Vector2.new(0.5, 0)
-	feed.Position = UDim2.fromScale(0.5, 0.09)
-	feed.Size = UDim2.fromScale(0.36, 0.3)
+	feed.Position = UDim2.fromScale(0.5, 0.16) -- 방송 HUD 상단 LIVE·상태 배너 아래
+	feed.Size = UDim2.fromScale(0.36, 0.26)
 	feed.Parent = gui
 	local list = Instance.new("UIListLayout")
 	list.SortOrder = Enum.SortOrder.LayoutOrder
