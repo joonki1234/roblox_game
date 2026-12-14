@@ -14,7 +14,8 @@
 - **Sig Performance & Priority Queue:** 후원 발생 시 시그 등급(`Common`, `Rare`, `Epic`, `Mythic`)과 후원 규모에 따라 연출 우선순위를 판정하고, 큐/인터럽트 규칙에 따라 순차 또는 즉시 재생한다.
 - **Camera Director Separation:** 카메라 이동, 줌(FOV), 쉐이크(Camera Shake)는 반드시 `CameraDirector` 클라이언트 모듈을 통해서만 제어한다.
 - **Procedural & Safe UI:** 외부 `.rbxm` UI가 없어도 코드(`SurfaceGui`, `ScreenGui`)로 즉시 동작하게 구현하며, `UDim2.fromScale`, `UIStroke`, `UICorner`를 사용한다.
-- **Fallback Geometry:** `Workspace`에 `MainStage`, `DanceFloor`, `CenterThrone`, `LeftWingTable`, `RightWingTable`, `ExcelBoard`, `LeftScreen`, `RightScreen`, `PenaltyZone` 파트가 누락된 경우 서버 시작 시 기본 테스트 파트를 자동 생성해 즉시 `F5` 테스트가 가능하게 한다.
+- **Fallback Geometry:** `Workspace`에 `FloorLEDStage`, `MainStage`, `DanceFloor`, `CenterThrone`, `LeftWingTable`, `RightWingTable`, `BackLEDWall`, `ExcelBoard`, `LeftLEDWall`, `RightLEDWall`, `CeilingLEDRig`, `PenaltyZone` 파트가 누락된 경우 서버 시작 시 기본 테스트 파트를 자동 생성해 즉시 `F5` 테스트가 가능하게 한다. 장식(`StudioDecor`)과 방송 크루·통제실(`StudioCrew`)도 같은 이름 폴더가 없을 때만 코드로 만든다(Creator Store 에셋을 직접 배치하면 생성을 건너뜀).
+- **LED Theme Separation:** 무대 테마(등급) 결정은 서버 `StageThemeService`가 `ReplicatedStorage` Attribute로 알리고, LED 색·패턴·점멸·스포트라이트·Bloom 애니메이션은 클라이언트 `StudioLEDController`만 재생한다. 서버는 LED 파트에 CollectionService 태그(`Config.Studio.Tags`)만 붙인다.
 
 ## 3. Workflow Instructions
 - 한 번에 전체 시스템을 구현하지 말고, 요청받은 단일 모듈/기능만 집중해서 작성한다.

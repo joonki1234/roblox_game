@@ -64,6 +64,11 @@
         "Technology": "Future"
       }
     },
+    "TextChatService": {
+      "$properties": {
+        "ChatVersion": "TextChatService"
+      }
+    },
     "SoundService": {
       "$properties": {
         "RespectFilteringEnabled": true

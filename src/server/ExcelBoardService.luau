@@ -3,7 +3,10 @@
 -- ExcelBoard SurfaceGui 생성 + leaderstats 기반 실시간 순위표 갱신.
 -- Single Main Booth Authority(CLAUDE.md): 순위·직급 계산은 서버 RankService가 하고, 이 모듈은 표시만 한다.
 -- 좌석/라운드 등 다른 시스템은 SetPlayerStatus로 상태 칸만 주입한다.
+-- 최상단 타이틀 바는 CompanySign 태그를 달아 CompanyBrandService가 "{company} 직급 현황표"로 채운다.
+-- 재정렬이 끝날 때마다 Ranked 신호로 순위 결과를 내보낸다(회사명 브랜딩 등).
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -24,6 +27,10 @@ type PlayerDisplay = {
 local playerDisplay: { [Player]: PlayerDisplay } = {}
 local rowPool: { RowState } = {}
 local refreshScheduled = false
+
+local rankedEvent = Instance.new("BindableEvent")
+-- (ranked: { RankService.RankEntry }) 순위표를 다시 그린 직후 발생
+ExcelBoardService.Ranked = rankedEvent.Event
 
 -- ============================================================
 -- UI 빌더 헬퍼
@@ -53,7 +60,7 @@ end
 local function createHeader(container: Frame)
 	local header = Instance.new("Frame")
 	header.Name = "Header"
-	header.Size = UDim2.new(1, 0, 0, 36)
+	header.Size = UDim2.fromScale(1, Config.Leaderboard.HeaderScale)
 	header.BackgroundColor3 = Config.Leaderboard.HeaderColor
 	header.BorderSizePixel = 0
 	header.LayoutOrder = 0
@@ -75,7 +82,7 @@ end
 local function createRow(index: number, container: Frame): RowState
 	local row = Instance.new("Frame")
 	row.Name = "Row" .. index
-	row.Size = UDim2.new(1, 0, 0, 30)
+	row.Size = UDim2.fromScale(1, Config.Leaderboard.RowScale)
 	row.BackgroundColor3 = (index % 2 == 0) and Config.Leaderboard.RowColorB or Config.Leaderboard.RowColorA
 	row.BorderSizePixel = 0
 	row.LayoutOrder = index
@@ -95,6 +102,31 @@ local function createRow(index: number, container: Frame): RowState
 	end
 
 	return { Row = row, Cells = cells }
+end
+
+-- 최상단 회사명 타이틀 바
+local function createTitle(container: Frame)
+	local title = Instance.new("TextLabel")
+	title.Name = "CompanyTitle"
+	title.Size = UDim2.fromScale(1, Config.Leaderboard.TitleScale)
+	title.BackgroundColor3 = Config.Leaderboard.TitleColor
+	title.BorderSizePixel = 0
+	title.LayoutOrder = -1
+	title.Font = Enum.Font.GothamBlack
+	title.TextScaled = true
+	title.TextColor3 = Config.Leaderboard.TitleTextColor
+	title.Text = (Config.Brand.BoardTitleFormat:gsub(Config.Brand.Placeholder, function()
+		return Config.Brand.DefaultName
+	end))
+	title:SetAttribute(Config.Brand.FormatAttribute, Config.Brand.BoardTitleFormat)
+	title.Parent = container
+
+	local padding = Instance.new("UIPadding")
+	padding.PaddingTop = UDim.new(0.12, 0)
+	padding.PaddingBottom = UDim.new(0.12, 0)
+	padding.Parent = title
+
+	CollectionService:AddTag(title, Config.Brand.Tag)
 end
 
 -- ExcelBoard 파트에 SurfaceGui + 헤더 + 빈 행 풀을 구성한다 (재실행해도 중복 생성 안 함).
@@ -124,6 +156,7 @@ local function ensureGui(boothPart: BasePart): Frame
 	listLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	listLayout.Parent = body
 
+	createTitle(body)
 	createHeader(body)
 
 	for i = 1, Config.Leaderboard.MaxRows do
@@ -159,6 +192,8 @@ local function refresh()
 			rowState.Row.Visible = false
 		end
 	end
+
+	rankedEvent:Fire(ranked)
 end
 
 -- 짧은 시간 내 여러 스탯 변경(동시 후원 등)을 한 번의 재정렬로 묶어 처리한다.

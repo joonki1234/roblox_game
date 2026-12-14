@@ -13,7 +13,8 @@ Remotes.FolderName = "Remotes"
 Remotes.Names = {
 	-- Server -> Client: 개인/전체 안내 문구 (text: string)
 	Notify = "Notify",
-	-- Server -> Client: 시그 턴 상태 변화 (phase: "Start" | "End", performer: Player, info: { Duration: number?, Balloons: number? })
+	-- Server -> Client: 시그 턴 상태 변화 (phase: "Start" | "End", performer: Player, info: { Duration: number?, Burst: boolean?, Grade: string?, Balloons: number? })
+	-- 5면 LED 무대 테마는 이 이벤트가 아니라 ReplicatedStorage Attribute(Config.StageThemes.Attributes)로 동기화한다.
 	-- 4단계 CameraDirector/시그 연출이 이 신호를 받아 재생한다. (2단계 RequestDonate는 유저 직접 후원 제거로 삭제)
 	SigTurn = "SigTurn",
 }

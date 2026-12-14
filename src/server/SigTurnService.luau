@@ -5,7 +5,10 @@
 --  - 턴 시작 조건: TurnInterval 경과, 또는 스튜디오 텐션 100%(텐션 폭발 턴 = 후원 배율 상승)
 --  - 턴 중 "다른" 플레이어들의 채팅 호응을 집계하고, 턴이 끝나면 호응에 비례해 시청자 후원이 크게 터진다.
 --  - 턴 동안 자리는 예약(SeatService.SetAway)되고, 끝나면 원래 자리로 돌아간다.
+--  - 턴 동안 5면 LED 무대 테마(StageThemeService)를 시그 등급 테마로 바꾸고, 채팅 호응이 쌓이면 등급 테마가 한 단계씩
+--    달아오른다(Config.SigTurn.HypeGradeSteps, 연출 전용). 턴이 끝나면 기본 네온 루프로 돌아간다.
 -- 시그 등급/가챠 혜택(3단계), 애니메이션·카메라·SigQueue 연출(4단계)은 이 턴 신호(Remotes.SigTurn) 위에 얹는다.
+-- 3단계에서는 baseGrade/sigName을 장착 시그 데이터로 바꾸면 된다.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,6 +19,7 @@ local SeatService = require(script.Parent.SeatService)
 local ChatHypeService = require(script.Parent.ChatHypeService)
 local DonationService = require(script.Parent.DonationService)
 local StudioScreenService = require(script.Parent.StudioScreenService)
+local StageThemeService = require(script.Parent.StageThemeService)
 
 local SigTurnService = {}
 
@@ -65,6 +69,17 @@ local function floorMarkCFrame(): CFrame
 	return CFrame.lookAt(top, top + Vector3.new(0, 0, 1))
 end
 
+-- 호응 점수에 맞는 테마 등급 (baseGrade 아래로는 내려가지 않는다)
+local function gradeForHype(baseGrade: string, hype: number): string
+	local best = baseGrade
+	for _, step in Config.SigTurn.HypeGradeSteps do
+		if hype >= step.Hype and StageThemeService.GradeRank(step.Grade) > StageThemeService.GradeRank(best) then
+			best = step.Grade
+		end
+	end
+	return best
+end
+
 local function runTurn(performer: Player, burst: boolean)
 	local cfg = Config.SigTurn
 	currentPerformer = performer
@@ -83,7 +98,9 @@ local function runTurn(performer: Player, burst: boolean)
 	end
 
 	local duration = cfg.IntroDelay + cfg.TurnDuration
-	sigTurnRemote:FireAllClients("Start", performer, { Duration = duration, Burst = burst })
+	local baseGrade = if burst then cfg.BurstGrade else cfg.DefaultGrade
+	StageThemeService.BeginSig(performer.DisplayName, baseGrade, nil)
+	sigTurnRemote:FireAllClients("Start", performer, { Duration = duration, Burst = burst, Grade = baseGrade })
 	notifyRemote:FireAllClients(
 		if burst
 			then ("텐션 폭발! %s님의 시그 타임! 채팅으로 호응해 주세요!"):format(performer.DisplayName)
@@ -95,16 +112,15 @@ local function runTurn(performer: Player, burst: boolean)
 	local conn = ChatHypeService.ChatCounted:Connect(function(chatter: Player)
 		if chatter ~= performer then
 			hype += cfg.ChatHypePerMessage
+			StageThemeService.SetHype(hype)
+			StageThemeService.SetGrade(gradeForHype(baseGrade, hype))
 		end
 	end)
 
-	local title = if burst then "🔥 텐션 폭발 시그" else "NOW SIG"
+	local label = if burst then "🔥 텐션 폭발" else "채팅 호응"
 	local deadline = os.clock() + duration
 	while os.clock() < deadline and isAlive(performer) do
-		StudioScreenService.SetTurnText(
-			title,
-			("%s\n호응 %d · %d초"):format(performer.DisplayName, hype, math.ceil(deadline - os.clock()))
-		)
+		StageThemeService.SetStatus(("%s %d점 · %d초 남음"):format(label, hype, math.ceil(deadline - os.clock())))
 		task.wait(0.5)
 	end
 	conn:Disconnect()
@@ -118,8 +134,10 @@ local function runTurn(performer: Player, burst: boolean)
 	end
 
 	-- 캐릭터가 없으면 ReturnToSeat가 좌석을 비운다. 퇴장한 경우 SeatService가 이미 정리했다.
+	local finalGrade = StageThemeService.GetGrade()
+	StageThemeService.EndSig()
 	SeatService.ReturnToSeat(performer)
-	sigTurnRemote:FireAllClients("End", performer, { Balloons = balloons })
+	sigTurnRemote:FireAllClients("End", performer, { Balloons = balloons, Grade = finalGrade })
 
 	lastPerformer = performer
 	currentPerformer = nil

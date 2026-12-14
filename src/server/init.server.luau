@@ -5,6 +5,7 @@
 -- Step2: 좌석 점유 + 코인 경제 + 별풍선 후원 + 순위·직급 산정
 --   (리팩터) 단일 MainBooth -> 스튜디오 무대(CenterThrone + 날개 테이블 + DanceFloor + 3면 스크린)
 --   (리팩터) 유저 직접 후원 제거 -> 채팅 참여도·시그 턴 기반 시청자 AI 자동 후원
+--   (리팩터) 5면 풀 LED 스튜디오 + 방송 카메라·크루·유리벽 통제실 + 1위 닉네임 "OO상사" 간판 + 시그 등급별 LED 테마
 
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -17,6 +18,9 @@ local ChatHypeService = require(Server.ChatHypeService)
 local DonationService = require(Server.DonationService)
 local StudioScreenService = require(Server.StudioScreenService)
 local SigTurnService = require(Server.SigTurnService)
+local StageThemeService = require(Server.StageThemeService)
+local CompanyBrandService = require(Server.CompanyBrandService)
+local StudioCrewSetup = require(Server.StudioCrewSetup)
 
 local parts = WorldSetup.EnsureParts()
 
@@ -31,6 +35,9 @@ end
 EconomyService.Init()
 SeatService.Init(parts)
 StudioScreenService.Init(parts)
+StageThemeService.Init()
+CompanyBrandService.Init(parts)
+StudioCrewSetup.Build()
 
 ChatHypeService.Init()
 ChatHypeService.TensionChanged:Connect(StudioScreenService.SetTension)
@@ -43,4 +50,4 @@ else
 	warn("[init.server] DanceFloor 파트를 찾거나 생성하지 못해 시그 턴을 시작하지 않습니다.")
 end
 
-print("[init.server] 초기화 완료: Studio 무대 + ExcelBoard + Economy + Seats + ChatHype + Donation + SigTurn")
+print("[init.server] 초기화 완료: LED 스튜디오 + 크루/통제실 + ExcelBoard + 회사 간판 + Economy + Seats + ChatHype + Donation + SigTurn + 무대 테마")
