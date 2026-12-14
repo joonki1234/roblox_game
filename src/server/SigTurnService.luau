@@ -7,8 +7,10 @@
 --  - 턴 동안 자리는 예약(SeatService.SetAway)되고, 끝나면 원래 자리로 돌아간다.
 --  - 턴 동안 5면 LED 무대 테마(StageThemeService)를 시그 등급 테마로 바꾸고, 채팅 호응이 쌓이면 등급 테마가 한 단계씩
 --    달아오른다(Config.SigTurn.HypeGradeSteps, 연출 전용). 턴이 끝나면 기본 네온 루프로 돌아간다.
--- 시그 등급/가챠 혜택(3단계), 애니메이션·카메라·SigQueue 연출(4단계)은 이 턴 신호(Remotes.SigTurn) 위에 얹는다.
--- 3단계에서는 baseGrade/sigName을 장착 시그 데이터로 바꾸면 된다.
+-- (3단계) 퍼포머의 장착 시그(SigGachaService)가 기본 테마 등급·시그 이름·턴 길이·LED 화려함(ThemeBoost)을 정하고,
+--   턴 동안 DanceExpService가 EXP·텐션·콤보를 쌓는다. 클라이언트는 SigTurn "Start"의 SigId로 시그 전용 댄스 모션을 재생한다.
+--   Mythic 장착 퍼포머는 턴이 끝난 뒤 다음 턴까지 대기 시간이 줄어든다(TurnIntervalScale).
+-- 카메라·SigQueue 연출(4단계)은 이 턴 신호(Remotes.SigTurn) 위에 얹는다.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,6 +22,8 @@ local ChatHypeService = require(script.Parent.ChatHypeService)
 local DonationService = require(script.Parent.DonationService)
 local StudioScreenService = require(script.Parent.StudioScreenService)
 local StageThemeService = require(script.Parent.StageThemeService)
+local SigGachaService = require(script.Parent.SigGachaService)
+local DanceExpService = require(script.Parent.DanceExpService)
 
 local SigTurnService = {}
 
@@ -87,7 +91,13 @@ local function runTurn(performer: Player, burst: boolean)
 	if burst then
 		ChatHypeService.SpendTension(cfg.TensionSpendOnBurst)
 	end
-	local baseGrade = if burst then cfg.BurstGrade else cfg.DefaultGrade
+	-- 장착 시그 등급이 기본 테마 등급. 텐션 폭발 턴은 최소 BurstGrade.
+	local sig = SigGachaService.GetEquippedSig(performer)
+	local perks = SigGachaService.GetPerks(performer)
+	local baseGrade = sig.Rarity
+	if burst and StageThemeService.GradeRank(cfg.BurstGrade) > StageThemeService.GradeRank(baseGrade) then
+		baseGrade = cfg.BurstGrade
+	end
 
 	-- 시그 출격 시퀀스: 시청자 후원(에어혼·전자음성·멘트) -> "앞으로 나가서 춤을 추세요!" 안내 -> 시그(곡·LED 전환)
 	DonationService.GrantSigCallDonation(performer, baseGrade, burst)
@@ -101,6 +111,7 @@ local function runTurn(performer: Player, burst: boolean)
 
 	if not SeatService.SetAway(performer) then
 		currentPerformer = nil
+		nextTurnAt = os.clock() + cfg.TurnInterval
 		return
 	end
 	task.wait(0.2) -- SeatWeld가 풀린 뒤 이동
@@ -109,9 +120,16 @@ local function runTurn(performer: Player, burst: boolean)
 		character:PivotTo(floorMarkCFrame())
 	end
 
-	local duration = cfg.IntroDelay + cfg.TurnDuration
-	StageThemeService.BeginSig(performer.DisplayName, baseGrade, nil)
-	sigTurnRemote:FireAllClients("Start", performer, { Duration = duration, Burst = burst, Grade = baseGrade })
+	local duration = cfg.IntroDelay + (if sig.Duration > 0 then sig.Duration else cfg.TurnDuration)
+	StageThemeService.BeginSig(performer.DisplayName, baseGrade, sig.Name, perks.ThemeBoost)
+	sigTurnRemote:FireAllClients("Start", performer, {
+		Duration = duration,
+		Burst = burst,
+		Grade = baseGrade,
+		SigId = sig.Id,
+		SigName = sig.Name,
+	})
+	DanceExpService.BeginDance(performer)
 	notifyRemote:FireAllClients(
 		if burst
 			then ("텐션 폭발! %s님의 시그 타임! 채팅으로 호응해 주세요!"):format(performer.DisplayName)
@@ -135,6 +153,7 @@ local function runTurn(performer: Player, burst: boolean)
 		task.wait(0.5)
 	end
 	conn:Disconnect()
+	DanceExpService.EndDance(performer)
 
 	local completed = isAlive(performer)
 	local balloons = 0
@@ -152,7 +171,7 @@ local function runTurn(performer: Player, burst: boolean)
 
 	lastPerformer = performer
 	currentPerformer = nil
-	nextTurnAt = os.clock() + cfg.TurnInterval
+	nextTurnAt = os.clock() + cfg.TurnInterval * perks.TurnIntervalScale
 end
 
 local function updateIdleScreen()

@@ -9,6 +9,7 @@
 --  - (진행 모드) 대표석 주인이 핸드 마이크(Config.Mic.HandMicToolName)를 손에 든 채 일어나면 자리를 비우지 않고
 --    "진행 중" 예약 상태가 된다. 다시 E 또는 좌석을 밟아 복귀하고, Config.Mic.HostingMaxSeconds가 지나면 비워진다.
 -- 대표석 위 BillboardGui에 대표 이름·직급·누적 별풍선을 표시한다.
+-- (3단계) 대표석 주인의 장착 시그가 Epic 이상이면 "대표석 방어": 보호 시간 추가 + 코인 스틸 비용 배율(Config.SigPerks).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,6 +18,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local EconomyService = require(script.Parent.EconomyService)
 local ExcelBoardService = require(script.Parent.ExcelBoardService)
+local SigGachaService = require(script.Parent.SigGachaService)
 
 local SeatService = {}
 
@@ -394,9 +396,12 @@ local function tryStealThrone(record: SeatRecord, challenger: Player, current: P
 		return
 	end
 
-	local protectLeft = (record.OwnerSince + Config.Seats.ThroneProtectSeconds) - now
+	-- 대표석 주인의 장착 시그 등급 방어 혜택
+	local defense = SigGachaService.GetPerks(current)
+	local protectLeft = (record.OwnerSince + Config.Seats.ThroneProtectSeconds + defense.ThroneProtectBonus) - now
 	if protectLeft > 0 then
-		notify(challenger, ("%s님은 보호 중이에요. %.0f초 뒤 도전 가능!"):format(current.DisplayName, protectLeft))
+		local shield = if defense.ThroneProtectBonus > 0 then " (희귀 시그 방어)" else ""
+		notify(challenger, ("%s님은 보호 중이에요%s. %.0f초 뒤 도전 가능!"):format(current.DisplayName, shield, protectLeft))
 		return
 	end
 
@@ -405,7 +410,7 @@ local function tryStealThrone(record: SeatRecord, challenger: Player, current: P
 		return
 	end
 
-	local cost = Config.Seats.ThroneStealCoinCost
+	local cost = math.floor(Config.Seats.ThroneStealCoinCost * defense.ThroneStealCostMultiplier + 0.5)
 	local free = Config.Seats.FreeStealOnBalloonLead
 		and EconomyService.GetBalloons(challenger) > EconomyService.GetBalloons(current)
 	if not free and not EconomyService.TrySpendCoins(challenger, cost) then

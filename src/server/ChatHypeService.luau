@@ -5,11 +5,13 @@
 --  - 인정된 채팅 1개 = 개인 참여도 포인트(시청자 후원 재원) + 스튜디오 텐션 상승
 --  - 텐션은 시간이 지나면 조금씩 식고, 가득 차면 SigTurnService가 "텐션 폭발" 시그 턴을 연다.
 -- 텐션 값은 ReplicatedStorage Attribute로도 노출해 이후 HUD가 읽을 수 있게 한다.
+-- (3단계) 채팅한 사람의 장착 시그 등급 TensionMultiplier만큼 텐션이 더 빨리 찬다. 댄스 틱 텐션은 AddTension으로 들어온다.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local SigGachaService = require(script.Parent.SigGachaService)
 
 local ChatHypeService = {}
 
@@ -74,7 +76,7 @@ local function onChatted(player: Player, message: string)
 	state.LastTextAt = now
 	state.Points = math.min(state.Points + Config.Hype.ChatPointsPerMessage, Config.Hype.MaxStoredPoints)
 
-	setTension(tension + Config.Hype.TensionPerChat)
+	setTension(tension + Config.Hype.TensionPerChat * SigGachaService.GetPerks(player).TensionMultiplier)
 	chatCounted:Fire(player)
 end
 
@@ -154,6 +156,13 @@ end
 
 function ChatHypeService.IsTensionFull(): boolean
 	return tension >= Config.Hype.TensionMax
+end
+
+-- 채팅 외 경로(댄스 틱 등)로 텐션을 올린다.
+function ChatHypeService.AddTension(amount: number)
+	if amount > 0 then
+		setTension(tension + amount)
+	end
 end
 
 function ChatHypeService.SpendTension(amount: number)

@@ -23,6 +23,17 @@ Remotes.Names = {
 	DonationFx = "DonationFx",
 	-- Client -> Server: 대표 마이크 제어 (action: "Toggle" | "MuteAll" | "UnmuteAll", seatId: string?)
 	MicControl = "MicControl",
+	-- Server -> Client: 댄스 EXP 플로팅 연출 (fx: { Player: Player, Kind: "Tick" | "Reaction" | "LevelUp",
+	--   Exp: number?, Tension: number?, Combo: number?, ComboUp: boolean?, Level: number? })
+	DanceFx = "DanceFx",
+}
+
+-- RemoteFunction 정의 (Client -> Server 요청, 서버가 결과를 돌려준다)
+Remotes.Functions = {
+	-- 시그 가챠: (action: "Roll1" | "Roll10" | "Equip" | "Get", sigId: string?)
+	--   -> { Ok: boolean, Message: string?, Results: { { Id: string, New: boolean, Refund: number } }?,
+	--        Inventory: { [string]: number }, Equipped: string, Coins: number }
+	SigGacha = "SigGacha",
 }
 
 local function getFolder(): Folder
@@ -53,6 +64,22 @@ function Remotes.GetEvent(name: string): RemoteEvent
 		return remote
 	end
 	return folder:WaitForChild(name) :: RemoteEvent
+end
+
+-- 서버: 없으면 생성 / 클라이언트: 생길 때까지 대기
+function Remotes.GetFunction(name: string): RemoteFunction
+	local folder = getFolder()
+	if RunService:IsServer() then
+		local existing = folder:FindFirstChild(name)
+		if existing and existing:IsA("RemoteFunction") then
+			return existing
+		end
+		local remote = Instance.new("RemoteFunction")
+		remote.Name = name
+		remote.Parent = folder
+		return remote
+	end
+	return folder:WaitForChild(name) :: RemoteFunction
 end
 
 return Remotes

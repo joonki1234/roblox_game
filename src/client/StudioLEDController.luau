@@ -71,6 +71,7 @@ local patternPhase = 0
 local beamPhase = 0
 local gradientRotation = 0
 local lastHype = 0
+local boost = 1 -- 장착 시그 등급 화려함 배율 (Attrs.Boost)
 local nextAmbientReaction = 0
 local accumulator = 0
 
@@ -295,9 +296,15 @@ local function applyTheme(name: string)
 	themeName = name
 	theme = nextTheme
 	lastHype = 0
+	if boost > 1.01 and name ~= Themes.DefaultTheme then
+		-- 희귀 시그: 등급 전환 순간 리액션을 더 터뜨린다
+		burstReactions(math.floor((boost - 1) * 10), true)
+	end
 end
 
 local function readTheme()
+	local rawBoost = ReplicatedStorage:GetAttribute(Attrs.Boost)
+	boost = if typeof(rawBoost) == "number" then math.max(1, rawBoost) else 1
 	local grade = ReplicatedStorage:GetAttribute(Attrs.Grade)
 	applyTheme(if typeof(grade) == "string" then grade else Themes.DefaultTheme)
 end
@@ -310,9 +317,16 @@ local function update(dt: number)
 	local now = os.clock()
 	local palette = currentPalette(now)
 	local pattern = theme.Pattern
-	patternPhase += dt * theme.Speed
-	beamPhase += dt * TAU / math.max(0.2, theme.BeamSweepTime)
-	gradientRotation = (gradientRotation + dt * (20 + theme.Speed * 40)) % 360
+	local fx = if themeName ~= Themes.DefaultTheme then boost else 1
+	if fx > 1 then
+		-- 희귀 시그 ThemeBoost: 이퀄라이저·Bloom·스포트라이트를 조금 더 키운다 (Bloom은 눈부심 완화 상한 1 안에서)
+		palette.EqEnergy = math.min(1, palette.EqEnergy * fx)
+		palette.Bloom = math.min(1, palette.Bloom * (1 + (fx - 1) * 0.5))
+		palette.SpotBrightness *= 1 + (fx - 1) * 0.4
+	end
+	patternPhase += dt * theme.Speed * fx
+	beamPhase += dt * TAU / math.max(0.2, theme.BeamSweepTime / fx)
+	gradientRotation = (gradientRotation + dt * (20 + theme.Speed * fx * 40)) % 360
 	local rainbow = pattern == "Rainbow"
 
 	-- 네온 LED
@@ -406,7 +420,7 @@ local function update(dt: number)
 
 	-- 시그 중 잔잔한 리액션
 	if themeName ~= Themes.DefaultTheme and now >= nextAmbientReaction then
-		nextAmbientReaction = now + Themes.AmbientReactionInterval
+		nextAmbientReaction = now + Themes.AmbientReactionInterval / fx
 		burstReactions(1, false)
 	end
 end

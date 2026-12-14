@@ -6,7 +6,7 @@
 --  - 실제 LED 색·패턴·점멸 속도·스포트라이트·Bloom 애니메이션은 클라이언트 StudioLEDController가 이 값을 보고 재생한다.
 --  - 좌우 대형 스크린(LeftLEDWall/RightLEDWall)의 퍼포머 닉네임·시그 이름·등급 배너 글자는 StudioScreenService로 바꾼다.
 -- SigTurnService가 시그 턴마다 BeginSig/SetGrade/SetHype/EndSig를 부른다.
--- 3단계 가챠는 장착 시그의 등급·이름을 BeginSig에 넘기기만 하면 된다.
+-- (3단계) SigTurnService가 장착 시그의 등급·이름·ThemeBoost(희귀 시그일수록 더 화려한 LED)를 BeginSig에 넘긴다.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -59,6 +59,7 @@ function StageThemeService.Init()
 	end
 	started = true
 	ReplicatedStorage:SetAttribute(Attrs.Hype, 0)
+	ReplicatedStorage:SetAttribute(Attrs.Boost, 1)
 	publish(DEFAULT, "", "")
 
 	-- Studio(F5) 전용 테마 미리보기: 채팅 "!theme Mythic"
@@ -76,7 +77,8 @@ function StageThemeService.Init()
 				end
 				previewToken += 1
 				local token = previewToken
-				StageThemeService.BeginSig(player.DisplayName .. " (미리보기)", grade, nil)
+				local perk = Config.SigPerks[grade]
+				StageThemeService.BeginSig(player.DisplayName .. " (미리보기)", grade, nil, if perk then perk.ThemeBoost else 1)
 				task.delay(Config.StageThemes.StudioPreviewSeconds, function()
 					if token == previewToken and active then
 						StageThemeService.EndSig()
@@ -92,7 +94,8 @@ function StageThemeService.Init()
 end
 
 -- 시그 발동: 등급 테마로 무대 전체를 바꾸고 좌우 스크린을 시그 화면으로 전환한다.
-function StageThemeService.BeginSig(performerName: string, grade: string, sigName: string?)
+-- boost = 장착 시그 등급 ThemeBoost (1 = 기본, 클수록 패턴·이퀄라이저·빔·리액션이 화려해진다)
+function StageThemeService.BeginSig(performerName: string, grade: string, sigName: string?, boost: number?)
 	if not isGrade(grade) then
 		warn(("[StageThemeService] 알 수 없는 시그 등급 %s -> Common으로 재생"):format(tostring(grade)))
 		grade = "Common"
@@ -102,6 +105,7 @@ function StageThemeService.BeginSig(performerName: string, grade: string, sigNam
 	currentGrade = grade
 	currentSigName = resolveSigName(grade, sigName)
 	ReplicatedStorage:SetAttribute(Attrs.Hype, 0)
+	ReplicatedStorage:SetAttribute(Attrs.Boost, math.max(1, boost or 1))
 	StudioScreenService.ShowSig(performerName, grade, currentSigName)
 	publish(grade, performerName, currentSigName)
 end
@@ -137,6 +141,7 @@ function StageThemeService.EndSig()
 	active = false
 	currentGrade = DEFAULT
 	currentSigName = ""
+	ReplicatedStorage:SetAttribute(Attrs.Boost, 1)
 	StudioScreenService.HideSig()
 	publish(DEFAULT, "", "")
 end

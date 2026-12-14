@@ -6,7 +6,10 @@
 --  - StudioSoundController: 기본 클럽 BGM, 후원 덕킹·에어혼·빵빠레·전자음성, 시그 댄스 곡 크로스페이드
 --  - DonationFeedUI: 후원 채팅 멘트 카드/배너, "앞으로 나가서 춤을 추세요!" 시그 출격 안내
 --  - MicControlUI: 대표 전용 마이크 관리 패널, 음소거 알림
--- 개인 HUD·퀵 채팅·CameraDirector는 이후 단계에서 추가한다.
+--  - SigGachaUI: 시그 뽑기(1회/10회)·보유 시그·대표 시그 장착 패널 (3단계)
+--  - SigDanceController: 내 시그 턴에 장착 시그 전용 댄스 모션 재생 (3단계)
+--  - DanceFxUI: 춤출 때 머리 위 +EXP/텐션/콤보/리액션 보너스 플로팅 텍스트, 댄스 레벨 HUD, 발밑 네온 오라 (3단계)
+-- 퀵 채팅·CameraDirector는 이후 단계에서 추가한다.
 --
 -- 후원 -> 시그 출격 시퀀스 (DonationFx Kind="SigCall"):
 --   0s  BGM 덕킹 + 에어혼/빵빠레
@@ -24,6 +27,9 @@ local StudioLEDController = require(script:WaitForChild("StudioLEDController"))
 local StudioSoundController = require(script:WaitForChild("StudioSoundController"))
 local DonationFeedUI = require(script:WaitForChild("DonationFeedUI"))
 local MicControlUI = require(script:WaitForChild("MicControlUI"))
+local SigGachaUI = require(script:WaitForChild("SigGachaUI"))
+local SigDanceController = require(script:WaitForChild("SigDanceController"))
+local DanceFxUI = require(script:WaitForChild("DanceFxUI"))
 
 local localPlayer = Players.LocalPlayer
 
@@ -31,6 +37,9 @@ StudioLEDController.Init()
 StudioSoundController.Init()
 DonationFeedUI.Init()
 task.spawn(MicControlUI.Init) -- MicBoard 폴더를 기다리는 동안 다른 초기화를 막지 않는다
+task.spawn(SigGachaUI.Init) -- RemoteFunction을 기다리는 동안 다른 초기화를 막지 않는다
+SigDanceController.Init()
+task.spawn(DanceFxUI.Init)
 
 local notifyRemote = Remotes.GetEvent(Remotes.Names.Notify)
 local donationRemote = Remotes.GetEvent(Remotes.Names.DonationFx)
@@ -93,6 +102,7 @@ end)
 sigTurnRemote.OnClientEvent:Connect(function(phase: string, performer: Player?, info: any)
 	local grade = if typeof(info) == "table" and typeof(info.Grade) == "string" then info.Grade else "Common"
 	local name = if typeof(performer) == "Instance" then performer.DisplayName else ""
+	SigDanceController.OnSigTurn(phase, performer, info)
 	if phase == "Start" then
 		StudioSoundController.StartSigMusic(grade)
 		DonationFeedUI.OnSigStart(name)

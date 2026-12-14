@@ -9,6 +9,8 @@
 -- 모든 후원은 Config.DonationLines에서 상황별 멘트를 골라 Remotes.DonationFx로 연출 신호를 보낸다
 -- (클라이언트: BGM 덕킹 -> 에어혼/빵빠레 -> 전자음성 + 후원 멘트 -> 시그 출격 안내).
 -- 적립된 별풍선은 leaderstats.Balloons에 쌓이고, 순위·직급은 RankService가 다시 산정한다.
+-- (3단계) 시그 출격·시그 턴 후원에는 장착 시그 등급 배율(Config.SigPerks.DonationMultiplier)을,
+--        모든 후원에는 댄스 레벨 보너스(DanceExpService.GetDonationBonus)를 곱한다.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -17,6 +19,8 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local EconomyService = require(script.Parent.EconomyService)
 local SeatService = require(script.Parent.SeatService)
 local ChatHypeService = require(script.Parent.ChatHypeService)
+local SigGachaService = require(script.Parent.SigGachaService)
+local DanceExpService = require(script.Parent.DanceExpService)
 
 local DonationService = {}
 
@@ -39,9 +43,22 @@ function DonationService.GetSeatMultiplier(player: Player): number
 	return Config.Donation.StandingMultiplier
 end
 
+-- 개인 후원 배율: 좌석 x 댄스 레벨 (sig = true면 장착 시그 등급 배율까지)
+local function personalMultiplier(player: Player, sig: boolean): number
+	local mult = DonationService.GetSeatMultiplier(player) * DanceExpService.GetDonationBonus(player)
+	if sig then
+		mult *= SigGachaService.GetPerks(player).DonationMultiplier
+	end
+	return mult
+end
+
 -- 멘트 그룹에서 하나 골라 {name}을 닉네임으로 바꾼다.
-local function pickLine(group: string, player: Player): string
+local function pickLine(group: string, player: Player, extraLines: { string }?): string
 	local lines = (Config.DonationLines :: any)[group] :: { string }?
+	-- 장착 시그 전용 멘트(SigCatalog ChatLines)가 있으면 절반 확률로 그쪽을 쓴다
+	if extraLines and #extraLines > 0 and rng:NextNumber() < 0.5 then
+		lines = extraLines
+	end
 	if not lines or #lines == 0 then
 		lines = Config.DonationLines.Chat
 	end
@@ -53,7 +70,15 @@ local function pickLine(group: string, player: Player): string
 end
 
 -- 시스템 후원 적립 + 연출 신호. 실제 지급한 별풍선 수를 돌려준다.
-local function grant(player: Player, balloons: number, kind: string, group: string, grade: string?, big: boolean): number
+local function grant(
+	player: Player,
+	balloons: number,
+	kind: string,
+	group: string,
+	grade: string?,
+	big: boolean,
+	extraLines: { string }?
+): number
 	local amount = math.max(0, math.floor(balloons))
 	if amount <= 0 or player.Parent == nil then
 		return 0
@@ -65,7 +90,7 @@ local function grant(player: Player, balloons: number, kind: string, group: stri
 		PerformerName = player.DisplayName,
 		Viewer = viewerName(),
 		Amount = amount,
-		Line = pickLine(group, player),
+		Line = pickLine(group, player, extraLines),
 		Grade = grade,
 		Big = big,
 	})
@@ -77,7 +102,7 @@ local function payoutTick()
 	for i = 1, math.min(#pending, Config.Donation.PayoutsPerTick) do
 		local player = pending[i]
 		local points = ChatHypeService.TakePoints(player, Config.Donation.PointsPerPayout)
-		local balloons = points * Config.Donation.BalloonsPerPoint * DonationService.GetSeatMultiplier(player)
+		local balloons = points * Config.Donation.BalloonsPerPoint * personalMultiplier(player, false)
 		local amount = math.max(1, math.floor(balloons))
 		grant(player, amount, "Chat", "Chat", nil, amount >= Config.Audio.BigDonationThreshold)
 		-- 같은 주기 안에서도 한 명씩 순차적으로 터지게 약간 간격을 둔다.
@@ -106,22 +131,23 @@ function DonationService.Init()
 	end)
 end
 
--- 시그 출격 요청 후원: 턴 시작 직전 시청자가 "시그 가자!" 멘트와 함께 먼저 쏜다(등급별 멘트 그룹).
+-- 시그 출격 요청 후원: 턴 시작 직전 시청자가 "시그 가자!" 멘트와 함께 먼저 쏜다(등급별 멘트 그룹 + 장착 시그 멘트).
 function DonationService.GrantSigCallDonation(performer: Player, grade: string, burst: boolean): number
-	local balloons = Config.SigTurn.CallBalloons * DonationService.GetSeatMultiplier(performer)
+	local balloons = Config.SigTurn.CallBalloons * personalMultiplier(performer, true)
 	if burst then
 		balloons *= Config.SigTurn.TensionBurstMultiplier
 	end
-	return grant(performer, math.max(1, balloons), "SigCall", grade, grade, true)
+	local sig = SigGachaService.GetEquippedSig(performer)
+	return grant(performer, math.max(1, balloons), "SigCall", grade, grade, true, sig.ChatLines)
 end
 
 -- 시그 턴 종료 후원. hype = 턴 중 다른 플레이어 채팅 호응 점수, burst = 텐션 폭발 턴 여부, grade = 최종 무대 테마 등급.
--- 3단계에서 장착 시그 등급 배율을 이 계산에 곱한다.
+-- 장착 시그 등급 배율과 댄스 레벨 보너스가 곱해진다.
 function DonationService.GrantSigDonation(performer: Player, hype: number, burst: boolean, grade: string): number
 	local cfg = Config.SigTurn
 	local clampedHype = math.clamp(hype, 0, cfg.MaxHype)
 	local balloons = cfg.BaseBalloons + clampedHype * cfg.BalloonsPerHype
-	balloons *= DonationService.GetSeatMultiplier(performer)
+	balloons *= personalMultiplier(performer, true)
 	if burst then
 		balloons *= cfg.TensionBurstMultiplier
 	end

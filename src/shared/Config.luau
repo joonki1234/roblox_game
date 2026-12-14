@@ -460,6 +460,8 @@ Config.StageThemes = {
 		SigName = "StageThemeSigName",
 		Hype = "StageThemeHype",
 		Seq = "StageThemeSeq",
+		-- 장착 시그 등급 혜택: 테마 화려함 배율(Config.SigPerks[grade].ThemeBoost). 1 = 기본
+		Boost = "StageThemeBoost",
 	},
 
 	ReactionEmojis = { "👏", "🔥", "💖", "ㅋㅋㅋ", "⭐", "🎉", "인정", "미쳤다" } :: { string },
@@ -872,6 +874,169 @@ Config.DonationLines = {
 		"스튜디오 무너진다 ㅋㅋㅋ 앵콜!!",
 		"방금 무대 보고 정주행 결심함",
 	} :: { string },
+}
+
+-- ============================================================
+-- 3단계: 시그 가챠 (SigGachaService / 클라이언트 SigGachaUI)
+-- 시그 목록 자체는 src/shared/SigCatalog.luau. 여기서는 비용·확률·보장 규칙만 정한다.
+-- 인벤토리·장착은 이번 단계에서 세션 단위(서버 메모리)로만 유지한다. 코인도 아직 저장하지 않는다.
+-- ============================================================
+
+Config.Gacha = {
+	SingleCost = 100, -- 1회 뽑기 코인
+	TenCost = 900, -- 10회 연속 뽑기 코인 (1회 x10보다 10% 저렴)
+	-- 등급 확률(가중치, 합 100). 등급을 먼저 뽑고 그 등급 안에서 시그를 균등하게 고른다.
+	Rates = {
+		{ Grade = "Common", Weight = 55 },
+		{ Grade = "Rare", Weight = 30 },
+		{ Grade = "Epic", Weight = 12 },
+		{ Grade = "Mythic", Weight = 3 },
+	} :: { { Grade: string, Weight: number } },
+	-- 10회 연속 뽑기 보장: 마지막 1장까지 이 등급 이상이 없으면 마지막 1장을 이 등급으로 다시 뽑는다
+	TenPullGuarantee = "Rare",
+	-- 이미 가진 시그를 또 뽑으면 보유 수만 늘고, 등급별 코인을 일부 돌려준다
+	DuplicateRefund = { Common = 10, Rare = 25, Epic = 60, Mythic = 150 } :: { [string]: number },
+	StarterSigId = "sig_office_groove", -- 입장 시 무료 지급·자동 장착
+	RequestCooldown = 0.35, -- 같은 플레이어의 뽑기/장착 요청 간격(초)
+	AnnounceGrade = "Epic", -- 이 등급 이상을 뽑으면 서버 전체 알림
+
+	-- Player Attribute (서버가 쓰고 클라이언트 HUD·연출이 읽는다)
+	EquippedIdAttribute = "EquippedSigId",
+	EquippedGradeAttribute = "EquippedSigGrade",
+
+	-- Studio(F5) 테스트 전용: 채팅 "!coins 5000" 으로 코인 지급 (본 게임 서버에서는 무시)
+	StudioCoinCommand = "!coins",
+	StudioCoinMax = 100000,
+
+	GradeColors = {
+		Common = Color3.fromRGB(170, 200, 215),
+		Rare = Color3.fromRGB(70, 150, 255),
+		Epic = Color3.fromRGB(190, 80, 255),
+		Mythic = Color3.fromRGB(255, 200, 50),
+	} :: { [string]: Color3 },
+	GradeLabels = { Common = "일반", Rare = "희귀", Epic = "영웅", Mythic = "신화" } :: { [string]: string },
+}
+
+-- ============================================================
+-- 3단계: 장착 시그 등급별 혜택 (docs/spec.md 4.1)
+--  DonationMultiplier  : 시그 출격·시그 턴 종료 시스템 별풍선 배율 (DonationService)
+--  TensionMultiplier   : 내 채팅/댄스가 올리는 스튜디오 텐션 충전 속도 (ChatHypeService / DanceExpService)
+--  ThemeBoost          : 내 시그 동안 5면 LED 패턴 속도·이퀄라이저·빔·리액션 화려함 배율 (StudioLEDController)
+--  ThroneProtectBonus  : 대표석 착석 후 도전 보호 시간 추가(초) / ThroneStealCostMultiplier: 나를 코인으로 스틸할 때 비용 배율
+--  TurnIntervalScale   : 내 시그 턴이 끝난 뒤 다음 턴까지 대기 시간 배율 (Mythic 쿨타임 단축)
+--  SettlementCoinBonus : 라운드 정산 코인 보너스 비율 (라운드 정산은 4단계에서 이 값을 읽는다)
+-- ============================================================
+
+export type SigPerk = {
+	DonationMultiplier: number,
+	TensionMultiplier: number,
+	ThemeBoost: number,
+	ThroneProtectBonus: number,
+	ThroneStealCostMultiplier: number,
+	TurnIntervalScale: number,
+	SettlementCoinBonus: number,
+	Summary: string,
+}
+
+Config.SigPerks = {
+	Common = {
+		DonationMultiplier = 1.1,
+		TensionMultiplier = 1.0,
+		ThemeBoost = 1.0,
+		ThroneProtectBonus = 0,
+		ThroneStealCostMultiplier = 1,
+		TurnIntervalScale = 1,
+		SettlementCoinBonus = 0,
+		Summary = "시그 후원 +10%",
+	},
+	Rare = {
+		DonationMultiplier = 1.25,
+		TensionMultiplier = 1.2,
+		ThemeBoost = 1.15,
+		ThroneProtectBonus = 0,
+		ThroneStealCostMultiplier = 1,
+		TurnIntervalScale = 1,
+		SettlementCoinBonus = 0,
+		Summary = "시그 후원 +25% · 텐션 충전 +20% · 네온 점멸 강화",
+	},
+	Epic = {
+		DonationMultiplier = 1.5,
+		TensionMultiplier = 1.35,
+		ThemeBoost = 1.3,
+		ThroneProtectBonus = 10,
+		ThroneStealCostMultiplier = 1.5,
+		TurnIntervalScale = 1,
+		SettlementCoinBonus = 0,
+		Summary = "시그 후원 +50% · 텐션 충전 +35% · 대표석 방어(보호 +10초, 스틸 비용 1.5배)",
+	},
+	Mythic = {
+		DonationMultiplier = 2.0,
+		TensionMultiplier = 1.5,
+		ThemeBoost = 1.5,
+		ThroneProtectBonus = 15,
+		ThroneStealCostMultiplier = 2,
+		TurnIntervalScale = 0.7,
+		SettlementCoinBonus = 0.3,
+		Summary = "시그 후원 2배 · 텐션 충전 +50% · 대표석 방어 · 시그 쿨타임 -30% · 정산 코인 +30%",
+	},
+} :: { [string]: SigPerk }
+
+-- ============================================================
+-- 3단계: 댄스 EXP & 레벨 (DanceExpService / 클라이언트 DanceFxUI)
+-- 시그 턴으로 DanceFloor에 나가 춤추는 동안 TickSeconds마다 EXP·텐션이 오르고 머리 위에 플로팅 텍스트가 뜬다.
+-- ============================================================
+
+Config.DanceExp = {
+	TickSeconds = 1,
+	ExpPerTick = 15, -- 1초당 기본 EXP
+	TensionPerTick = 2, -- 1초당 스튜디오 텐션(게이지 0~100) 상승. 장착 시그 TensionMultiplier 적용
+	ComboEvery = 3, -- DanceFloor에서 이 시간(초)마다 콤보 +1
+	MaxCombo = 10,
+	ComboExpBonus = 0.1, -- 콤보 1단계당 EXP +10% (콤보 x1은 보너스 없음)
+	ReactionBonusExp = 50, -- 다른 플레이어의 채팅 호응 1개당 퍼포머 보너스 EXP (+ 콤보 +1)
+	FloorMargin = 2, -- DanceFloor 가장자리 밖으로 이만큼(스터드)까지는 춤추는 중으로 인정
+
+	MaxLevel = 50,
+	-- 레벨 L -> L+1 필요 EXP = LevelBaseExp + LevelGrowthExp * (L - 1)
+	LevelBaseExp = 120,
+	LevelGrowthExp = 40,
+	-- 레벨당 모든 시스템 후원 배율 +1% (Lv.50 = +49%)
+	DonationBonusPerLevel = 0.01,
+
+	-- Player Attribute (서버가 쓰고 클라이언트 HUD·오라가 읽는다)
+	LevelAttribute = "DanceLevel",
+	ExpAttribute = "DanceExp", -- 현재 레벨 안에서 모은 EXP
+	ExpNextAttribute = "DanceExpNext", -- 다음 레벨까지 필요한 EXP (만렙이면 0)
+
+	-- 발밑 네온 오라 (레벨 MinLevel 이상부터, 클라이언트가 모든 캐릭터에 로컬로 그린다)
+	Aura = {
+		MinLevel = 2,
+		Tiers = {
+			{ Level = 2, Color = Color3.fromRGB(80, 255, 200), Size = 4.5 },
+			{ Level = 10, Color = Color3.fromRGB(70, 160, 255), Size = 5 },
+			{ Level = 20, Color = Color3.fromRGB(190, 90, 255), Size = 5.5 },
+			{ Level = 35, Color = Color3.fromRGB(255, 200, 60), Size = 6 },
+			{ Level = 50, Color = Color3.fromRGB(255, 255, 255), Size = 6.5, Rainbow = true },
+		} :: { { Level: number, Color: Color3, Size: number, Rainbow: boolean? } },
+		Transparency = 0.35,
+		SpinSpeed = 90, -- 도/초
+		LightRange = 8,
+		LightBrightness = 1.2,
+	},
+
+	-- 플로팅 텍스트 (BillboardGui)
+	Popup = {
+		RiseStuds = 3.5, -- 떠오르는 높이
+		Duration = 1.3,
+		StartOffsetY = 2.6, -- 머리 위 시작 높이
+		SizeStuds = Vector2.new(7, 1.3),
+		ExpColor = Color3.fromRGB(120, 255, 170),
+		TensionColor = Color3.fromRGB(255, 110, 200),
+		ComboColor = Color3.fromRGB(255, 150, 40),
+		ReactionColor = Color3.fromRGB(255, 210, 50), -- 황금색 리액션 보너스
+		LevelUpColor = Color3.fromRGB(255, 240, 120),
+		MaxActivePerPlayer = 8, -- 한 캐릭터 위에 동시에 떠 있는 팝업 상한
+	},
 }
 
 return Config
