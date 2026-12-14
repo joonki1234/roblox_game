@@ -69,9 +69,7 @@ Config.Leaderboard = {
 	RowColorB = Color3.fromRGB(225, 232, 225),
 	GridLineColor = Color3.fromRGB(180, 180, 180),
 
-	-- 직급/상태는 Step3~5(가챠/부스/라운드) 시스템이 채워 넣는다.
-	-- 지금은 기본값만 표시하되, 서버 쪽에서 SetPlayerTier/SetPlayerStatus로 덮어쓸 수 있게 열어둔다.
-	DefaultTier = "-",
+	-- 직급은 RankService가 TierTable로 산정한다. 상태 칸은 각 시스템이 SetPlayerStatus로 덮어쓴다.
 	DefaultStatus = "대기",
 
 	Columns = {
@@ -81,6 +79,55 @@ Config.Leaderboard = {
 		{ Key = "Balloons", Header = "별풍선", Scale = 0.20 },
 		{ Key = "Status", Header = "상태", Scale = 0.16 },
 	} :: { ColumnSpec },
+}
+
+-- ============================================================
+-- MainBooth 점유/스틸 (Step2)
+-- ============================================================
+
+Config.Booth = {
+	PromptDistance = 14, -- ProximityPrompt 활성 거리(스터드)
+	ProtectSeconds = 15, -- 착석 직후 스틸이 막히는 보호 시간(초)
+	ChallengeCooldown = 8, -- 같은 도전자의 연속 스틸 시도 간격(초). 스틸당한 직전 주인에게도 적용
+	StealCoinCost = 100, -- 스틸 시 소모 코인
+	-- 도전자의 누적 별풍선이 현재 주인보다 많으면(후원 격차 조건) 코인 없이 스틸 가능
+	FreeStealOnBalloonLead = true,
+	SitTimeout = 2, -- Seat:Sit 이후 실제 착석 확인까지 기다리는 시간(초)
+
+	OwnerStatus = "메인 착석", -- ExcelBoard 상태 칸 표기
+	EmptyName = "빈 부스",
+	EmptyHint = "E: 착석해서 메인 스트리머 되기",
+
+	BillboardOffset = Vector3.new(0, 8, 0),
+	BillboardSize = Vector2.new(10, 3.6), -- 스터드 단위
+	BillboardColor = Color3.fromRGB(33, 115, 70),
+	BillboardTextColor = Color3.fromRGB(255, 255, 255),
+}
+
+-- ============================================================
+-- 코인 경제 (Step2: 후원·스틸 비용 지불용. 가챠 소모는 이후 단계)
+-- ============================================================
+
+Config.Economy = {
+	CoinStatName = "Coins",
+	StartingCoins = 300,
+	IncomeInterval = 5, -- 전원 기본 코인 지급 주기(초)
+	IncomePerTick = 10,
+}
+
+-- ============================================================
+-- 별풍선 후원 (Step2)
+-- ============================================================
+
+Config.Donation = {
+	CoinPerBalloon = 1, -- 별풍선 1개당 소모 코인
+	AllowedAmounts = { 10, 50, 100 } :: { number }, -- RequestDonate로 허용되는 수량
+	PromptAmount = 10, -- 부스 ProximityPrompt(F)로 쏘는 기본 수량
+	MinInterval = 0.5, -- 후원자별 최소 후원 간격(초, 스팸 방지)
+
+	-- 5.1-1 시청자 자동 후원: 메인 부스 착석 중 주기적으로 별풍선 유입
+	ViewerInterval = 5,
+	ViewerBalloons = 2,
 }
 
 return Config

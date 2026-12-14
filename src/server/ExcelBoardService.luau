@@ -1,13 +1,14 @@
 --!strict
 -- src/server/ExcelBoardService.luau
 -- ExcelBoard SurfaceGui 생성 + leaderstats 기반 실시간 순위표 갱신.
--- Single Main Booth Authority(CLAUDE.md): 순위 계산은 전적으로 서버(이 모듈)에서만 한다.
--- 직급/가챠/부스 시스템(Step3~5)은 SetPlayerTier/SetPlayerStatus로 결과만 주입한다.
+-- Single Main Booth Authority(CLAUDE.md): 순위·직급 계산은 서버 RankService가 하고, 이 모듈은 표시만 한다.
+-- 부스/라운드 등 다른 시스템은 SetPlayerStatus로 상태 칸만 주입한다.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local RankService = require(script.Parent.RankService)
 
 local ExcelBoardService = {}
 
@@ -17,7 +18,6 @@ type RowState = {
 }
 
 type PlayerDisplay = {
-	Tier: string,
 	Status: string,
 }
 
@@ -137,43 +137,20 @@ end
 -- 데이터 & 정렬
 -- ============================================================
 
-local function getBalloons(player: Player): number
-	local stats = player:FindFirstChild("leaderstats")
-	local stat = stats and stats:FindFirstChild(Config.Leaderboard.StatName)
-	if stat and stat:IsA("NumberValue") then
-		return stat.Value
-	end
-	return 0
-end
-
 local function refresh()
 	refreshScheduled = false
 
-	local ranked: { { Player: Player, Balloons: number } } = {}
-	for _, player in Players:GetPlayers() do
-		table.insert(ranked, { Player = player, Balloons = getBalloons(player) })
-	end
-
-	-- 별풍선 내림차순, 동점이면 이름 -> UserId 오름차순으로 고정해 갱신마다 순서가 흔들리지 않게 한다.
-	table.sort(ranked, function(a, b)
-		if a.Balloons ~= b.Balloons then
-			return a.Balloons > b.Balloons
-		end
-		if a.Player.Name ~= b.Player.Name then
-			return a.Player.Name < b.Player.Name
-		end
-		return a.Player.UserId < b.Player.UserId
-	end)
+	-- 순위·직급 산정은 RankService(서버 권위)에 위임한다.
+	local ranked = RankService.Compute()
 
 	for i, rowState in rowPool do
 		local entry = ranked[i]
 		if entry then
 			local display = playerDisplay[entry.Player]
-			local tier = display and display.Tier or Config.Leaderboard.DefaultTier
 			local status = display and display.Status or Config.Leaderboard.DefaultStatus
 
-			rowState.Cells.Rank.Text = tostring(i)
-			rowState.Cells.Tier.Text = tier
+			rowState.Cells.Rank.Text = tostring(entry.Rank)
+			rowState.Cells.Tier.Text = entry.Tier
 			rowState.Cells.Name.Text = entry.Player.Name
 			rowState.Cells.Balloons.Text = tostring(entry.Balloons)
 			rowState.Cells.Status.Text = status
@@ -209,7 +186,6 @@ local function setupLeaderstats(player: Player)
 	balloons.Changed:Connect(scheduleRefresh)
 
 	playerDisplay[player] = {
-		Tier = Config.Leaderboard.DefaultTier,
 		Status = Config.Leaderboard.DefaultStatus,
 	}
 
@@ -241,15 +217,7 @@ function ExcelBoardService.Init(excelBoardPart: BasePart)
 	scheduleRefresh()
 end
 
--- Step3~5(가챠/부스/라운드) 시스템이 직급/상태를 반영할 때 사용한다.
-function ExcelBoardService.SetPlayerTier(player: Player, tier: string)
-	local display = playerDisplay[player]
-	if display then
-		display.Tier = tier
-		scheduleRefresh()
-	end
-end
-
+-- 부스/라운드 등 다른 시스템이 상태 칸(메인 착석/대기 등)을 바꿀 때 사용한다.
 function ExcelBoardService.SetPlayerStatus(player: Player, status: string)
 	local display = playerDisplay[player]
 	if display then
