@@ -185,19 +185,31 @@ Config.Studio = {
 		FloorTop = FLOOR_TOP,
 	},
 
-	-- 어두운 실내 스튜디오 조명
+	-- 어두운 실내 스튜디오 조명 (배경은 더 어둡게 눌러 네온·스크린과의 대비를 또렷하게)
 	Lighting = {
 		ClockTime = 0,
 		Brightness = 0.4,
-		Ambient = Color3.fromRGB(26, 20, 36),
+		Ambient = Color3.fromRGB(20, 16, 28),
 		OutdoorAmbient = Color3.fromRGB(12, 10, 18),
 		FogColor = Color3.fromRGB(10, 6, 16),
 		FogEnd = 600,
 		EnvironmentDiffuseScale = 0.2,
 		EnvironmentSpecularScale = 0.6,
 	},
-	Bloom = { Intensity = 0.7, Size = 30, Threshold = 0.85 },
-	ColorCorrection = { Brightness = 0, Contrast = 0.12, Saturation = 0.18, TintColor = Color3.fromRGB(255, 255, 255) },
+	-- 눈부심 완화: Bloom 세기·번짐 크기를 낮추고 Threshold를 올려 정말 밝은 부분만 은은하게 번지게 한다.
+	Bloom = { Intensity = 0.4, Size = 18, Threshold = 0.95 },
+	ColorCorrection = { Brightness = -0.03, Contrast = 0.2, Saturation = 0.1, TintColor = Color3.fromRGB(255, 255, 255) },
+
+	-- 눈부심 완화(Eye Comfort) 공통 값. 전체 톤을 더 낮추거나 올리고 싶으면 여기만 바꾸면 된다.
+	Comfort = {
+		LEDPeak = 0.7, -- 네온 LED 파트 최대 휘도 비율 (1 = 원색 그대로, 클라이언트 StudioLEDController)
+		LEDFloor = 0.08, -- 패턴이 꺼진 순간의 최소 밝기 (0~1)
+		ScreenGuiBrightness = 1.1, -- 좌우 LED 벽·통제실 모니터 SurfaceGui 밝기 (이전 1.6~1.8)
+		SignGuiBrightness = 1.3, -- 회사 간판·좌석 명패 SurfaceGui 밝기 (이전 2)
+		BeamTransparency = { 0.55, 0.92 } :: { number }, -- 스포트라이트 빔 시작/끝 투명도 (이전 0.35/0.85)
+		CeilingPanelTransparency = 0.35, -- 천장 LED 패널 투명도 (이전 0.15)
+		StrobeOffRatio = 0.25, -- Strobe 패턴 꺼짐 순간 스포트라이트 밝기 비율
+	},
 	BloomName = "StudioBloom",
 	ColorCorrectionName = "StudioColorCorrection",
 
@@ -242,7 +254,7 @@ Config.Studio = {
 		Vector2.new(26, 18),
 	} :: { Vector2 },
 	BeamSweep = 7, -- 빔 끝점이 흔들리는 폭(스터드). 속도는 테마가 정한다.
-	SpotBrightness = 6,
+	SpotBrightness = 3.5, -- 눈부심 완화 (이전 6)
 	SpotRange = 55,
 	SpotAngle = 40,
 
@@ -468,8 +480,8 @@ Config.StageThemes = {
 			Speed = 0.35,
 			EqEnergy = 0.35,
 			BeamSweepTime = 3.5,
-			SpotBrightness = 5,
-			BloomIntensity = 0.7,
+			SpotBrightness = 3,
+			BloomIntensity = 0.4,
 			Tint = Color3.fromRGB(255, 255, 255),
 		},
 		Common = {
@@ -482,8 +494,8 @@ Config.StageThemes = {
 			Speed = 1.2,
 			EqEnergy = 0.55,
 			BeamSweepTime = 2.4,
-			SpotBrightness = 6,
-			BloomIntensity = 0.8,
+			SpotBrightness = 3.5,
+			BloomIntensity = 0.45,
 			Tint = Color3.fromRGB(235, 248, 255),
 		},
 		Rare = {
@@ -496,8 +508,8 @@ Config.StageThemes = {
 			Speed = 1.8,
 			EqEnergy = 0.75,
 			BeamSweepTime = 1.6,
-			SpotBrightness = 7,
-			BloomIntensity = 1,
+			SpotBrightness = 4,
+			BloomIntensity = 0.55,
 			Tint = Color3.fromRGB(235, 230, 255),
 		},
 		Epic = {
@@ -510,8 +522,8 @@ Config.StageThemes = {
 			Speed = 2.6,
 			EqEnergy = 0.9,
 			BeamSweepTime = 1,
-			SpotBrightness = 8,
-			BloomIntensity = 1.3,
+			SpotBrightness = 4.5,
+			BloomIntensity = 0.7,
 			Tint = Color3.fromRGB(255, 235, 240),
 		},
 		Mythic = {
@@ -524,8 +536,8 @@ Config.StageThemes = {
 			Speed = 3.4,
 			EqEnergy = 1,
 			BeamSweepTime = 0.6,
-			SpotBrightness = 10,
-			BloomIntensity = 1.8,
+			SpotBrightness = 5.5,
+			BloomIntensity = 0.95,
 			Tint = Color3.fromRGB(255, 245, 220),
 		},
 	} :: { [string]: StageTheme },
@@ -665,6 +677,11 @@ Config.SigTurn = {
 
 	FloorMarkHeight = 3, -- 플로어 윗면에서 캐릭터 루트까지 높이
 
+	-- 시그 출격 요청 후원: 턴 시작 직전 시청자 AI가 "시그 가자!" 멘트와 함께 먼저 쏘는 별풍선 (좌석 배율 적용)
+	CallBalloons = 6,
+	-- 턴 종료 후원이 이 개수 이상이거나 최종 테마가 Epic 이상이면 "고액 시그 폭발"(Jackpot 멘트 + 에어혼)
+	JackpotBalloons = 150,
+
 	-- 시그 테마 등급 (Config.StageThemes). 3단계에서는 장착 시그의 등급이 기본 등급이 된다.
 	DefaultGrade = "Common",
 	BurstGrade = "Rare", -- 텐션 폭발 턴의 기본 등급
@@ -674,6 +691,187 @@ Config.SigTurn = {
 		{ Grade = "Epic", Hype = 12 },
 		{ Grade = "Mythic", Hype = 22 },
 	} :: { { Grade: string, Hype: number } },
+}
+
+-- ============================================================
+-- 책상 마이크 & 대표 마이크 제어 (MicService / 클라이언트 MicControlUI)
+-- 대표 = 대표석 착석자 또는 누적 별풍선 1위(0개 제외). 대표는 좌석별 마이크를 개별 ON/OFF 하거나 전체 음소거/해제할 수 있다.
+-- 음소거는 "사람" 기준이다(일어나 자리를 옮겨도 유지). 책상 마이크 LED 링은 그 자리 착석자의 상태를 보여 준다.
+-- ============================================================
+
+Config.Mic = {
+	CeoAttribute = "IsCEO", -- Player Attribute: 대표 권한 보유 (클라이언트가 대표 전용 패널 표시에 사용)
+	MutedAttribute = "MicMuted", -- Player Attribute: 대표에 의해 음소거됨
+	StateFolderName = "MicBoard", -- ReplicatedStorage 폴더: 좌석별 마이크 상태(대표 패널용)
+	MaxMuteSeconds = 120, -- 음소거 자동 해제(초). 0이면 대표가 풀 때까지 유지
+	ControlCooldown = 0.25, -- 대표 조작 연타 방지(초)
+	RefreshInterval = 1, -- 대표 판정·자동 해제·핸드 마이크 지급 확인 주기(초)
+	MuteVoice = true, -- 새 Audio API 보이스(AudioDeviceInput)가 있으면 Muted도 함께 건다
+
+	MuteNotice = "대표에 의해 마이크가 음소거되었습니다",
+	UnmuteNotice = "마이크가 다시 켜졌어요. 마음껏 떠들어 주세요!",
+	CeoNotice = "대표 권한 획득! 화면 왼쪽 아래 [마이크 관리]로 멤버 마이크를 켜고 끌 수 있어요.",
+
+	-- 책상 마이크 (구즈넥 스탠드). 책상 로컬 좌표: +Z = 착석자 쪽, -Z = 댄스 플로어/관객 쪽
+	DeskMicInset = 0.55, -- 착석자 쪽 책상 가장자리에서 안쪽으로 들어온 거리
+	DeskMicSideOffset = 1.1, -- 좌석 중심에서 옆으로 비킨 거리 (명패를 가리지 않게)
+	OnColor = Color3.fromRGB(60, 255, 190), -- 켜짐: 민트/초록
+	MutedColor = Color3.fromRGB(255, 50, 60), -- 음소거: 빨강
+	EmptyColor = Color3.fromRGB(30, 80, 70), -- 빈 자리: 어두운 민트
+	RingTransparency = 0.15,
+	BodyColor = Color3.fromRGB(22, 22, 26),
+
+	-- 대표 개인 핸드 마이크 (대표가 되면 Backpack에 지급, 대표가 아니게 되면 회수)
+	HandMicToolName = "HandMic",
+	-- 대표석 주인이 핸드 마이크를 손에 든 채 일어나면 대표석을 예약한 채 앞으로 나와 진행할 수 있다.
+	HostingMaxSeconds = 60,
+	HostingStatus = "진행 중",
+}
+
+-- ============================================================
+-- 좌석별 직급 명패 (SeatNameplateService): 모든 책상 앞쪽에 세운 3D 네온 명패
+-- ============================================================
+
+Config.Nameplate = {
+	Size = Vector3.new(3.6, 1.2, 0.2),
+	FrontInset = 0.35, -- 관객 쪽 책상 가장자리에서 안쪽으로 들어온 거리
+	TiltDegrees = 10, -- 뒤로 살짝 눕힌 각도
+	PixelsPerStud = 60,
+	PanelColor = Color3.fromRGB(12, 8, 20),
+	NameColor = Color3.fromRGB(235, 235, 245),
+	ThroneTitle = "대표", -- 대표석 명패는 항상 "대표"
+	EmptyTitle = "공석",
+	EmptyName = "E: 착석",
+	EmptyColor = Color3.fromRGB(110, 110, 130),
+	ThroneColor = Color3.fromRGB(255, 205, 70),
+	-- 직급별 네온 색 (없는 직급은 DefaultColor)
+	TierColors = {
+		["대표"] = Color3.fromRGB(255, 205, 70),
+		["부사장"] = Color3.fromRGB(255, 170, 60),
+		["전무"] = Color3.fromRGB(255, 140, 90),
+		["상무"] = Color3.fromRGB(255, 110, 150),
+		["이사"] = Color3.fromRGB(240, 100, 220),
+		["부장"] = Color3.fromRGB(190, 110, 255),
+		["차장"] = Color3.fromRGB(150, 120, 255),
+		["과장"] = Color3.fromRGB(110, 150, 255),
+		["대리"] = Color3.fromRGB(80, 200, 255),
+		["주임"] = Color3.fromRGB(70, 230, 210),
+		["사원"] = Color3.fromRGB(150, 235, 160),
+		["인턴"] = Color3.fromRGB(200, 200, 210),
+	} :: { [string]: Color3 },
+	DefaultColor = Color3.fromRGB(200, 200, 210),
+}
+
+-- ============================================================
+-- 사운드 파이프라인 (클라이언트 StudioSoundController)
+-- 모든 사운드는 각 클라이언트가 로컬로 재생한다. 서버는 DonationFx/SigTurn 신호만 보낸다.
+-- 아래 ID는 2026-12-15 Creator Store(toolbox-service)에서 공개·무료 상태를 확인한 오디오다.
+--   APMOfficial = Roblox 공식 라이선스 음원(APM Music). 에어혼만 일반 크리에이터 업로드 효과음이다.
+-- 다른 곡으로 바꾸려면 SoundId만 교체하면 된다. 비우면("") 그 사운드는 건너뛴다.
+-- ============================================================
+
+export type TrackSpec = { SoundId: string, Title: string, Volume: number, StartTime: number? }
+
+Config.Audio = {
+	MasterVolume = 1,
+
+	-- 평소 기본 BGM: 은은한 클럽/하우스 루프
+	Bgm = { SoundId = "rbxassetid://1835402494", Title = "Night Club House (AXS, APM)", Volume = 0.22 } :: TrackSpec,
+
+	-- 후원 터질 때 BGM(과 시그 곡) 덕킹
+	Duck = {
+		Level = 0.18, -- 덕킹 중 볼륨 비율 (원래 볼륨 x Level)
+		FadeOut = 0.15, -- 내려가는 시간(초)
+		Hold = 2.6, -- 에어혼·전자음성 동안 유지(초)
+		FadeIn = 1.4, -- 다시 올라오는 시간(초)
+	},
+
+	-- 큰 후원(시그 출격/고액) 효과음: 에어혼 "뿌뿌뿌뿌이~" + 빵빠레
+	AirHorn = { SoundId = "rbxassetid://132844961288199", Title = "MLG AIR HORN (Creator Store SFX)", Volume = 0.45 } :: TrackSpec,
+	Fanfare = { SoundId = "rbxassetid://1836473422", Title = "Victory Fanfare Sting (APM)", Volume = 0.4 } :: TrackSpec,
+	-- 작은 채팅 후원 알림음
+	Ding = { SoundId = "rbxassetid://1844692556", Title = "Game Show (APM)", Volume = 0.3 } :: TrackSpec,
+	HornMinInterval = 3.5, -- 에어혼이 너무 자주 겹치지 않게(초). 간격 안이면 알림음으로 대체
+
+	-- 전자음성 (AudioTextToSpeech). 실패하거나 끄면 화면 멘트만 나온다.
+	-- 주의: AudioTextToSpeech의 한국어 지원 여부는 확인되지 않았다. 한국어를 못 읽으면 소리 없이 넘어간다.
+	Tts = { Enabled = true, VoiceId = "1", Volume = 0.9, MaxChars = 60 },
+
+	-- 시그 전용 댄스 곡 (시그 등급별). 시그 시작 시 BGM과 크로스페이드, 끝나면 BGM으로 복귀
+	SigMusic = {
+		Common = { SoundId = "rbxassetid://9042581598", Title = "Neon Nights (APM)", Volume = 0.4 },
+		Rare = { SoundId = "rbxassetid://1847692770", Title = "Edm Party Time (APM)", Volume = 0.42 },
+		Epic = { SoundId = "rbxassetid://9044011121", Title = "Drop The Bass C (APM)", Volume = 0.45 },
+		Mythic = { SoundId = "rbxassetid://1847444965", Title = "Party Hype A (APM)", Volume = 0.48 },
+	} :: { [string]: TrackSpec },
+	SigFadeIn = 0.8,
+	SigFadeOut = 1.6, -- 시그 끝 -> 기본 BGM 복귀 크로스페이드(초)
+
+	-- 후원 -> 시그 출격 시퀀스 타이밍 (서버 SigTurnService와 클라이언트가 같이 쓴다)
+	AnnounceDelay = 0.9, -- 에어혼/빵빠레 뒤 전자음성·후원 멘트가 뜨기까지(초)
+	DanceCallSeconds = 3, -- "앞으로 나가서 춤을 추세요!" 안내 후 실제 시그(곡·LED 전환) 시작까지(초)
+
+	-- 채팅 후원이 이 개수 이상이면 큰 후원 연출(에어혼+전자음성)로 승격
+	BigDonationThreshold = 12,
+}
+
+-- ============================================================
+-- 시청자 AI 후원 채팅 멘트 풀 (DonationService가 골라 DonationFx로 보낸다)
+-- {name} = 후원받는 플레이어 닉네임. 그룹: Chat(일반 채팅 호응) / Common~Mythic(시그 출격 요청) / Jackpot(고액 시그 폭발)
+-- ============================================================
+
+Config.DonationLines = {
+	Chat = {
+		"{name}님 오늘 폼 미쳤다 진짜 ㅋㅋㅋ",
+		"방금 그 멘트 레전드라 쐈습니다",
+		"이 집 리액션 맛집이네 별풍 투척",
+		"{name}님 말빨 무엇? 별풍 받으세요",
+		"분위기 처진다 텐션 올려!!",
+		"ㅋㅋㅋㅋ 아 배아파 하나 쏜다",
+		"채팅 보고 웃다가 커피 뿜음 ㅋㅋ",
+		"오늘 방송 꿀잼 인정합니다",
+		"{name}님 출근 도장 쾅! 별풍 드림",
+		"리액션 장인 등장 ㅋㅋㅋ",
+		"말 한마디에 분위기 살아나네",
+		"우리 회사 분위기 메이커 {name}님",
+	} :: { string },
+	Common = {
+		"방금 그 표정 뭐야 시그 한 번 가자!",
+		"{name}님 시그 보고 싶어서 왔습니다",
+		"시그 가즈아~ 앞으로 나와 주세요!",
+		"{name}님 무대 체질이잖아 춤 한 번!",
+		"출근했으면 시그부터 찍고 가셔야죠",
+		"가볍게 한 곡 부탁드려요 ㅎㅎ",
+	} :: { string },
+	Rare = {
+		"우리 회사 대표님 기 살려드리자",
+		"{name}님 네온 비트 시그 가자!!",
+		"이 텐션 그대로 시그 박자!!",
+		"오늘 리액션 값 시그로 받습니다",
+		"{name}님 무대 장인 모드 ON",
+	} :: { string },
+	Epic = {
+		"{name}님 시그 각 나왔다 무대 뒤집어!",
+		"이건 쏴야 돼 EPIC 시그 갑시다",
+		"카메라 감독님 줌인 준비해 주세요!",
+		"{name}님 오늘 직급 수직 상승 간다",
+		"레전드 찍으러 앞으로 나와요!!",
+	} :: { string },
+	Mythic = {
+		"무대 장악 시그 보러 퇴근 미뤘다",
+		"{name}님 신화 찍는 날 별풍 폭탄!",
+		"오늘의 MVP는 {name}님 확정",
+		"이 방 역대급이다 다들 별풍 장전!",
+		"{name}님 회사 접수하러 갑니다!!",
+	} :: { string },
+	Jackpot = {
+		"와 이건 역대급 무대 ㅋㅋㅋ 별풍 폭탄 투하!",
+		"{name}님 방금 무대 진짜 소름 돋았다",
+		"이건 그냥 레전드 클립각 ㅋㅋㅋ",
+		"{name}님 직급 승진 축하 별풍 드립니다",
+		"스튜디오 무너진다 ㅋㅋㅋ 앵콜!!",
+		"방금 무대 보고 정주행 결심함",
+	} :: { string },
 }
 
 return Config

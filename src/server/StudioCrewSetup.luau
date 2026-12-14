@@ -56,7 +56,7 @@ local function signLabel(parent: Part, face: Enum.NormalId, format: string, pixe
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = pixelsPerStud
 	gui.LightInfluence = 0
-	gui.Brightness = 1.8
+	gui.Brightness = Config.Studio.Comfort.ScreenGuiBrightness
 	gui.Parent = parent
 
 	local panel = Instance.new("Frame")
@@ -330,7 +330,7 @@ local function buildControlRoom(folder: Folder)
 			gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 			gui.PixelsPerStud = 50
 			gui.LightInfluence = 0
-			gui.Brightness = 1.5
+			gui.Brightness = Config.Studio.Comfort.ScreenGuiBrightness
 			gui.Parent = monitor
 			local screen = Instance.new("Frame")
 			screen.Size = UDim2.fromScale(1, 1)

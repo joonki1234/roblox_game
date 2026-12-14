@@ -6,6 +6,8 @@
 --  - 대표석만 도전(스틸) 가능: 2단계 메인 부스 스틸 규칙(보호 시간, 쿨타임, 별풍선 앞서면 무료/아니면 코인)을 그대로 유지
 --  - 시그 턴 중인 착석자는 자리를 "예약(Away)" 상태로 비워 두고 DanceFloor로 나간다. 턴이 끝나면 다시 앉힌다.
 --  - 주인이 일어나거나 죽거나 나가면 좌석은 빈 상태로 돌아간다.
+--  - (진행 모드) 대표석 주인이 핸드 마이크(Config.Mic.HandMicToolName)를 손에 든 채 일어나면 자리를 비우지 않고
+--    "진행 중" 예약 상태가 된다. 다시 E 또는 좌석을 밟아 복귀하고, Config.Mic.HostingMaxSeconds가 지나면 비워진다.
 -- 대표석 위 BillboardGui에 대표 이름·직급·누적 별풍선을 표시한다.
 
 local Players = game:GetService("Players")
@@ -29,8 +31,23 @@ type SeatRecord = {
 	Owner: Player?,
 	OwnerSince: number,
 	PendingSitUntil: number, -- Seat:Sit 직후 Occupant가 잠시 비는 구간을 무시하기 위한 마감 시각
-	Away: boolean, -- 시그 턴으로 자리를 비운 상태(좌석 예약 유지)
+	Away: boolean, -- 시그 턴/진행 모드로 자리를 비운 상태(좌석 예약 유지)
+	Hosting: boolean, -- 대표가 핸드 마이크를 들고 앞으로 나가 진행 중(Away의 한 종류)
+	HostingToken: number,
+	TablePart: BasePart, -- 좌석이 붙은 책상(대표석 책상 / 날개 테이블)
+	LocalX: number, -- 책상 로컬 X 위치 (마이크·명패 배치용)
 	Connections: { RBXScriptConnection },
+}
+
+export type SeatInfo = {
+	Id: string,
+	Kind: SeatKind,
+	Order: number,
+	Seat: Seat,
+	TablePart: BasePart,
+	LocalX: number,
+	Owner: Player?,
+	Away: boolean,
 }
 
 local seats: { SeatRecord } = {}
@@ -46,6 +63,10 @@ local balloonLabel: TextLabel? = nil
 local seatedChanged = Instance.new("BindableEvent")
 -- (player: Player, seated: boolean) 좌석 착석/해제 시 발생
 SeatService.SeatedChanged = seatedChanged.Event
+
+local seatOwnerChanged = Instance.new("BindableEvent")
+-- (seatId: string, owner: Player?) 좌석 주인이 바뀌었을 때 발생 (마이크·명패 갱신용)
+SeatService.SeatOwnerChanged = seatOwnerChanged.Event
 
 -- ============================================================
 -- 좌석 부품 (없으면 자동 생성: Fallback Geometry)
@@ -198,6 +219,8 @@ end
 local function refreshPrompt(record: SeatRecord)
 	if record.Owner == nil then
 		record.Prompt.ActionText = "착석"
+	elseif record.Hosting then
+		record.Prompt.ActionText = "예약석 (대표 진행 중)"
 	elseif record.Away then
 		record.Prompt.ActionText = "예약석 (시그 중)"
 	elseif record.Kind == "Throne" then
@@ -251,6 +274,7 @@ local function releaseSeat(record: SeatRecord, reason: string?)
 
 	record.Owner = nil
 	record.Away = false
+	record.Hosting = false
 	record.PendingSitUntil = 0
 	disconnectOwner(record)
 	if seatOf[previous] == record then
@@ -262,6 +286,7 @@ local function releaseSeat(record: SeatRecord, reason: string?)
 		refreshThroneBillboard()
 	end
 	seatedChanged:Fire(previous, false)
+	seatOwnerChanged:Fire(record.Id, nil)
 
 	if reason then
 		notifyAll(reason)
@@ -307,6 +332,7 @@ local function assignSeat(record: SeatRecord, player: Player): boolean
 	record.Owner = player
 	record.OwnerSince = os.clock()
 	record.Away = false
+	record.Hosting = false
 	seatOf[player] = record
 
 	-- 빈 좌석을 직접 밟아 이미 앉아 있는 경우가 아니면, 기존 착석자를 내리고 새 주인을 앉힌다.
@@ -333,6 +359,7 @@ local function assignSeat(record: SeatRecord, player: Player): boolean
 	refreshPrompt(record)
 	if previous ~= player then
 		seatedChanged:Fire(player, true)
+		seatOwnerChanged:Fire(record.Id, player)
 	end
 	verifySitLater(record, player)
 	return true
@@ -356,7 +383,8 @@ local function tryStealThrone(record: SeatRecord, challenger: Player, current: P
 	local now = os.clock()
 
 	if record.Away then
-		notify(challenger, ("%s님이 시그 중이라 지금은 도전할 수 없어요."):format(current.DisplayName))
+		local doing = if record.Hosting then "진행" else "시그"
+		notify(challenger, ("%s님이 %s 중이라 지금은 도전할 수 없어요."):format(current.DisplayName, doing))
 		return
 	end
 
@@ -396,10 +424,46 @@ local function tryStealThrone(record: SeatRecord, challenger: Player, current: P
 	end
 end
 
+-- 대표가 핸드 마이크를 손에 들고(장착) 있는지
+local function holdsHandMic(player: Player): boolean
+	local character = player.Character
+	local tool = character and character:FindFirstChild(Config.Mic.HandMicToolName)
+	return tool ~= nil and tool:IsA("Tool")
+end
+
+-- 대표석 주인이 핸드 마이크를 들고 일어남: 자리를 예약한 채 "진행 중" 상태로 둔다.
+local function beginHosting(record: SeatRecord, owner: Player)
+	record.Away = true
+	record.Hosting = true
+	record.HostingToken += 1
+	local token = record.HostingToken
+	disconnectOwner(record)
+	ExcelBoardService.SetPlayerStatus(owner, Config.Mic.HostingStatus)
+	refreshPrompt(record)
+	notifyAll(("%s 대표님이 핸드 마이크를 들고 앞으로 나와 진행 중이에요! (%d초 안에 복귀)"):format(owner.DisplayName, Config.Mic.HostingMaxSeconds))
+	task.delay(Config.Mic.HostingMaxSeconds, function()
+		if record.Owner == owner and record.Hosting and record.HostingToken == token then
+			releaseSeat(record, ("%s 대표님이 진행 시간 안에 돌아오지 않아 대표석이 비었어요."):format(owner.DisplayName))
+		end
+	end)
+end
+
+local function endHosting(record: SeatRecord, owner: Player)
+	record.Hosting = false
+	record.Away = false
+	if getHumanoid(owner) then
+		assignSeat(record, owner)
+	else
+		releaseSeat(record, ("%s님이 자리를 비워 %s이 비었어요."):format(owner.DisplayName, seatLabel(record)))
+	end
+end
+
 local function onPromptTriggered(record: SeatRecord, player: Player)
 	local current = record.Owner
 	if current == nil then
 		tryClaim(record, player)
+	elseif current == player and record.Hosting then
+		endHosting(record, player)
 	elseif current == player then
 		notify(player, "이미 앉아 있는 자리예요. 점프하면 일어나요.")
 	elseif record.Kind == "Throne" then
@@ -416,6 +480,9 @@ local function onOccupantChanged(record: SeatRecord)
 		local player = Players:GetPlayerFromCharacter(occupant.Parent :: any)
 		if player and player == record.Owner then
 			record.PendingSitUntil = 0
+			if record.Hosting then
+				endHosting(record, player) -- 진행을 마치고 대표석을 직접 밟아 복귀
+			end
 			return
 		end
 		if record.Owner == nil and player and getHumanoid(player) then
@@ -429,6 +496,10 @@ local function onOccupantChanged(record: SeatRecord)
 	-- 좌석이 비었음: 착석 전환 중이거나 시그 턴으로 자리 비움이면 유지
 	local owner = record.Owner
 	if owner and not record.Away and os.clock() >= record.PendingSitUntil then
+		if record.Kind == "Throne" and holdsHandMic(owner) and getHumanoid(owner) then
+			beginHosting(record, owner)
+			return
+		end
 		releaseSeat(record, ("%s님이 %s에서 일어났어요."):format(owner.DisplayName, seatLabel(record)))
 	end
 end
@@ -437,7 +508,7 @@ end
 -- 초기화
 -- ============================================================
 
-local function registerSeat(id: string, kind: SeatKind, seat: Seat, objectText: string)
+local function registerSeat(id: string, kind: SeatKind, seat: Seat, objectText: string, tablePart: BasePart, localX: number)
 	local record: SeatRecord = {
 		Id = id,
 		Kind = kind,
@@ -448,6 +519,10 @@ local function registerSeat(id: string, kind: SeatKind, seat: Seat, objectText: 
 		OwnerSince = 0,
 		PendingSitUntil = 0,
 		Away = false,
+		Hosting = false,
+		HostingToken = 0,
+		TablePart = tablePart,
+		LocalX = localX,
 		Connections = {},
 	}
 	table.insert(seats, record)
@@ -472,7 +547,7 @@ local function buildWing(tablePart: BasePart, prefix: string)
 		local localX = if count > 1 then -usable / 2 + step * (i - 1) else 0
 		local seatName = ("Seat%d"):format(i)
 		local seat = ensureSeatPart(tablePart, seatName, localX, Config.Seats.WingSeatColor)
-		registerSeat(prefix .. seatName, "Wing", seat, "멤버석")
+		registerSeat(prefix .. seatName, "Wing", seat, "멤버석", tablePart, localX)
 	end
 end
 
@@ -486,7 +561,7 @@ function SeatService.Init(parts: { [string]: BasePart })
 	local thronePart = parts.CenterThrone
 	if thronePart then
 		local seat = ensureSeatPart(thronePart, "ThroneSeat", 0, Config.Seats.ThroneColor)
-		registerSeat("Throne", "Throne", seat, "대표석")
+		registerSeat("Throne", "Throne", seat, "대표석", thronePart, 0)
 		ensureThroneBillboard(thronePart)
 	else
 		warn("[SeatService] CenterThrone이 없어 대표석을 만들지 않습니다.")
@@ -530,6 +605,39 @@ function SeatService.GetSeatedInOrder(): { Player }
 		end
 	end
 	return list
+end
+
+-- 좌석 목록(턴 순서) 스냅샷. 마이크·명패 서비스가 배치·표시에 쓴다.
+function SeatService.GetSeatInfos(): { SeatInfo }
+	local list: { SeatInfo } = {}
+	for _, record in seats do
+		table.insert(list, {
+			Id = record.Id,
+			Kind = record.Kind,
+			Order = record.Order,
+			Seat = record.Seat,
+			TablePart = record.TablePart,
+			LocalX = record.LocalX,
+			Owner = record.Owner,
+			Away = record.Away,
+		})
+	end
+	return list
+end
+
+function SeatService.GetSeatOwner(seatId: string): Player?
+	for _, record in seats do
+		if record.Id == seatId then
+			return record.Owner
+		end
+	end
+	return nil
+end
+
+-- 시그 턴·진행 모드로 자리를 비운(예약) 상태인지
+function SeatService.IsAway(player: Player): boolean
+	local record = seatOf[player]
+	return record ~= nil and record.Away
 end
 
 -- 시그 턴: 좌석을 예약 상태로 두고 일으켜 세운다. 성공하면 true.

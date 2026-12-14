@@ -56,7 +56,8 @@ local function pickNext(): Player?
 	end
 	for offset = 0, #list - 1 do
 		local candidate = list[(startIndex - 1 + offset) % #list + 1]
-		if isAlive(candidate) then
+		-- 핸드 마이크로 진행 중(자리 예약)인 대표는 이번 순서를 건너뛴다
+		if isAlive(candidate) and not SeatService.IsAway(candidate) then
 			return candidate
 		end
 	end
@@ -86,6 +87,17 @@ local function runTurn(performer: Player, burst: boolean)
 	if burst then
 		ChatHypeService.SpendTension(cfg.TensionSpendOnBurst)
 	end
+	local baseGrade = if burst then cfg.BurstGrade else cfg.DefaultGrade
+
+	-- 시그 출격 시퀀스: 시청자 후원(에어혼·전자음성·멘트) -> "앞으로 나가서 춤을 추세요!" 안내 -> 시그(곡·LED 전환)
+	DonationService.GrantSigCallDonation(performer, baseGrade, burst)
+	StudioScreenService.SetTurnText("SIG CALL!", ("%s\n앞으로 나와 주세요!"):format(performer.DisplayName))
+	task.wait(Config.Audio.DanceCallSeconds)
+	if not isAlive(performer) then
+		currentPerformer = nil
+		nextTurnAt = os.clock() + cfg.TurnInterval
+		return
+	end
 
 	if not SeatService.SetAway(performer) then
 		currentPerformer = nil
@@ -98,7 +110,6 @@ local function runTurn(performer: Player, burst: boolean)
 	end
 
 	local duration = cfg.IntroDelay + cfg.TurnDuration
-	local baseGrade = if burst then cfg.BurstGrade else cfg.DefaultGrade
 	StageThemeService.BeginSig(performer.DisplayName, baseGrade, nil)
 	sigTurnRemote:FireAllClients("Start", performer, { Duration = duration, Burst = burst, Grade = baseGrade })
 	notifyRemote:FireAllClients(
@@ -128,7 +139,7 @@ local function runTurn(performer: Player, burst: boolean)
 	local completed = isAlive(performer)
 	local balloons = 0
 	if completed then
-		balloons = DonationService.GrantSigDonation(performer, hype, burst)
+		balloons = DonationService.GrantSigDonation(performer, hype, burst, StageThemeService.GetGrade())
 	elseif performer.Parent ~= nil then
 		notifyRemote:FireAllClients(("%s님의 시그 턴이 중단됐어요."):format(performer.DisplayName))
 	end

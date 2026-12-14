@@ -51,6 +51,10 @@ local function onChatted(player: Player, message: string)
 	if not state then
 		return
 	end
+	-- 대표에게 음소거된 멤버의 채팅은 참여도로 인정하지 않는다 (MicService가 전송 자체도 막는다)
+	if player:GetAttribute(Config.Mic.MutedAttribute) == true then
+		return
+	end
 	-- 시스템 명령(/e dance 등)은 참여도에서 제외
 	if string.sub(message, 1, 1) == "/" or #normalize(message) == 0 then
 		return

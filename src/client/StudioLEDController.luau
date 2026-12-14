@@ -25,6 +25,7 @@ local Themes = Config.StageThemes
 local Attrs = Themes.Attributes
 local TAU = math.pi * 2
 local DARK = Color3.fromRGB(10, 8, 16)
+local Comfort = Config.Studio.Comfort
 
 type ThemeSpec = typeof(Themes.Themes.Default)
 
@@ -319,7 +320,8 @@ local function update(dt: number)
 		local u = info.U
 		local base = if rainbow then Color3.fromHSV(frac(patternPhase * 0.25 + u), 0.85, 1) else slotColor(palette, info.Slot)
 		local b = intensity(pattern, patternPhase, u)
-		p.Color = DARK:Lerp(base, 0.12 + 0.88 * b)
+		-- 눈부심 완화: 원색까지 올리지 않고 Comfort.LEDPeak까지만 밝힌다.
+		p.Color = DARK:Lerp(base, (Comfort.LEDFloor + (1 - Comfort.LEDFloor) * b) * Comfort.LEDPeak)
 	end
 
 	-- 뒤쪽 벽 이퀄라이저
@@ -350,7 +352,7 @@ local function update(dt: number)
 			else (if s.Index % 2 == 0 then palette.Secondary else palette.Primary)
 		if s.Light then
 			s.Light.Color = color
-			s.Light.Brightness = if strobeOn then palette.SpotBrightness else palette.SpotBrightness * 0.25
+			s.Light.Brightness = if strobeOn then palette.SpotBrightness else palette.SpotBrightness * Comfort.StrobeOffRatio
 		end
 		if s.Beam then
 			s.Beam.Color = ColorSequence.new(color)

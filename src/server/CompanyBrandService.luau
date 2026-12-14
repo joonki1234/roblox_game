@@ -133,7 +133,7 @@ local function ensureThroneSign(thronePart: BasePart)
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = 40
 	gui.LightInfluence = 0
-	gui.Brightness = 2
+	gui.Brightness = Config.Studio.Comfort.SignGuiBrightness
 	gui.Parent = sign
 
 	local panel = Instance.new("Frame")

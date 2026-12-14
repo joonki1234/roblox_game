@@ -319,7 +319,7 @@ local function addCeilingPanels(rig: BasePart, folder: Folder)
 				radialU(world.Position.X, world.Position.Z),
 				folder
 			)
-			panel.Transparency = 0.15
+			panel.Transparency = Config.Studio.Comfort.CeilingPanelTransparency
 		end
 	end
 end
@@ -380,8 +380,8 @@ local function addLightRig(rig: BasePart, floor: BasePart, folder: Folder)
 		beam.LightEmission = 1
 		beam.LightInfluence = 0
 		beam.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.35),
-			NumberSequenceKeypoint.new(1, 0.85),
+			NumberSequenceKeypoint.new(0, Config.Studio.Comfort.BeamTransparency[1]),
+			NumberSequenceKeypoint.new(1, Config.Studio.Comfort.BeamTransparency[2]),
 		})
 		beam.Width0 = 0.8
 		beam.Width1 = 7

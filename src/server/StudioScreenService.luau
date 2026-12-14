@@ -51,7 +51,7 @@ local function makeSurface(part: BasePart, name: string, pixelsPerStud: number):
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = pixelsPerStud
 	gui.LightInfluence = 0
-	gui.Brightness = 1.6
+	gui.Brightness = Config.Studio.Comfort.ScreenGuiBrightness
 	gui.Parent = part
 
 	local bg = Instance.new("Frame")

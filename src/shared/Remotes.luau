@@ -17,6 +17,12 @@ Remotes.Names = {
 	-- 5면 LED 무대 테마는 이 이벤트가 아니라 ReplicatedStorage Attribute(Config.StageThemes.Attributes)로 동기화한다.
 	-- 4단계 CameraDirector/시그 연출이 이 신호를 받아 재생한다. (2단계 RequestDonate는 유저 직접 후원 제거로 삭제)
 	SigTurn = "SigTurn",
+	-- Server -> Client: 시청자 AI 후원 연출 (fx: { Kind: "Chat" | "SigCall" | "SigPayout", Performer: Player?,
+	--   PerformerName: string, Viewer: string, Amount: number, Line: string, Grade: string?, Big: boolean })
+	-- 클라이언트가 BGM 덕킹 -> 에어혼/빵빠레 -> 전자음성 + 멘트 -> (SigCall이면) 댄스 출격 안내를 재생한다.
+	DonationFx = "DonationFx",
+	-- Client -> Server: 대표 마이크 제어 (action: "Toggle" | "MuteAll" | "UnmuteAll", seatId: string?)
+	MicControl = "MicControl",
 }
 
 local function getFolder(): Folder

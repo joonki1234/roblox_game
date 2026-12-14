@@ -1,0 +1,214 @@
+--!strict
+-- src/client/StudioSoundController.luau
+-- 스튜디오 사운드 파이프라인 (클라이언트 전용, 로컬 재생).
+--  - 평소: 기본 클럽/하우스 BGM 루프 (Config.Audio.Bgm)
+--  - 후원: BGM(과 시그 곡) 덕킹 -> 에어혼 + 빵빠레 -> 전자음성(AudioTextToSpeech)
+--  - 시그: 등급별 댄스 곡으로 크로스페이드, 끝나면 기본 BGM으로 부드럽게 복귀
+-- 볼륨은 믹서 값(Bgm/Sig/Duck) 3개를 Tween해서 계산한다: 실제 볼륨 = 트랙 볼륨 x Master x 믹서 x 덕킹
+-- SoundId가 빈 문자열이면 그 사운드는 건너뛴다.
+
+local SoundService = game:GetService("SoundService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+
+local StudioSoundController = {}
+
+local Audio = Config.Audio
+
+type TrackSpec = { SoundId: string, Title: string, Volume: number, StartTime: number? }
+
+local started = false
+local folder: Folder
+local bgm: Sound
+local sigSound: Sound
+local sigTrackVolume = 0.4
+local mixBgm: NumberValue
+local mixSig: NumberValue
+local mixDuck: NumberValue
+local duckToken = 0
+local sigToken = 0
+local lastHornAt = -math.huge
+
+local function apply()
+	local master = Audio.MasterVolume
+	bgm.Volume = Audio.Bgm.Volume * master * mixBgm.Value * mixDuck.Value
+	sigSound.Volume = sigTrackVolume * master * mixSig.Value * mixDuck.Value
+end
+
+local function newMix(name: string, value: number): NumberValue
+	local v = Instance.new("NumberValue")
+	v.Name = name
+	v.Value = value
+	v.Parent = folder
+	v.Changed:Connect(apply)
+	return v
+end
+
+local function tweenTo(value: NumberValue, target: number, time: number): Tween
+	local tween = TweenService:Create(value, TweenInfo.new(time, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Value = target })
+	tween:Play()
+	return tween
+end
+
+local function newSound(name: string, soundId: string, looped: boolean): Sound
+	local sound = Instance.new("Sound")
+	sound.Name = name
+	sound.SoundId = soundId
+	sound.Looped = looped
+	sound.Volume = 0
+	sound.Parent = folder
+	return sound
+end
+
+-- 한 번 재생하고 사라지는 효과음
+local function playOneShot(track: TrackSpec)
+	if track.SoundId == "" then
+		return
+	end
+	local sound = newSound("OneShot", track.SoundId, false)
+	sound.Volume = track.Volume * Audio.MasterVolume
+	sound.Ended:Once(function()
+		sound:Destroy()
+	end)
+	sound:Play()
+	task.delay(15, function()
+		if sound.Parent then
+			sound:Destroy()
+		end
+	end)
+end
+
+-- ============================================================
+-- Public API
+-- ============================================================
+
+function StudioSoundController.Init()
+	if started then
+		return
+	end
+	started = true
+
+	folder = Instance.new("Folder")
+	folder.Name = "StudioAudio"
+	folder.Parent = SoundService
+
+	bgm = newSound("StudioBGM", Audio.Bgm.SoundId, true)
+	sigSound = newSound("SigMusic", "", true)
+	mixBgm = newMix("MixBgm", 1)
+	mixSig = newMix("MixSig", 0)
+	mixDuck = newMix("MixDuck", 1)
+	apply()
+	if Audio.Bgm.SoundId ~= "" then
+		bgm:Play()
+	end
+end
+
+-- BGM·시그 곡을 잠깐 낮췄다가(덕킹) hold초 뒤 부드럽게 되돌린다. 겹쳐 불리면 마지막 요청 기준으로 연장된다.
+function StudioSoundController.Duck(hold: number?)
+	duckToken += 1
+	local token = duckToken
+	tweenTo(mixDuck, Audio.Duck.Level, Audio.Duck.FadeOut)
+	task.delay(hold or Audio.Duck.Hold, function()
+		if token == duckToken then
+			tweenTo(mixDuck, 1, Audio.Duck.FadeIn)
+		end
+	end)
+end
+
+-- 큰 후원: 덕킹 + 에어혼 + 빵빠레. 직전 에어혼과 너무 가까우면 알림음으로 대체한다. 에어혼을 울렸으면 true.
+function StudioSoundController.PlayHorn(): boolean
+	local now = os.clock()
+	StudioSoundController.Duck()
+	if now - lastHornAt < Audio.HornMinInterval then
+		playOneShot(Audio.Ding)
+		return false
+	end
+	lastHornAt = now
+	playOneShot(Audio.AirHorn)
+	playOneShot(Audio.Fanfare)
+	return true
+end
+
+-- 작은 후원 알림음 (덕킹 없음)
+function StudioSoundController.PlayDing()
+	playOneShot(Audio.Ding)
+end
+
+-- 전자음성으로 후원 멘트를 읽는다. AudioTextToSpeech를 쓸 수 없거나 실패하면 조용히 넘어간다(화면 멘트는 따로 뜬다).
+function StudioSoundController.Speak(text: string)
+	local tts = Audio.Tts
+	if not tts.Enabled or text == "" then
+		return
+	end
+	if utf8.len(text) and (utf8.len(text) :: number) > tts.MaxChars then
+		local cut = utf8.offset(text, tts.MaxChars + 1)
+		if cut then
+			text = string.sub(text, 1, cut - 1)
+		end
+	end
+	local ok, err = pcall(function()
+		local speech: any = Instance.new("AudioTextToSpeech" :: any)
+		speech.Name = "DonationVoice"
+		speech.Text = text
+		speech.VoiceId = tts.VoiceId
+		speech.Volume = tts.Volume * Audio.MasterVolume
+		local output: any = Instance.new("AudioDeviceOutput" :: any)
+		output.Name = "DonationVoiceOutput"
+		local wire: any = Instance.new("Wire" :: any)
+		wire.SourceInstance = speech
+		wire.TargetInstance = output
+		speech.Parent = folder
+		output.Parent = folder
+		wire.Parent = folder
+		local function cleanup()
+			for _, inst in { speech, output, wire } do
+				if inst.Parent then
+					inst:Destroy()
+				end
+			end
+		end
+		speech.Ended:Once(cleanup)
+		task.delay(12, cleanup)
+		speech:Play()
+	end)
+	if not ok then
+		warn("[StudioSoundController] 전자음성(AudioTextToSpeech) 재생 실패, 화면 멘트만 표시: " .. tostring(err))
+	end
+end
+
+-- 시그 시작: 등급별 댄스 곡으로 크로스페이드
+function StudioSoundController.StartSigMusic(grade: string)
+	local track: TrackSpec? = Audio.SigMusic[grade] or Audio.SigMusic.Common
+	sigToken += 1
+	if not track or track.SoundId == "" then
+		return
+	end
+	sigTrackVolume = track.Volume
+	sigSound:Stop()
+	sigSound.SoundId = track.SoundId
+	sigSound.TimePosition = track.StartTime or 0
+	mixSig.Value = 0
+	sigSound:Play()
+	tweenTo(mixSig, 1, Audio.SigFadeIn)
+	tweenTo(mixBgm, 0, Audio.SigFadeIn)
+end
+
+-- 시그 끝: 시그 곡을 줄이고 기본 BGM으로 복귀
+function StudioSoundController.StopSigMusic()
+	sigToken += 1
+	local token = sigToken
+	tweenTo(mixBgm, 1, Audio.SigFadeOut)
+	local tween = tweenTo(mixSig, 0, Audio.SigFadeOut)
+	tween.Completed:Once(function()
+		if token == sigToken then
+			sigSound:Stop()
+		end
+	end)
+	if not bgm.IsPlaying and Audio.Bgm.SoundId ~= "" then
+		bgm:Play()
+	end
+end
+
+return StudioSoundController
