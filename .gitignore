@@ -1,0 +1,14 @@
+# Project place file
+/roblox_game.rbxlx
+
+# Roblox Studio lock files
+/*.rbxlx.lock
+/*.rbxl.lock
+
+sourcemap.json
+
+# Studio place file (binary, local only — Rojo scripts are the source of truth)
+/roblox_game.rbxl
+
+# macOS
+.DS_Store
