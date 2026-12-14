@@ -1,19 +1,20 @@
-# Project: Excel Streamer Battle (단일 메인 부스 엑셀 직급전)
+# Project: Excel Streamer Battle (스튜디오 무대 엑셀 직급전)
 
 ## 1. Tech Stack & Architecture
 - **Sync Tool:** Rojo v7.7.1 (`default.project.json` 기준)
 - **Language:** Roblox Luau (`--!strict` 타입 표기 권장, `task.wait()`, `task.spawn()`, `task.delay()` 사용. 구버전 `wait()`, `spawn()` 금지)
 - **Directory Mapping:**
-  - `src/server/` -> `ServerScriptService.Server` (메인 부스 점유/교체, 후원 집계, 순위·직급 계산, 가챠 추첨, 라운드 타이머, 정산·벌칙)
+  - `src/server/` -> `ServerScriptService.Server` (대표석·멤버석 점유, 채팅 참여도·시그 턴, 시청자 자동 후원 집계, 순위·직급 계산, 가챠 추첨, 라운드 타이머, 정산·벌칙)
   - `src/client/` -> `StarterPlayer.StarterPlayerScripts.Client` (`CameraDirector`, 시그 퍼포먼스 재생, 개인 HUD, 퀵 채팅 및 채팅 강화 UI)
   - `src/shared/` -> `ReplicatedStorage.Shared` (공통 설정, 시그 카탈로그·등급 혜택, 직급 테이블, `RemoteEvent`/`RemoteFunction` 정의)
 
 ## 2. Core Design Rules
-- **Single Main Booth Authority:** 무대에는 단 하나의 `MainBooth`가 존재한다. 부스 착석/퇴장/교체, 별풍선 후원 합산, 순위 및 직급 산정, 가챠 확률 추첨은 반드시 서버에서 권위 있게 처리한다.
+- **Studio Stage Authority:** 무대는 중앙 대표석 `CenterThrone`(1석) + 날개형 멤버 테이블 `LeftWingTable`/`RightWingTable` + 앞쪽 `DanceFloor`로 구성된다. 좌석 착석/퇴장/대표석 도전, 채팅 참여도·텐션, 시그 턴 배정, 별풍선 후원 합산, 순위 및 직급 산정, 가챠 확률 추첨은 반드시 서버에서 권위 있게 처리한다.
+- **System-Only Donations:** 별풍선은 플레이어끼리 직접 쏘지 않는다. 채팅 참여도와 시그 턴 호응에 따라 시스템(시청자 AI)만 지급한다.
 - **Sig Performance & Priority Queue:** 후원 발생 시 시그 등급(`Common`, `Rare`, `Epic`, `Mythic`)과 후원 규모에 따라 연출 우선순위를 판정하고, 큐/인터럽트 규칙에 따라 순차 또는 즉시 재생한다.
 - **Camera Director Separation:** 카메라 이동, 줌(FOV), 쉐이크(Camera Shake)는 반드시 `CameraDirector` 클라이언트 모듈을 통해서만 제어한다.
 - **Procedural & Safe UI:** 외부 `.rbxm` UI가 없어도 코드(`SurfaceGui`, `ScreenGui`)로 즉시 동작하게 구현하며, `UDim2.fromScale`, `UIStroke`, `UICorner`를 사용한다.
-- **Fallback Geometry:** `Workspace`에 `MainStage`, `MainBooth`, `ExcelBoard`, `PenaltyZone` 파트가 누락된 경우 서버 시작 시 기본 테스트 파트를 자동 생성해 즉시 `F5` 테스트가 가능하게 한다.
+- **Fallback Geometry:** `Workspace`에 `MainStage`, `DanceFloor`, `CenterThrone`, `LeftWingTable`, `RightWingTable`, `ExcelBoard`, `LeftScreen`, `RightScreen`, `PenaltyZone` 파트가 누락된 경우 서버 시작 시 기본 테스트 파트를 자동 생성해 즉시 `F5` 테스트가 가능하게 한다.
 
 ## 3. Workflow Instructions
 - 한 번에 전체 시스템을 구현하지 말고, 요청받은 단일 모듈/기능만 집중해서 작성한다.

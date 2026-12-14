@@ -1,0 +1,185 @@
+--!strict
+-- src/server/SigTurnService.luau
+-- 시그 턴 로테이션 (서버 권위) — 3·4단계 시그 시스템의 기반.
+--  - 대표석/멤버석 착석자에게 순서대로(대표석 -> 왼쪽 날개 -> 오른쪽 날개) DanceFloor 시그 턴을 준다.
+--  - 턴 시작 조건: TurnInterval 경과, 또는 스튜디오 텐션 100%(텐션 폭발 턴 = 후원 배율 상승)
+--  - 턴 중 "다른" 플레이어들의 채팅 호응을 집계하고, 턴이 끝나면 호응에 비례해 시청자 후원이 크게 터진다.
+--  - 턴 동안 자리는 예약(SeatService.SetAway)되고, 끝나면 원래 자리로 돌아간다.
+-- 시그 등급/가챠 혜택(3단계), 애니메이션·카메라·SigQueue 연출(4단계)은 이 턴 신호(Remotes.SigTurn) 위에 얹는다.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local SeatService = require(script.Parent.SeatService)
+local ChatHypeService = require(script.Parent.ChatHypeService)
+local DonationService = require(script.Parent.DonationService)
+local StudioScreenService = require(script.Parent.StudioScreenService)
+
+local SigTurnService = {}
+
+local notifyRemote: RemoteEvent
+local sigTurnRemote: RemoteEvent
+local floorPart: BasePart
+
+local started = false
+local currentPerformer: Player? = nil
+local lastPerformer: Player? = nil
+local nextTurnAt = 0
+
+local function isAlive(player: Player): boolean
+	if player.Parent == nil then
+		return false
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	return humanoid ~= nil and humanoid.Health > 0
+end
+
+-- 착석자 중 지난 퍼포머 다음 순서를 고른다.
+local function pickNext(): Player?
+	local list = SeatService.GetSeatedInOrder()
+	if #list == 0 then
+		return nil
+	end
+	local startIndex = 1
+	if lastPerformer then
+		local idx = table.find(list, lastPerformer)
+		if idx then
+			startIndex = idx % #list + 1
+		end
+	end
+	for offset = 0, #list - 1 do
+		local candidate = list[(startIndex - 1 + offset) % #list + 1]
+		if isAlive(candidate) then
+			return candidate
+		end
+	end
+	return nil
+end
+
+local function floorMarkCFrame(): CFrame
+	local top = floorPart.Position + Vector3.new(0, floorPart.Size.Y / 2 + Config.SigTurn.FloorMarkHeight, 0)
+	-- 관객(+Z)을 바라보게 세운다.
+	return CFrame.lookAt(top, top + Vector3.new(0, 0, 1))
+end
+
+local function runTurn(performer: Player, burst: boolean)
+	local cfg = Config.SigTurn
+	currentPerformer = performer
+	if burst then
+		ChatHypeService.SpendTension(cfg.TensionSpendOnBurst)
+	end
+
+	if not SeatService.SetAway(performer) then
+		currentPerformer = nil
+		return
+	end
+	task.wait(0.2) -- SeatWeld가 풀린 뒤 이동
+	local character = performer.Character
+	if character then
+		character:PivotTo(floorMarkCFrame())
+	end
+
+	local duration = cfg.IntroDelay + cfg.TurnDuration
+	sigTurnRemote:FireAllClients("Start", performer, { Duration = duration, Burst = burst })
+	notifyRemote:FireAllClients(
+		if burst
+			then ("텐션 폭발! %s님의 시그 타임! 채팅으로 호응해 주세요!"):format(performer.DisplayName)
+			else ("%s님의 시그 턴! 채팅 호응이 많을수록 후원이 커져요!"):format(performer.DisplayName)
+	)
+
+	-- 퍼포머 본인 채팅은 호응에서 제외
+	local hype = 0
+	local conn = ChatHypeService.ChatCounted:Connect(function(chatter: Player)
+		if chatter ~= performer then
+			hype += cfg.ChatHypePerMessage
+		end
+	end)
+
+	local title = if burst then "🔥 텐션 폭발 시그" else "NOW SIG"
+	local deadline = os.clock() + duration
+	while os.clock() < deadline and isAlive(performer) do
+		StudioScreenService.SetTurnText(
+			title,
+			("%s\n호응 %d · %d초"):format(performer.DisplayName, hype, math.ceil(deadline - os.clock()))
+		)
+		task.wait(0.5)
+	end
+	conn:Disconnect()
+
+	local completed = isAlive(performer)
+	local balloons = 0
+	if completed then
+		balloons = DonationService.GrantSigDonation(performer, hype, burst)
+	elseif performer.Parent ~= nil then
+		notifyRemote:FireAllClients(("%s님의 시그 턴이 중단됐어요."):format(performer.DisplayName))
+	end
+
+	-- 캐릭터가 없으면 ReturnToSeat가 좌석을 비운다. 퇴장한 경우 SeatService가 이미 정리했다.
+	SeatService.ReturnToSeat(performer)
+	sigTurnRemote:FireAllClients("End", performer, { Balloons = balloons })
+
+	lastPerformer = performer
+	currentPerformer = nil
+	nextTurnAt = os.clock() + cfg.TurnInterval
+end
+
+local function updateIdleScreen()
+	local nextPlayer = pickNext()
+	if not nextPlayer then
+		StudioScreenService.SetTurnText("SIG STAGE", "테이블에 앉으면\n시그 턴이 와요")
+		return
+	end
+	local left = math.max(0, math.ceil(nextTurnAt - os.clock()))
+	StudioScreenService.SetTurnText("NEXT SIG", ("%s\n%d초 뒤 (텐션 MAX면 즉시)"):format(nextPlayer.DisplayName, left))
+end
+
+-- ============================================================
+-- Public API
+-- ============================================================
+
+function SigTurnService.Init(danceFloor: BasePart)
+	if started then
+		return
+	end
+	started = true
+	floorPart = danceFloor
+	notifyRemote = Remotes.GetEvent(Remotes.Names.Notify)
+	sigTurnRemote = Remotes.GetEvent(Remotes.Names.SigTurn)
+	nextTurnAt = os.clock() + Config.SigTurn.TurnInterval
+
+	Players.PlayerRemoving:Connect(function(player)
+		if lastPerformer == player then
+			lastPerformer = nil
+		end
+	end)
+
+	task.spawn(function()
+		while true do
+			task.wait(0.5)
+			if currentPerformer == nil then
+				local burst = ChatHypeService.IsTensionFull()
+				if burst or os.clock() >= nextTurnAt then
+					local performer = pickNext()
+					if performer then
+						runTurn(performer, burst)
+					else
+						-- 착석자가 없으면 타이머만 다시 건다(텐션 MAX는 유지되어 첫 착석자가 바로 폭발 턴을 받는다).
+						nextTurnAt = os.clock() + Config.SigTurn.TurnInterval
+					end
+				end
+				if currentPerformer == nil then
+					updateIdleScreen()
+				end
+			end
+		end
+	end)
+end
+
+function SigTurnService.GetCurrentPerformer(): Player?
+	return currentPerformer
+end
+
+return SigTurnService

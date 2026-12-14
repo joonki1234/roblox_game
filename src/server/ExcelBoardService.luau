@@ -2,7 +2,7 @@
 -- src/server/ExcelBoardService.luau
 -- ExcelBoard SurfaceGui 생성 + leaderstats 기반 실시간 순위표 갱신.
 -- Single Main Booth Authority(CLAUDE.md): 순위·직급 계산은 서버 RankService가 하고, 이 모듈은 표시만 한다.
--- 부스/라운드 등 다른 시스템은 SetPlayerStatus로 상태 칸만 주입한다.
+-- 좌석/라운드 등 다른 시스템은 SetPlayerStatus로 상태 칸만 주입한다.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -217,7 +217,7 @@ function ExcelBoardService.Init(excelBoardPart: BasePart)
 	scheduleRefresh()
 end
 
--- 부스/라운드 등 다른 시스템이 상태 칸(메인 착석/대기 등)을 바꿀 때 사용한다.
+-- 좌석/라운드 등 다른 시스템이 상태 칸(대표석/멤버석/시그 중/대기 등)을 바꿀 때 사용한다.
 function ExcelBoardService.SetPlayerStatus(player: Player, status: string)
 	local display = playerDisplay[player]
 	if display then

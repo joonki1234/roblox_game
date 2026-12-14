@@ -1,126 +1,104 @@
 --!strict
 -- src/server/DonationService.luau
--- 별풍선 후원 집계(서버 권위). spec 5.1의 두 유입 경로:
---  1) 시청자 자동 후원: 메인 부스 착석자에게 주기적으로 별풍선 유입
---  2) 유저 직접 후원: 다른 플레이어가 코인을 소모해 메인 스트리머에게 별풍선 전송
---     - 부스 ProximityPrompt(F)로 기본 수량 후원
---     - RequestDonate RemoteEvent(amount)로 허용 수량 후원 (이후 HUD 버튼용)
+-- 시청자 AI 자동 후원 (서버 권위).
+-- 유저가 F키·코인으로 남에게 직접 별풍선을 쏘는 기능은 없다. 모든 별풍선은 시스템(가상 시청자)이 준다.
+--  1) 채팅 참여도 후원: ViewerTick마다 참여도 포인트가 많은 순으로 PayoutsPerTick명에게 순차 지급
+--     - 대표석 > 멤버석 > 서 있는 관람객 순으로 배율이 높다(무대에 앉을수록 시청자가 많이 붙는다).
+--  2) 시그 턴 후원: SigTurnService가 턴 종료 시 GrantSigDonation으로 호응에 비례한 큰 후원을 요청한다.
 -- 적립된 별풍선은 leaderstats.Balloons에 쌓이고, 순위·직급은 RankService가 다시 산정한다.
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local EconomyService = require(script.Parent.EconomyService)
-local BoothService = require(script.Parent.BoothService)
+local SeatService = require(script.Parent.SeatService)
+local ChatHypeService = require(script.Parent.ChatHypeService)
 
 local DonationService = {}
 
 local notifyRemote: RemoteEvent
-local lastDonateAt: { [Player]: number } = {}
+local started = false
+local rng = Random.new()
 
-local function notify(player: Player, text: string)
-	notifyRemote:FireClient(player, text)
+local function viewerName(): string
+	return ("%s%04d"):format(Config.Donation.ViewerNamePrefix, rng:NextInteger(1, 9999))
 end
 
-local function isAllowedAmount(amount: number): boolean
-	for _, allowed in Config.Donation.AllowedAmounts do
-		if amount == allowed then
-			return true
+-- 좌석 종류에 따른 시청자 후원 배율
+function DonationService.GetSeatMultiplier(player: Player): number
+	local kind = SeatService.GetSeatKind(player)
+	if kind == "Throne" then
+		return Config.Donation.ThroneMultiplier
+	elseif kind == "Wing" then
+		return Config.Donation.WingMultiplier
+	end
+	return Config.Donation.StandingMultiplier
+end
+
+-- 시스템 후원 적립 + 전체 알림. 실제 지급한 별풍선 수를 돌려준다.
+local function grant(player: Player, balloons: number, message: string?): number
+	local amount = math.max(0, math.floor(balloons))
+	if amount <= 0 or player.Parent == nil then
+		return 0
+	end
+	EconomyService.AddBalloons(player, amount)
+	if message then
+		notifyRemote:FireAllClients(message)
+	end
+	return amount
+end
+
+local function payoutTick()
+	local pending = ChatHypeService.GetPendingPlayers()
+	for i = 1, math.min(#pending, Config.Donation.PayoutsPerTick) do
+		local player = pending[i]
+		local points = ChatHypeService.TakePoints(player, Config.Donation.PointsPerPayout)
+		local balloons = points * Config.Donation.BalloonsPerPoint * DonationService.GetSeatMultiplier(player)
+		local amount = math.max(1, math.floor(balloons))
+		grant(player, amount, ("%s님이 %s님 채팅에 별풍선 %d개!"):format(viewerName(), player.DisplayName, amount))
+		-- 같은 주기 안에서도 한 명씩 순차적으로 터지게 약간 간격을 둔다.
+		if i < Config.Donation.PayoutsPerTick then
+			task.wait(0.4)
 		end
 	end
-	return false
 end
 
--- 후원 처리 본체. 성공하면 true.
-function DonationService.Donate(donor: Player, amount: number): boolean
-	local now = os.clock()
-	local last = lastDonateAt[donor]
-	if last and now - last < Config.Donation.MinInterval then
-		return false
-	end
-	lastDonateAt[donor] = now
+-- ============================================================
+-- Public API
+-- ============================================================
 
-	local streamer = BoothService.GetOwner()
-	if not streamer then
-		notify(donor, "메인 부스가 비어 있어서 후원할 대상이 없어요.")
-		return false
-	end
-	if streamer == donor then
-		notify(donor, "자기 자신에게는 별풍선을 쏠 수 없어요.")
-		return false
-	end
-
-	local cost = amount * Config.Donation.CoinPerBalloon
-	if not EconomyService.TrySpendCoins(donor, cost) then
-		notify(donor, ("코인이 부족해요. 별풍선 %d개에는 %d코인이 필요해요."):format(amount, cost))
-		return false
-	end
-
-	EconomyService.AddBalloons(streamer, amount)
-	notifyRemote:FireAllClients(
-		("%s님이 %s님에게 별풍선 %d개를 쐈어요!"):format(donor.DisplayName, streamer.DisplayName, amount)
-	)
-	return true
-end
-
-local function onRequestDonate(player: Player, amount: unknown)
-	-- 클라이언트 입력은 신뢰하지 않는다: 타입·허용 수량 검증
-	if typeof(amount) ~= "number" or not isAllowedAmount(amount) then
+function DonationService.Init()
+	if started then
 		return
 	end
-	DonationService.Donate(player, amount)
-end
-
-local function ensureDonatePrompt(boothPart: BasePart): ProximityPrompt
-	local existing = boothPart:FindFirstChild("DonatePrompt")
-	if existing and existing:IsA("ProximityPrompt") then
-		return existing
-	end
-
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.Name = "DonatePrompt"
-	prompt.KeyboardKeyCode = Enum.KeyCode.F
-	prompt.ObjectText = "별풍선 후원"
-	prompt.ActionText = ("별풍선 %d개 쏘기 (%d코인)"):format(
-		Config.Donation.PromptAmount,
-		Config.Donation.PromptAmount * Config.Donation.CoinPerBalloon
-	)
-	prompt.HoldDuration = 0
-	prompt.MaxActivationDistance = Config.Booth.PromptDistance
-	prompt.RequiresLineOfSight = false
-	-- BoothPrompt(E)와 겹치지 않게 아래쪽에 표시
-	prompt.UIOffset = Vector2.new(0, 80)
-	prompt.Parent = boothPart
-	return prompt
-end
-
-function DonationService.Init(boothPart: BasePart)
+	started = true
 	notifyRemote = Remotes.GetEvent(Remotes.Names.Notify)
 
-	local donateRemote = Remotes.GetEvent(Remotes.Names.RequestDonate)
-	donateRemote.OnServerEvent:Connect(onRequestDonate)
-
-	local prompt = ensureDonatePrompt(boothPart)
-	prompt.Triggered:Connect(function(player)
-		DonationService.Donate(player, Config.Donation.PromptAmount)
-	end)
-
-	Players.PlayerRemoving:Connect(function(player)
-		lastDonateAt[player] = nil
-	end)
-
-	-- 시청자 자동 후원 루프
 	task.spawn(function()
 		while true do
-			task.wait(Config.Donation.ViewerInterval)
-			local streamer = BoothService.GetOwner()
-			if streamer then
-				EconomyService.AddBalloons(streamer, Config.Donation.ViewerBalloons)
-			end
+			task.wait(Config.Donation.ViewerTick)
+			payoutTick()
 		end
 	end)
+end
+
+-- 시그 턴 종료 후원. hype = 턴 중 다른 플레이어 채팅 호응 점수, burst = 텐션 폭발 턴 여부.
+-- 3단계에서 장착 시그 등급 배율을 이 계산에 곱한다.
+function DonationService.GrantSigDonation(performer: Player, hype: number, burst: boolean): number
+	local cfg = Config.SigTurn
+	local clampedHype = math.clamp(hype, 0, cfg.MaxHype)
+	local balloons = cfg.BaseBalloons + clampedHype * cfg.BalloonsPerHype
+	balloons *= DonationService.GetSeatMultiplier(performer)
+	if burst then
+		balloons *= cfg.TensionBurstMultiplier
+	end
+	local label = if burst then "텐션 폭발 시그" else "시그"
+	return grant(
+		performer,
+		balloons,
+		("%s님의 %s! 호응 %d점 -> 시청자 별풍선 %d개 대폭발!"):format(performer.DisplayName, label, clampedHype, math.floor(balloons))
+	)
 end
 
 return DonationService

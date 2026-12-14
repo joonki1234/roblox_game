@@ -2,15 +2,21 @@
 -- src/server/init.server.luau
 -- 서버 진입점.
 -- Step1: Workspace 기본 파트 자동 생성 + ExcelBoard 실시간 순위표
--- Step2: MainBooth 점유/스틸 + 코인 경제 + 별풍선 후원 + 순위·직급 산정
+-- Step2: 좌석 점유 + 코인 경제 + 별풍선 후원 + 순위·직급 산정
+--   (리팩터) 단일 MainBooth -> 스튜디오 무대(CenterThrone + 날개 테이블 + DanceFloor + 3면 스크린)
+--   (리팩터) 유저 직접 후원 제거 -> 채팅 참여도·시그 턴 기반 시청자 AI 자동 후원
 
 local ServerScriptService = game:GetService("ServerScriptService")
 
-local WorldSetup = require(ServerScriptService.Server.WorldSetup)
-local ExcelBoardService = require(ServerScriptService.Server.ExcelBoardService)
-local EconomyService = require(ServerScriptService.Server.EconomyService)
-local BoothService = require(ServerScriptService.Server.BoothService)
-local DonationService = require(ServerScriptService.Server.DonationService)
+local Server = ServerScriptService.Server
+local WorldSetup = require(Server.WorldSetup)
+local ExcelBoardService = require(Server.ExcelBoardService)
+local EconomyService = require(Server.EconomyService)
+local SeatService = require(Server.SeatService)
+local ChatHypeService = require(Server.ChatHypeService)
+local DonationService = require(Server.DonationService)
+local StudioScreenService = require(Server.StudioScreenService)
+local SigTurnService = require(Server.SigTurnService)
 
 local parts = WorldSetup.EnsureParts()
 
@@ -23,13 +29,18 @@ else
 end
 
 EconomyService.Init()
+SeatService.Init(parts)
+StudioScreenService.Init(parts)
 
-local mainBooth = parts.MainBooth
-if mainBooth then
-	BoothService.Init(mainBooth)
-	DonationService.Init(mainBooth)
+ChatHypeService.Init()
+ChatHypeService.TensionChanged:Connect(StudioScreenService.SetTension)
+DonationService.Init()
+
+local danceFloor = parts.DanceFloor
+if danceFloor then
+	SigTurnService.Init(danceFloor)
 else
-	warn("[init.server] MainBooth 파트를 찾거나 생성하지 못해 부스/후원 시스템을 초기화하지 않습니다.")
+	warn("[init.server] DanceFloor 파트를 찾거나 생성하지 못해 시그 턴을 시작하지 않습니다.")
 end
 
-print("[init.server] Step2 초기화 완료: WorldSetup + ExcelBoard + Economy + Booth + Donation")
+print("[init.server] 초기화 완료: Studio 무대 + ExcelBoard + Economy + Seats + ChatHype + Donation + SigTurn")

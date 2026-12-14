@@ -57,10 +57,11 @@
           0,
           0
         ],
-        "Brightness": 2,
+        "Brightness": 0.6,
+        "ClockTime": 0,
         "GlobalShadows": true,
         "Outlines": false,
-        "Technology": "Voxel"
+        "Technology": "Future"
       }
     },
     "SoundService": {

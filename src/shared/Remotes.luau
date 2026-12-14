@@ -13,8 +13,9 @@ Remotes.FolderName = "Remotes"
 Remotes.Names = {
 	-- Server -> Client: 개인/전체 안내 문구 (text: string)
 	Notify = "Notify",
-	-- Client -> Server: 메인 스트리머에게 별풍선 후원 요청 (amount: number)
-	RequestDonate = "RequestDonate",
+	-- Server -> Client: 시그 턴 상태 변화 (phase: "Start" | "End", performer: Player, info: { Duration: number?, Balloons: number? })
+	-- 4단계 CameraDirector/시그 연출이 이 신호를 받아 재생한다. (2단계 RequestDonate는 유저 직접 후원 제거로 삭제)
+	SigTurn = "SigTurn",
 }
 
 local function getFolder(): Folder

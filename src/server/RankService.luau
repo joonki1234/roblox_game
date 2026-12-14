@@ -1,7 +1,7 @@
 --!strict
 -- src/server/RankService.luau
 -- 누적 별풍선 기준 순위 + 직급 산정 (서버 권위).
--- 결과는 Player Attribute(Rank, Tier)로도 기록해 클라이언트/부스 빌보드가 읽을 수 있게 한다.
+-- 결과는 Player Attribute(Rank, Tier)로도 기록해 클라이언트/대표석 빌보드가 읽을 수 있게 한다.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
