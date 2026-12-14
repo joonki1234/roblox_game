@@ -41,7 +41,8 @@ Config.Parts = {
 
 	PenaltyZone = {
 		Size = Vector3.new(10, 1, 10),
-		CFrame = CFrame.new(24, 1.5, 24),
+		-- 윗면(y=2.05)을 MainStage 윗면(y=2)보다 살짝 올려 Z-fighting 방지
+		CFrame = CFrame.new(24, 1.55, 24),
 		Color = Color3.fromRGB(180, 40, 40),
 		Material = Enum.Material.Neon,
 	},

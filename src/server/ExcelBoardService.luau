@@ -97,15 +97,14 @@ local function createRow(index: number, container: Frame): RowState
 	return { Row = row, Cells = cells }
 end
 
--- ExcelBoard 파트에 SurfaceGui + 헤더 + 빈 행 풀을 1회만 구성한다 (재실행해도 중복 생성 안 함).
+-- ExcelBoard 파트에 SurfaceGui + 헤더 + 빈 행 풀을 구성한다 (재실행해도 중복 생성 안 함).
 local function ensureGui(boothPart: BasePart): Frame
+	-- 이미 ExcelBoardGui가 있으면(플레이스에 저장된 경우 등) 행 풀 참조가 없으므로 제거 후 다시 만든다.
 	local existingGui = boothPart:FindFirstChild("ExcelBoardGui")
-	if existingGui and existingGui:IsA("SurfaceGui") then
-		local existingBody = existingGui:FindFirstChild("Body")
-		if existingBody and existingBody:IsA("Frame") then
-			return existingBody
-		end
+	if existingGui then
+		existingGui:Destroy()
 	end
+	table.clear(rowPool)
 
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "ExcelBoardGui"
@@ -155,8 +154,15 @@ local function refresh()
 		table.insert(ranked, { Player = player, Balloons = getBalloons(player) })
 	end
 
+	-- 별풍선 내림차순, 동점이면 이름 -> UserId 오름차순으로 고정해 갱신마다 순서가 흔들리지 않게 한다.
 	table.sort(ranked, function(a, b)
-		return a.Balloons > b.Balloons
+		if a.Balloons ~= b.Balloons then
+			return a.Balloons > b.Balloons
+		end
+		if a.Player.Name ~= b.Player.Name then
+			return a.Player.Name < b.Player.Name
+		end
+		return a.Player.UserId < b.Player.UserId
 	end)
 
 	for i, rowState in rowPool do
