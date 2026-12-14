@@ -36,6 +36,12 @@ local function setupCoins(player: Player)
 	coins.Name = Config.Economy.CoinStatName
 	coins.Value = Config.Economy.StartingCoins
 	coins.Parent = stats
+	if player:GetAttribute(Config.Gacha.TicketAttribute) == nil then
+		player:SetAttribute(Config.Gacha.TicketAttribute, 0)
+	end
+	if player:GetAttribute(Config.Contribution.Attribute) == nil then
+		player:SetAttribute(Config.Contribution.Attribute, 0)
+	end
 end
 
 -- ============================================================
@@ -70,11 +76,46 @@ function EconomyService.GetBalloons(player: Player): number
 end
 
 -- 누적 별풍선 적립. 값이 바뀌면 ExcelBoardService가 디바운스 후 순위·직급을 다시 산정한다.
-function EconomyService.AddBalloons(player: Player, amount: number)
+-- contribution = 기여도(별풍선 x 시그 카드 배율). 없으면 별풍선 그대로.
+function EconomyService.AddBalloons(player: Player, amount: number, contribution: number?)
 	local stat = getStat(player, Config.Leaderboard.StatName)
 	if stat and amount > 0 then
 		stat.Value += amount
+		EconomyService.AddContribution(player, contribution or amount)
 	end
+end
+
+-- 기여도 (순위표 "기여도" 칸). 선물 보낸 시청자도 기여도가 쌓인다.
+function EconomyService.GetContribution(player: Player): number
+	local value = player:GetAttribute(Config.Contribution.Attribute)
+	return if typeof(value) == "number" then value else 0
+end
+
+function EconomyService.AddContribution(player: Player, amount: number)
+	if amount > 0 then
+		player:SetAttribute(Config.Contribution.Attribute, EconomyService.GetContribution(player) + math.floor(amount))
+	end
+end
+
+-- 시그 뽑기권 (Player Attribute, 세션 단위)
+function EconomyService.GetTickets(player: Player): number
+	local value = player:GetAttribute(Config.Gacha.TicketAttribute)
+	return if typeof(value) == "number" then value else 0
+end
+
+function EconomyService.AddTickets(player: Player, amount: number)
+	if amount > 0 then
+		player:SetAttribute(Config.Gacha.TicketAttribute, EconomyService.GetTickets(player) + math.floor(amount))
+	end
+end
+
+function EconomyService.TrySpendTickets(player: Player, amount: number): boolean
+	local have = EconomyService.GetTickets(player)
+	if amount <= 0 or have < amount then
+		return false
+	end
+	player:SetAttribute(Config.Gacha.TicketAttribute, have - amount)
+	return true
 end
 
 function EconomyService.Init()

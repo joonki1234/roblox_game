@@ -95,7 +95,14 @@ end
 
 -- 시그 발동: 등급 테마로 무대 전체를 바꾸고 좌우 스크린을 시그 화면으로 전환한다.
 -- boost = 장착 시그 등급 ThemeBoost (1 = 기본, 클수록 패턴·이퀄라이저·빔·리액션이 화려해진다)
-function StageThemeService.BeginSig(performerName: string, grade: string, sigName: string?, boost: number?)
+-- sigTheme = 시그 전용 LED 색·패턴 (SigCatalog ThemeColor/ThemeColor2/LedPattern). 없으면 등급 테마 그대로.
+function StageThemeService.BeginSig(
+	performerName: string,
+	grade: string,
+	sigName: string?,
+	boost: number?,
+	sigTheme: { Primary: Color3?, Secondary: Color3?, Pattern: string? }?
+)
 	if not isGrade(grade) then
 		warn(("[StageThemeService] 알 수 없는 시그 등급 %s -> Common으로 재생"):format(tostring(grade)))
 		grade = "Common"
@@ -106,6 +113,9 @@ function StageThemeService.BeginSig(performerName: string, grade: string, sigNam
 	currentSigName = resolveSigName(grade, sigName)
 	ReplicatedStorage:SetAttribute(Attrs.Hype, 0)
 	ReplicatedStorage:SetAttribute(Attrs.Boost, math.max(1, boost or 1))
+	ReplicatedStorage:SetAttribute(Attrs.SigPrimary, if sigTheme then sigTheme.Primary else nil)
+	ReplicatedStorage:SetAttribute(Attrs.SigSecondary, if sigTheme then sigTheme.Secondary else nil)
+	ReplicatedStorage:SetAttribute(Attrs.SigPattern, if sigTheme then sigTheme.Pattern else nil)
 	StudioScreenService.ShowSig(performerName, grade, currentSigName)
 	publish(grade, performerName, currentSigName)
 end
@@ -142,6 +152,9 @@ function StageThemeService.EndSig()
 	currentGrade = DEFAULT
 	currentSigName = ""
 	ReplicatedStorage:SetAttribute(Attrs.Boost, 1)
+	ReplicatedStorage:SetAttribute(Attrs.SigPrimary, nil)
+	ReplicatedStorage:SetAttribute(Attrs.SigSecondary, nil)
+	ReplicatedStorage:SetAttribute(Attrs.SigPattern, nil)
 	StudioScreenService.HideSig()
 	publish(DEFAULT, "", "")
 end

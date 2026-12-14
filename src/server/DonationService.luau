@@ -11,6 +11,9 @@
 -- 적립된 별풍선은 leaderstats.Balloons에 쌓이고, 순위·직급은 RankService가 다시 산정한다.
 -- (3단계) 시그 출격·시그 턴 후원에는 장착 시그 등급 배율(Config.SigPerks.DonationMultiplier)을,
 --        모든 후원에는 댄스 레벨 보너스(DanceExpService.GetDonationBonus)를 곱한다.
+-- (방송 HUD 단계) 후원자는 BroadcastService의 "[팬클럽] 닉네임" 가상 시청자(큰 후원은 단골 큰손)이고 회차별 큰손 순위에 기록된다.
+--   시그 출격 후원은 장착 시그의 개수(SigCatalog Balloons, 예: 라라리라라 4,472개) 그대로 터지고,
+--   기여도(별풍선 x 시그 등급 카드 배율, Config.Contribution)가 함께 쌓인다.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -21,6 +24,7 @@ local SeatService = require(script.Parent.SeatService)
 local ChatHypeService = require(script.Parent.ChatHypeService)
 local SigGachaService = require(script.Parent.SigGachaService)
 local DanceExpService = require(script.Parent.DanceExpService)
+local BroadcastService = require(script.Parent.BroadcastService)
 
 local DonationService = {}
 
@@ -28,9 +32,6 @@ local fxRemote: RemoteEvent
 local started = false
 local rng = Random.new()
 
-local function viewerName(): string
-	return ("%s%04d"):format(Config.Donation.ViewerNamePrefix, rng:NextInteger(1, 9999))
-end
 
 -- 좌석 종류에 따른 시청자 후원 배율
 function DonationService.GetSeatMultiplier(player: Player): number
@@ -77,19 +78,25 @@ local function grant(
 	group: string,
 	grade: string?,
 	big: boolean,
-	extraLines: { string }?
+	extraLines: { string }?,
+	multiplier: number?
 ): number
 	local amount = math.max(0, math.floor(balloons))
 	if amount <= 0 or player.Parent == nil then
 		return 0
 	end
-	EconomyService.AddBalloons(player, amount)
+	local mult = multiplier or Config.Contribution.ChatMultiplier
+	EconomyService.AddBalloons(player, amount, amount * mult)
+	local viewer = BroadcastService.PickViewer(big)
+	BroadcastService.RecordDonation(viewer, amount)
 	fxRemote:FireAllClients({
 		Kind = kind,
 		Performer = player,
 		PerformerName = player.DisplayName,
-		Viewer = viewerName(),
+		Viewer = viewer.Name,
+		FanClub = viewer.Club,
 		Amount = amount,
+		Multiplier = mult,
 		Line = pickLine(group, player, extraLines),
 		Grade = grade,
 		Big = big,
@@ -132,13 +139,40 @@ function DonationService.Init()
 end
 
 -- 시그 출격 요청 후원: 턴 시작 직전 시청자가 "시그 가자!" 멘트와 함께 먼저 쏜다(등급별 멘트 그룹 + 장착 시그 멘트).
+-- 시그 출격 후원: 장착 시그의 개수(Balloons)가 기준이다.
 function DonationService.GrantSigCallDonation(performer: Player, grade: string, burst: boolean): number
-	local balloons = Config.SigTurn.CallBalloons * personalMultiplier(performer, true)
+	local sig = SigGachaService.GetEquippedSig(performer)
+	local base = if sig.Balloons and sig.Balloons > 0 then sig.Balloons else Config.SigTurn.CallBalloons
+	local balloons = base * personalMultiplier(performer, true)
 	if burst then
 		balloons *= Config.SigTurn.TensionBurstMultiplier
 	end
+	return grant(
+		performer,
+		math.max(1, balloons),
+		"SigCall",
+		grade,
+		grade,
+		true,
+		sig.ChatLines,
+		DonationService.GetContributionMultiplier(sig.Rarity)
+	)
+end
+
+-- 시그 카드 기여도 배율 (등급별)
+function DonationService.GetContributionMultiplier(grade: string): number
+	return Config.Contribution.SigMultiplier[grade] or 1
+end
+
+-- 시그 출격 후원 예상치 (HUD 시그 카드 표시용)
+function DonationService.PreviewSigCall(performer: Player, burst: boolean): number
 	local sig = SigGachaService.GetEquippedSig(performer)
-	return grant(performer, math.max(1, balloons), "SigCall", grade, grade, true, sig.ChatLines)
+	local base = if sig.Balloons and sig.Balloons > 0 then sig.Balloons else Config.SigTurn.CallBalloons
+	local balloons = base * personalMultiplier(performer, true)
+	if burst then
+		balloons *= Config.SigTurn.TensionBurstMultiplier
+	end
+	return math.floor(balloons)
 end
 
 -- 시그 턴 종료 후원. hype = 턴 중 다른 플레이어 채팅 호응 점수, burst = 텐션 폭발 턴 여부, grade = 최종 무대 테마 등급.
@@ -153,7 +187,16 @@ function DonationService.GrantSigDonation(performer: Player, hype: number, burst
 	end
 	-- 고액 시그 폭발: 별풍선이 많거나 무대가 Epic 이상으로 달아올랐을 때
 	local jackpot = math.floor(balloons) >= cfg.JackpotBalloons or grade == "Epic" or grade == "Mythic"
-	return grant(performer, balloons, "SigPayout", if jackpot then "Jackpot" else grade, grade, jackpot)
+	return grant(
+		performer,
+		balloons,
+		"SigPayout",
+		if jackpot then "Jackpot" else grade,
+		grade,
+		jackpot,
+		nil,
+		DonationService.GetContributionMultiplier(grade)
+	)
 end
 
 return DonationService

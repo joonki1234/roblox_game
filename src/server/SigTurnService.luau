@@ -11,6 +11,8 @@
 --   턴 동안 DanceExpService가 EXP·텐션·콤보를 쌓는다. 클라이언트는 SigTurn "Start"의 SigId로 시그 전용 댄스 모션을 재생한다.
 --   Mythic 장착 퍼포머는 턴이 끝난 뒤 다음 턴까지 대기 시간이 줄어든다(TurnIntervalScale).
 -- 카메라·SigQueue 연출(4단계)은 이 턴 신호(Remotes.SigTurn) 위에 얹는다.
+-- (방송 HUD 단계) 턴 시작 정보에 시그 개수·BPM·기여도 배율·시그 전용 LED 색을 실어 보내고(CameraDirector 비트 컷, HUD 시그 카드),
+--   BroadcastService에 무대 주인공/공연·대기 안내/시그 카드를 알린다. 선물(ItemService)은 AddHype로 호응 점수에 더해진다.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,6 +26,7 @@ local StudioScreenService = require(script.Parent.StudioScreenService)
 local StageThemeService = require(script.Parent.StageThemeService)
 local SigGachaService = require(script.Parent.SigGachaService)
 local DanceExpService = require(script.Parent.DanceExpService)
+local BroadcastService = require(script.Parent.BroadcastService)
 
 local SigTurnService = {}
 
@@ -35,6 +38,7 @@ local started = false
 local currentPerformer: Player? = nil
 local lastPerformer: Player? = nil
 local nextTurnAt = 0
+local addHype: ((number) -> ())? = nil -- 진행 중인 턴에 호응 점수를 더하는 함수 (선물용)
 
 local function isAlive(player: Player): boolean
 	if player.Parent == nil then
@@ -100,8 +104,10 @@ local function runTurn(performer: Player, burst: boolean)
 	end
 
 	-- 시그 출격 시퀀스: 시청자 후원(에어혼·전자음성·멘트) -> "앞으로 나가서 춤을 추세요!" 안내 -> 시그(곡·LED 전환)
-	DonationService.GrantSigCallDonation(performer, baseGrade, burst)
+	local callBalloons = DonationService.GrantSigCallDonation(performer, baseGrade, burst)
+	local multiplier = DonationService.GetContributionMultiplier(sig.Rarity)
 	StudioScreenService.SetTurnText("SIG CALL!", ("%s\n앞으로 나와 주세요!"):format(performer.DisplayName))
+	BroadcastService.SetState(("시그 요청 · %s [%s] %s개"):format(performer.DisplayName, sig.Name, tostring(callBalloons)))
 	task.wait(Config.Audio.DanceCallSeconds)
 	if not isAlive(performer) then
 		currentPerformer = nil
@@ -121,13 +127,34 @@ local function runTurn(performer: Player, burst: boolean)
 	end
 
 	local duration = cfg.IntroDelay + (if sig.Duration > 0 then sig.Duration else cfg.TurnDuration)
-	StageThemeService.BeginSig(performer.DisplayName, baseGrade, sig.Name, perks.ThemeBoost)
+	StageThemeService.BeginSig(performer.DisplayName, baseGrade, sig.Name, perks.ThemeBoost, {
+		Primary = sig.ThemeColor,
+		Secondary = sig.ThemeColor2,
+		Pattern = sig.LedPattern,
+	})
+	local card = {
+		SigId = sig.Id,
+		SigName = sig.Name,
+		Grade = baseGrade,
+		Rarity = sig.Rarity,
+		Performer = performer.DisplayName,
+		Balloons = callBalloons,
+		Multiplier = multiplier,
+		Contribution = math.floor(callBalloons * multiplier),
+		Announce = (string.gsub(sig.Announce, "{name}", function()
+			return performer.DisplayName
+		end)),
+	}
+	BroadcastService.SetStage(performer, card)
 	sigTurnRemote:FireAllClients("Start", performer, {
 		Duration = duration,
 		Burst = burst,
 		Grade = baseGrade,
 		SigId = sig.Id,
 		SigName = sig.Name,
+		Bpm = sig.Bpm,
+		Balloons = callBalloons,
+		Multiplier = multiplier,
 	})
 	DanceExpService.BeginDance(performer)
 	notifyRemote:FireAllClients(
@@ -138,11 +165,15 @@ local function runTurn(performer: Player, burst: boolean)
 
 	-- 퍼포머 본인 채팅은 호응에서 제외
 	local hype = 0
+	local function bump(amount: number)
+		hype += amount
+		StageThemeService.SetHype(hype)
+		StageThemeService.SetGrade(gradeForHype(baseGrade, hype))
+	end
+	addHype = bump
 	local conn = ChatHypeService.ChatCounted:Connect(function(chatter: Player)
 		if chatter ~= performer then
-			hype += cfg.ChatHypePerMessage
-			StageThemeService.SetHype(hype)
-			StageThemeService.SetGrade(gradeForHype(baseGrade, hype))
+			bump(cfg.ChatHypePerMessage)
 		end
 	end)
 
@@ -150,9 +181,11 @@ local function runTurn(performer: Player, burst: boolean)
 	local deadline = os.clock() + duration
 	while os.clock() < deadline and isAlive(performer) do
 		StageThemeService.SetStatus(("%s %d점 · %d초 남음"):format(label, hype, math.ceil(deadline - os.clock())))
+		BroadcastService.SetState(("공연 중 %s · %s (%s %d점)"):format(sig.Name, performer.DisplayName, label, hype))
 		task.wait(0.5)
 	end
 	conn:Disconnect()
+	addHype = nil
 	DanceExpService.EndDance(performer)
 
 	local completed = isAlive(performer)
@@ -166,6 +199,7 @@ local function runTurn(performer: Player, burst: boolean)
 	-- 캐릭터가 없으면 ReturnToSeat가 좌석을 비운다. 퇴장한 경우 SeatService가 이미 정리했다.
 	local finalGrade = StageThemeService.GetGrade()
 	StageThemeService.EndSig()
+	BroadcastService.ClearStage()
 	SeatService.ReturnToSeat(performer)
 	sigTurnRemote:FireAllClients("End", performer, { Balloons = balloons, Grade = finalGrade })
 
@@ -178,10 +212,13 @@ local function updateIdleScreen()
 	local nextPlayer = pickNext()
 	if not nextPlayer then
 		StudioScreenService.SetTurnText("SIG STAGE", "테이블에 앉으면\n시그 턴이 와요")
+		BroadcastService.SetState("대기 중 · 좌석에 앉으면 시그 턴이 시작돼요")
 		return
 	end
 	local left = math.max(0, math.ceil(nextTurnAt - os.clock()))
 	StudioScreenService.SetTurnText("NEXT SIG", ("%s\n%d초 뒤 (텐션 MAX면 즉시)"):format(nextPlayer.DisplayName, left))
+	local nextSig = SigGachaService.GetEquippedSig(nextPlayer)
+	BroadcastService.SetState(("대기 중 · 다음 %s [%s] %d초"):format(nextPlayer.DisplayName, nextSig.Name, left))
 end
 
 -- ============================================================
@@ -224,6 +261,16 @@ function SigTurnService.Init(danceFloor: BasePart)
 			end
 		end
 	end)
+end
+
+-- 진행 중인 시그 턴 호응 점수 추가 (선물). 턴이 없으면 false
+function SigTurnService.AddHype(amount: number): boolean
+	local fn = addHype
+	if fn and amount > 0 then
+		fn(amount)
+		return true
+	end
+	return false
 end
 
 function SigTurnService.GetCurrentPerformer(): Player?

@@ -10,6 +10,9 @@
 --    "진행 중" 예약 상태가 된다. 다시 E 또는 좌석을 밟아 복귀하고, Config.Mic.HostingMaxSeconds가 지나면 비워진다.
 -- 대표석 위 BillboardGui에 대표 이름·직급·누적 별풍선을 표시한다.
 -- (3단계) 대표석 주인의 장착 시그가 Epic 이상이면 "대표석 방어": 보호 시간 추가 + 코인 스틸 비용 배율(Config.SigPerks).
+-- (방송 HUD 단계) 날개 테이블 5+5석. 좌석 번호 00(대표석)·01~05(블루팀, 왼쪽)·06~10(레드팀, 오른쪽)을 매기고
+--   ReplicatedStorage.SeatBoard(ObjectValue)로 착석 현황을 공개해 역할 변경 좌석 배치도 UI가 그린다.
+--   RoleService가 UI 요청(번호로 착석·빠른 출연·시청자 전환)과 참가 대기 큐의 좌석 예약(Reserve)을 여기로 보낸다.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,13 +26,19 @@ local SigGachaService = require(script.Parent.SigGachaService)
 local SeatService = {}
 
 export type SeatKind = "Throne" | "Wing"
+export type SeatTeam = "Throne" | "Blue" | "Red"
 
 type SeatRecord = {
 	Id: string,
 	Kind: SeatKind,
 	Order: number, -- 시그 턴 순서 (대표석 1번, 이후 좌->우 날개)
+	Number: number, -- 좌석 번호 (대표석 0, 01~10)
+	Team: SeatTeam,
 	Seat: Seat,
 	Prompt: ProximityPrompt,
+	BoardValue: ObjectValue?,
+	ReservedFor: Player?, -- 참가 대기 1순위에게 잠시 잡아 둔 자리
+	ReservedUntil: number,
 	Owner: Player?,
 	OwnerSince: number,
 	PendingSitUntil: number, -- Seat:Sit 직후 Occupant가 잠시 비는 구간을 무시하기 위한 마감 시각
@@ -45,6 +54,8 @@ export type SeatInfo = {
 	Id: string,
 	Kind: SeatKind,
 	Order: number,
+	Number: number,
+	Team: SeatTeam,
 	Seat: Seat,
 	TablePart: BasePart,
 	LocalX: number,
@@ -66,6 +77,8 @@ local seatedChanged = Instance.new("BindableEvent")
 -- (player: Player, seated: boolean) 좌석 착석/해제 시 발생
 SeatService.SeatedChanged = seatedChanged.Event
 
+local boardFolder: Folder? = nil
+
 local seatOwnerChanged = Instance.new("BindableEvent")
 -- (seatId: string, owner: Player?) 좌석 주인이 바뀌었을 때 발생 (마이크·명패 갱신용)
 SeatService.SeatOwnerChanged = seatOwnerChanged.Event
@@ -76,15 +89,23 @@ SeatService.SeatOwnerChanged = seatOwnerChanged.Event
 
 -- 테이블 뒤편(로컬 +Z)에 좌석을 만들고, 테이블과 같은 방향(댄스 플로어 쪽)을 바라보게 한다.
 local function ensureSeatPart(tablePart: BasePart, seatName: string, localX: number, color: Color3): Seat
-	local existing = tablePart:FindFirstChild(seatName)
-	if existing and existing:IsA("Seat") then
-		return existing
-	end
-
 	local stageTop = Config.StageTop
 	local behind = tablePart.CFrame * CFrame.new(localX, 0, Config.Seats.SeatBackOffset)
 	local seatPos = Vector3.new(behind.Position.X, stageTop + 0.5, behind.Position.Z)
 	local look = tablePart.CFrame.LookVector
+
+	local existing = tablePart:FindFirstChild(seatName)
+	if existing and existing:IsA("Seat") then
+		-- 플레이스에 저장된 예전 4석 배치라면 새 간격(5석)으로 옮기고 팀 색을 입힌다.
+		existing.CFrame = CFrame.lookAt(seatPos, seatPos + Vector3.new(look.X, 0, look.Z))
+		existing.Color = color
+		local oldBack = existing:FindFirstChild("Backrest")
+		if oldBack and oldBack:IsA("BasePart") then
+			oldBack.CFrame = existing.CFrame * CFrame.new(0, 1.75, 0.85)
+			oldBack.Color = color
+		end
+		return existing
+	end
 
 	local seat = Instance.new("Seat")
 	seat.Name = seatName
@@ -218,7 +239,21 @@ local function refreshThroneBillboard()
 	end
 end
 
+-- 좌석 배치도 UI용 공개 상태 (ReplicatedStorage.SeatBoard)
+local function publishBoard(record: SeatRecord)
+	local value = record.BoardValue
+	if not value then
+		return
+	end
+	value.Value = record.Owner
+	value:SetAttribute("Away", record.Away)
+	value:SetAttribute("Hosting", record.Hosting)
+	local reserved = record.ReservedFor
+	value:SetAttribute("ReservedFor", if reserved and os.clock() < record.ReservedUntil then reserved.UserId else 0)
+end
+
 local function refreshPrompt(record: SeatRecord)
+	publishBoard(record)
 	if record.Owner == nil then
 		record.Prompt.ActionText = "착석"
 	elseif record.Hosting then
@@ -372,13 +407,34 @@ end
 -- ============================================================
 
 local function seatLabel(record: SeatRecord): string
-	return if record.Kind == "Throne" then "대표석" else "멤버석"
+	if record.Kind == "Throne" then
+		return "대표석"
+	end
+	return ("%02d번 멤버석"):format(record.Number)
 end
 
-local function tryClaim(record: SeatRecord, player: Player)
-	if assignSeat(record, player) then
-		notifyAll(("%s님이 %s에 착석했어요!"):format(player.DisplayName, seatLabel(record)))
+local function isReservedForOther(record: SeatRecord, player: Player): boolean
+	local reserved = record.ReservedFor
+	if reserved and reserved ~= player and reserved.Parent ~= nil and os.clock() < record.ReservedUntil then
+		return true
 	end
+	return false
+end
+
+local function tryClaim(record: SeatRecord, player: Player): (boolean, string?)
+	if isReservedForOther(record, player) then
+		local msg = "참가 대기 순번이 먼저 온 분을 위해 잠시 예약된 자리예요."
+		notify(player, msg)
+		return false, msg
+	end
+	if assignSeat(record, player) then
+		record.ReservedFor = nil
+		record.ReservedUntil = 0
+		publishBoard(record)
+		notifyAll(("%s님이 %s에 착석했어요!"):format(player.DisplayName, seatLabel(record)))
+		return true, nil
+	end
+	return false, "착석하지 못했어요. 캐릭터가 준비됐는지 확인해 주세요."
 end
 
 local function tryStealThrone(record: SeatRecord, challenger: Player, current: Player)
@@ -490,7 +546,7 @@ local function onOccupantChanged(record: SeatRecord)
 			end
 			return
 		end
-		if record.Owner == nil and player and getHumanoid(player) then
+		if record.Owner == nil and player and getHumanoid(player) and not isReservedForOther(record, player) then
 			tryClaim(record, player) -- 빈 좌석을 직접 밟아 앉음: 착석 인정
 			return
 		end
@@ -513,13 +569,18 @@ end
 -- 초기화
 -- ============================================================
 
-local function registerSeat(id: string, kind: SeatKind, seat: Seat, objectText: string, tablePart: BasePart, localX: number)
+local function registerSeat(id: string, kind: SeatKind, seat: Seat, objectText: string, tablePart: BasePart, localX: number): SeatRecord
 	local record: SeatRecord = {
 		Id = id,
 		Kind = kind,
 		Order = #seats + 1,
+		Number = 0,
+		Team = "Throne",
 		Seat = seat,
 		Prompt = ensurePrompt(seat, objectText),
+		BoardValue = nil,
+		ReservedFor = nil,
+		ReservedUntil = 0,
 		Owner = nil,
 		OwnerSince = 0,
 		PendingSitUntil = 0,
@@ -541,19 +602,56 @@ local function registerSeat(id: string, kind: SeatKind, seat: Seat, objectText: 
 	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
 		onOccupantChanged(record)
 	end)
+	return record
+end
+
+-- 좌석 번호·팀을 매기고 SeatBoard ObjectValue를 만든다.
+local function finalizeSeat(record: SeatRecord, number: number, team: SeatTeam)
+	record.Number = number
+	record.Team = team
+	record.Prompt.ObjectText = if record.Kind == "Throne" then "대표석" else ("%02d번 %s석"):format(number, if team == "Blue" then "블루팀" else "레드팀")
+	local folder = boardFolder
+	if folder then
+		local name = ("%02d"):format(number)
+		local value = folder:FindFirstChild(name)
+		if not (value and value:IsA("ObjectValue")) then
+			local created = Instance.new("ObjectValue")
+			created.Name = name
+			created.Parent = folder
+			value = created
+		end
+		local ov = value :: ObjectValue
+		ov:SetAttribute("Number", number)
+		ov:SetAttribute("Team", team)
+		ov:SetAttribute("Kind", record.Kind)
+		record.BoardValue = ov
+	end
 	refreshPrompt(record)
 end
 
-local function buildWing(tablePart: BasePart, prefix: string)
+-- 날개 테이블 좌석 생성. 대표석에 가까운 순서로 정렬해 돌려준다.
+local function buildWing(tablePart: BasePart, prefix: string, color: Color3, throneAt: Vector3): { SeatRecord }
 	local count = Config.Seats.WingSeatCount
 	local usable = tablePart.Size.X - Config.Seats.SeatSpacingMargin * 2
 	local step = if count > 1 then usable / (count - 1) else 0
+	local built: { SeatRecord } = {}
 	for i = 1, count do
 		local localX = if count > 1 then -usable / 2 + step * (i - 1) else 0
 		local seatName = ("Seat%d"):format(i)
-		local seat = ensureSeatPart(tablePart, seatName, localX, Config.Seats.WingSeatColor)
-		registerSeat(prefix .. seatName, "Wing", seat, "멤버석", tablePart, localX)
+		local seat = ensureSeatPart(tablePart, seatName, localX, color)
+		table.insert(built, registerSeat(prefix .. seatName, "Wing", seat, "멤버석", tablePart, localX))
 	end
+	-- 예전 배치에서 남은 여분 좌석(Seat6 이상)은 치운다
+	for _, child in tablePart:GetChildren() do
+		local idx = tonumber(string.match(child.Name, "^Seat(%d+)$"))
+		if child:IsA("Seat") and idx and idx > count then
+			child:Destroy()
+		end
+	end
+	table.sort(built, function(a, b)
+		return (a.Seat.Position - throneAt).Magnitude < (b.Seat.Position - throneAt).Magnitude
+	end)
+	return built
 end
 
 -- ============================================================
@@ -563,21 +661,39 @@ end
 function SeatService.Init(parts: { [string]: BasePart })
 	notifyRemote = Remotes.GetEvent(Remotes.Names.Notify)
 
+	local existingBoard = ReplicatedStorage:FindFirstChild(Config.Seats.BoardFolderName)
+	if existingBoard then
+		existingBoard:Destroy()
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = Config.Seats.BoardFolderName
+	folder.Parent = ReplicatedStorage
+	boardFolder = folder
+
 	local thronePart = parts.CenterThrone
+	local throneAt = if thronePart then thronePart.Position else Vector3.new(0, 0, -10)
 	if thronePart then
 		local seat = ensureSeatPart(thronePart, "ThroneSeat", 0, Config.Seats.ThroneColor)
-		registerSeat("Throne", "Throne", seat, "대표석", thronePart, 0)
+		local record = registerSeat("Throne", "Throne", seat, "대표석", thronePart, 0)
+		finalizeSeat(record, 0, "Throne")
 		ensureThroneBillboard(thronePart)
 	else
 		warn("[SeatService] CenterThrone이 없어 대표석을 만들지 않습니다.")
 	end
 
 	-- 턴 순서: 대표석 -> 왼쪽 날개(안쪽부터) -> 오른쪽 날개
+	-- 번호: 왼쪽 날개 바깥쪽 01 ~ 대표석 옆 05 (블루팀), 오른쪽 날개 대표석 옆 06 ~ 바깥쪽 10 (레드팀)
 	if parts.LeftWingTable then
-		buildWing(parts.LeftWingTable, "Left")
+		local wing = buildWing(parts.LeftWingTable, "Left", Config.Seats.BlueSeatColor, throneAt)
+		for rank, record in wing do
+			finalizeSeat(record, Config.Seats.WingSeatCount + 1 - rank, "Blue")
+		end
 	end
 	if parts.RightWingTable then
-		buildWing(parts.RightWingTable, "Right")
+		local wing = buildWing(parts.RightWingTable, "Right", Config.Seats.RedSeatColor, throneAt)
+		for rank, record in wing do
+			finalizeSeat(record, Config.Seats.WingSeatCount + rank, "Red")
+		end
 	end
 
 	Players.PlayerRemoving:Connect(function(player)
@@ -620,6 +736,8 @@ function SeatService.GetSeatInfos(): { SeatInfo }
 			Id = record.Id,
 			Kind = record.Kind,
 			Order = record.Order,
+			Number = record.Number,
+			Team = record.Team,
 			Seat = record.Seat,
 			TablePart = record.TablePart,
 			LocalX = record.LocalX,
@@ -637,6 +755,86 @@ function SeatService.GetSeatOwner(seatId: string): Player?
 		end
 	end
 	return nil
+end
+
+local function recordByNumber(number: number): SeatRecord?
+	for _, record in seats do
+		if record.Number == number then
+			return record
+		end
+	end
+	return nil
+end
+
+-- 내 좌석 번호 (없으면 nil)
+function SeatService.GetSeatNumber(player: Player): number?
+	local record = seatOf[player]
+	return record and record.Number
+end
+
+-- 지금 비어 있고 예약도 안 된 좌석 번호 (멤버석 01~10 먼저, 마지막에 대표석)
+function SeatService.GetFreeSeatNumbers(forPlayer: Player?): { number }
+	local list: { number } = {}
+	local throneFree: number? = nil
+	for n = 1, Config.Seats.WingSeatCount * 2 do
+		local record = recordByNumber(n)
+		if record and record.Owner == nil and not (forPlayer and isReservedForOther(record, forPlayer)) then
+			table.insert(list, n)
+		end
+	end
+	local t = throne
+	if t and t.Owner == nil and not (forPlayer and isReservedForOther(t, forPlayer)) then
+		throneFree = 0
+	end
+	if throneFree then
+		table.insert(list, throneFree)
+	end
+	return list
+end
+
+-- 좌석 배치도 UI 요청: 번호로 착석(빈 자리) / 대표석 도전(점유 중)
+function SeatService.ClaimByNumber(player: Player, number: number): (boolean, string?)
+	local record = recordByNumber(number)
+	if not record then
+		return false, "없는 좌석이에요."
+	end
+	local current = record.Owner
+	if current == nil then
+		return tryClaim(record, player)
+	elseif current == player then
+		return false, "이미 앉아 있는 자리예요."
+	elseif record.Kind == "Throne" then
+		tryStealThrone(record, player, current)
+		return record.Owner == player, if record.Owner == player then nil else "대표석 도전 결과는 알림을 확인해 주세요."
+	end
+	return false, "이미 다른 멤버가 앉아 있는 자리예요. [참가 대기]로 순번을 잡아 두세요."
+end
+
+-- 시청자로 전환: 앉아 있던 자리를 비운다.
+function SeatService.Leave(player: Player): boolean
+	local record = seatOf[player]
+	if not record then
+		return false
+	end
+	releaseSeat(record, ("%s님이 %s에서 내려와 시청자가 됐어요."):format(player.DisplayName, seatLabel(record)))
+	ejectOccupant(record)
+	return true
+end
+
+-- 참가 대기: 빈 좌석을 player에게 seconds 동안 잡아 둔다 (nil이면 예약 해제)
+function SeatService.Reserve(number: number, player: Player?, seconds: number)
+	local record = recordByNumber(number)
+	if not record then
+		return
+	end
+	record.ReservedFor = player
+	record.ReservedUntil = if player then os.clock() + seconds else 0
+	publishBoard(record)
+end
+
+function SeatService.IsSeatFree(number: number): boolean
+	local record = recordByNumber(number)
+	return record ~= nil and record.Owner == nil
 end
 
 -- 시그 턴·진행 모드로 자리를 비운(예약) 상태인지

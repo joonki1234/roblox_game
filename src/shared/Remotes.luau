@@ -26,6 +26,11 @@ Remotes.Names = {
 	-- Server -> Client: 댄스 EXP 플로팅 연출 (fx: { Player: Player, Kind: "Tick" | "Reaction" | "LevelUp",
 	--   Exp: number?, Tension: number?, Combo: number?, ComboUp: boolean?, Level: number? })
 	DanceFx = "DanceFx",
+	-- Server -> Client: 선물 연출 (fx: { Sender: string, SenderClub: string, Target: string, GiftId: string, Count: number })
+	GiftFx = "GiftFx",
+	-- Server -> Client(1명): 참가 대기 순번이 돌아와 빈 좌석을 제안 (seatNumber: number, seconds: number)
+	--   수락은 SeatRequest("AcceptOffer"), 거절은 SeatRequest("DeclineOffer")
+	QueueOffer = "QueueOffer",
 }
 
 -- RemoteFunction 정의 (Client -> Server 요청, 서버가 결과를 돌려준다)
@@ -34,6 +39,19 @@ Remotes.Functions = {
 	--   -> { Ok: boolean, Message: string?, Results: { { Id: string, New: boolean, Refund: number } }?,
 	--        Inventory: { [string]: number }, Equipped: string, Coins: number }
 	SigGacha = "SigGacha",
+	-- 역할·좌석·채널·참가 대기: (action, arg)
+	--   "Claim"(seatNumber 0~10) | "Quick" | "Viewer" | "SetChannel"(channelId) | "QueueJoin" | "QueueLeave"
+	--   | "AcceptOffer" | "DeclineOffer" | "Get"
+	--   -> { Ok: boolean, Message: string?, Role: string, Channel: string, Queue: number, Seat: number? }
+	SeatRequest = "SeatRequest",
+	-- 접속 보상: ("Get" | "Claim") -> { Ok, Message?, Day, Streak, Total, Claimable, Claimed, Days, Milestone? }
+	Attendance = "Attendance",
+	-- 교환·선물·치장: ("Get") | ("Exchange", id) | ("Gift", giftId) | ("Equip", cosmeticId)
+	--   -> { Ok, Message?, Coins, Tickets, Head, Aura, Unlocked: { [id]: boolean } }
+	ItemRequest = "ItemRequest",
+	-- 내 스탯/직급/명예의 전당: ("Get") -> { Balloons, Contribution, Rank, Tier, DanceLevel, Coins, Tickets,
+	--   SigCount, Attendance, BestReign, HallOfFame: { { Name, Seconds, Episode } } }
+	Profile = "Profile",
 }
 
 local function getFolder(): Folder

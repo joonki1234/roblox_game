@@ -109,6 +109,7 @@ local function snapshot(player: Player, state: PlayerData, ok: boolean, message:
 		Inventory = inventory,
 		Equipped = state.Equipped,
 		Coins = EconomyService.GetCoins(player),
+		Tickets = EconomyService.GetTickets(player),
 	}
 end
 
@@ -127,9 +128,13 @@ local function grantSig(player: Player, state: PlayerData, def: SigDef): RollRes
 end
 
 local function roll(player: Player, state: PlayerData, count: number): any
-	local cost = if count == 10 then Gacha.TenCost else Gacha.SingleCost * count
-	if not EconomyService.TrySpendCoins(player, cost) then
-		return snapshot(player, state, false, ("코인이 부족해요. %d회 뽑기에는 %d코인이 필요해요."):format(count, cost))
+	-- 뽑기권이 충분하면 뽑기권을 먼저 쓴다 (1회 = 1장, 10회 = 10장)
+	local usedTickets = EconomyService.TrySpendTickets(player, count)
+	if not usedTickets then
+		local cost = if count == 10 then Gacha.TenCost else Gacha.SingleCost * count
+		if not EconomyService.TrySpendCoins(player, cost) then
+			return snapshot(player, state, false, ("코인이 부족해요. %d회 뽑기에는 %d코인(또는 뽑기권 %d장)이 필요해요."):format(count, cost, count))
+		end
 	end
 
 	local grades: { string } = {}
@@ -169,7 +174,7 @@ local function roll(player: Player, state: PlayerData, count: number): any
 		)
 	end
 
-	return snapshot(player, state, true, nil, results)
+	return snapshot(player, state, true, if usedTickets then ("뽑기권 %d장 사용!"):format(count) else nil, results)
 end
 
 local function equip(player: Player, state: PlayerData, sigId: string): any
@@ -269,6 +274,20 @@ function SigGachaService.GetEquippedSig(player: Player): SigDef
 	local state = data[player]
 	local def = state and SigCatalog.Get(state.Equipped)
 	return def or (SigCatalog.Get(Gacha.StarterSigId) :: SigDef)
+end
+
+-- 보유 시그 종류 수 (프로필용)
+function SigGachaService.GetOwnedCount(player: Player): number
+	local state = data[player]
+	local n = 0
+	if state then
+		for _, count in state.Inventory do
+			if count > 0 then
+				n += 1
+			end
+		end
+	end
+	return n
 end
 
 function SigGachaService.GetEquippedGrade(player: Player): string

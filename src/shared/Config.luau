@@ -462,6 +462,10 @@ Config.StageThemes = {
 		Seq = "StageThemeSeq",
 		-- 장착 시그 등급 혜택: 테마 화려함 배율(Config.SigPerks[grade].ThemeBoost). 1 = 기본
 		Boost = "StageThemeBoost",
+		-- 시그 전용 테마 (SigCatalog ThemeColor/ThemeColor2/LedPattern). 비어 있으면 등급 테마 색 그대로
+		SigPrimary = "StageThemeSigPrimary",
+		SigSecondary = "StageThemeSigSecondary",
+		SigPattern = "StageThemeSigPattern",
 	},
 
 	ReactionEmojis = { "👏", "🔥", "💖", "ㅋㅋㅋ", "⭐", "🎉", "인정", "미쳤다" } :: { string },
@@ -588,7 +592,7 @@ Config.Leaderboard = {
 -- ============================================================
 
 Config.Seats = {
-	WingSeatCount = 4, -- 날개 테이블 1개당 좌석 수 (좌우 합계 8석)
+	WingSeatCount = 5, -- 날개 테이블 1개당 좌석 수 (좌우 합계 10석: 왼쪽 01~05 블루팀, 오른쪽 06~10 레드팀)
 	SeatBackOffset = 3, -- 테이블 중심에서 뒤편(착석 위치)까지 거리(스터드)
 	SeatSpacingMargin = 2.5, -- 테이블 양 끝에서 첫 좌석까지 여유(스터드)
 	PromptDistance = 10, -- 좌석 ProximityPrompt 활성 거리
@@ -605,6 +609,19 @@ Config.Seats = {
 	AwayStatus = "시그 중",
 	ThroneEmptyName = "빈 대표석",
 	ThroneEmptyHint = "E: 대표석 착석",
+
+	-- 좌석 번호·팀 (역할 변경 좌석 배치도 UI와 같은 번호). 대표석 = 0번.
+	-- 왼쪽 날개: 바깥쪽부터 01~05(05가 대표석 옆), 오른쪽 날개: 대표석 옆부터 06~10(10이 바깥쪽)
+	Teams = {
+		Blue = { Label = "블루팀", Range = "01 ~ 05", Color = Color3.fromRGB(110, 150, 255) },
+		Red = { Label = "레드팀", Range = "06 ~ 10", Color = Color3.fromRGB(255, 110, 130) },
+	},
+	BlueSeatColor = Color3.fromRGB(40, 70, 150),
+	RedSeatColor = Color3.fromRGB(150, 40, 70),
+	-- ReplicatedStorage 폴더: 좌석별 ObjectValue("00"~"10", Value = 착석자) + Attribute(Team, Away, Kind)
+	BoardFolderName = "SeatBoard",
+	-- 빈 좌석이 생겼을 때 참가 대기 1순위에게 자리를 잡아 두는 시간(초)
+	ReserveSeconds = 12,
 
 	BillboardOffset = Vector3.new(0, 7, 0),
 	BillboardSize = Vector2.new(10, 3.6), -- 스터드 단위
@@ -650,7 +667,7 @@ Config.Donation = {
 	ViewerTick = 3, -- 시청자 후원 지급 주기(초)
 	PayoutsPerTick = 2, -- 한 주기에 후원받는 플레이어 수 (참여도 높은 순으로 순차 지급)
 	PointsPerPayout = 3, -- 한 번에 소모하는 참여도 포인트 상한
-	BalloonsPerPoint = 2,
+	BalloonsPerPoint = 25, -- 엑셀 방송 단위(수백~수천 개)에 맞춘 배율
 
 	-- 좌석별 배율: 무대에 앉아야 시청자 후원이 잘 붙는다
 	ThroneMultiplier = 1.5,
@@ -671,8 +688,8 @@ Config.SigTurn = {
 	IntroDelay = 2, -- 턴 안내 후 실제 카운트 시작까지(초)
 	ChatHypePerMessage = 1, -- 턴 중 다른 플레이어의 인정된 채팅 1개당 호응 점수
 
-	BaseBalloons = 20, -- 시그 턴 기본 시청자 후원
-	BalloonsPerHype = 8, -- 호응 점수 1당 추가 후원
+	BaseBalloons = 300, -- 시그 턴 종료 기본 시청자 후원 (시그 자체 후원은 SigCatalog Balloons)
+	BalloonsPerHype = 120, -- 호응 점수 1당 추가 후원
 	MaxHype = 40,
 	TensionBurstMultiplier = 2, -- 텐션 100%로 시작된 턴은 후원 2배
 	TensionSpendOnBurst = 100, -- 텐션 폭발 턴 시작 시 소모하는 텐션
@@ -680,9 +697,9 @@ Config.SigTurn = {
 	FloorMarkHeight = 3, -- 플로어 윗면에서 캐릭터 루트까지 높이
 
 	-- 시그 출격 요청 후원: 턴 시작 직전 시청자 AI가 "시그 가자!" 멘트와 함께 먼저 쏘는 별풍선 (좌석 배율 적용)
-	CallBalloons = 6,
+	CallBalloons = 100, -- 장착 시그에 Balloons가 없을 때만 쓰는 기본값 (보통은 시그 개수 그대로 후원)
 	-- 턴 종료 후원이 이 개수 이상이거나 최종 테마가 Epic 이상이면 "고액 시그 폭발"(Jackpot 멘트 + 에어혼)
-	JackpotBalloons = 150,
+	JackpotBalloons = 3000,
 
 	-- 시그 테마 등급 (Config.StageThemes). 3단계에서는 장착 시그의 등급이 기본 등급이 된다.
 	DefaultGrade = "Common",
@@ -716,7 +733,7 @@ Config.Mic = {
 
 	-- 책상 마이크 (구즈넥 스탠드). 책상 로컬 좌표: +Z = 착석자 쪽, -Z = 댄스 플로어/관객 쪽
 	DeskMicInset = 0.55, -- 착석자 쪽 책상 가장자리에서 안쪽으로 들어온 거리
-	DeskMicSideOffset = 1.1, -- 좌석 중심에서 옆으로 비킨 거리 (명패를 가리지 않게)
+	DeskMicSideOffset = 1.05, -- 좌석 중심에서 옆으로 비킨 거리 (명패를 가리지 않게)
 	OnColor = Color3.fromRGB(60, 255, 190), -- 켜짐: 민트/초록
 	MutedColor = Color3.fromRGB(255, 50, 60), -- 음소거: 빨강
 	EmptyColor = Color3.fromRGB(30, 80, 70), -- 빈 자리: 어두운 민트
@@ -735,7 +752,7 @@ Config.Mic = {
 -- ============================================================
 
 Config.Nameplate = {
-	Size = Vector3.new(3.6, 1.2, 0.2),
+	Size = Vector3.new(3, 1.1, 0.2), -- 날개 테이블 5석 간격(3.75)에 맞춘 폭
 	FrontInset = 0.35, -- 관객 쪽 책상 가장자리에서 안쪽으로 들어온 거리
 	TiltDegrees = 10, -- 뒤로 살짝 눕힌 각도
 	PixelsPerStud = 60,
@@ -749,10 +766,9 @@ Config.Nameplate = {
 	-- 직급별 네온 색 (없는 직급은 DefaultColor)
 	TierColors = {
 		["대표"] = Color3.fromRGB(255, 205, 70),
-		["부사장"] = Color3.fromRGB(255, 170, 60),
-		["전무"] = Color3.fromRGB(255, 140, 90),
-		["상무"] = Color3.fromRGB(255, 110, 150),
-		["이사"] = Color3.fromRGB(240, 100, 220),
+		["부대표"] = Color3.fromRGB(255, 170, 60),
+		["이사"] = Color3.fromRGB(255, 130, 110),
+		["실장"] = Color3.fromRGB(240, 100, 220),
 		["부장"] = Color3.fromRGB(190, 110, 255),
 		["차장"] = Color3.fromRGB(150, 120, 255),
 		["과장"] = Color3.fromRGB(110, 150, 255),
@@ -814,7 +830,7 @@ Config.Audio = {
 	DanceCallSeconds = 3, -- "앞으로 나가서 춤을 추세요!" 안내 후 실제 시그(곡·LED 전환) 시작까지(초)
 
 	-- 채팅 후원이 이 개수 이상이면 큰 후원 연출(에어혼+전자음성)로 승격
-	BigDonationThreshold = 12,
+	BigDonationThreshold = 300,
 }
 
 -- ============================================================
@@ -897,6 +913,8 @@ Config.Gacha = {
 	-- 이미 가진 시그를 또 뽑으면 보유 수만 늘고, 등급별 코인을 일부 돌려준다
 	DuplicateRefund = { Common = 10, Rare = 25, Epic = 60, Mythic = 150 } :: { [string]: number },
 	StarterSigId = "sig_office_groove", -- 입장 시 무료 지급·자동 장착
+	-- 시그 뽑기권: 있으면 코인 대신 먼저 쓴다 (1회 = 1장, 10회 = 10장). 접속 보상·교환으로 얻는다.
+	TicketAttribute = "GachaTickets", -- Player Attribute (서버 권위, 세션 단위)
 	RequestCooldown = 0.35, -- 같은 플레이어의 뽑기/장착 요청 간격(초)
 	AnnounceGrade = "Epic", -- 이 등급 이상을 뽑으면 서버 전체 알림
 
@@ -1037,6 +1055,345 @@ Config.DanceExp = {
 		LevelUpColor = Color3.fromRGB(255, 240, 120),
 		MaxActivePerPlayer = 8, -- 한 캐릭터 위에 동시에 떠 있는 팝업 상한
 	},
+}
+
+
+-- ============================================================
+-- 에셋 슬롯 (Config.Assets): 모든 rbxassetid를 여기에 모은다. 비어 있으면("") 코드 Fallback(그라데이션·네온 도형)으로 그린다.
+-- 2026-12-15 Creator Store(toolbox-service items/details)에서 확인: 이미지 = 무료(isFree)·승인(isAssetHashApproved)된 Decal의
+-- 내부 이미지(textureId), 사운드 = Roblox 공식 / APMOfficial / ProSoundEffect(라이선스 파트너) 업로드.
+-- 다른 에셋으로 바꾸려면 ID만 교체하면 된다. Decal 번호가 아니라 그 안의 이미지 번호를 넣어야 한다.
+-- ============================================================
+
+local function asset(id: number): string
+	return "rbxassetid://" .. tostring(id)
+end
+
+Config.Assets = {
+	Images = {
+		-- 배경 (Decal 번호 -> 이미지 번호)
+		LoadingBackground = asset(101141416341092), -- 네온 원형 무대 (Decal 94121169437625)
+		LobbyBackground = asset(95620423696055), -- 보라 네온 셰브론 터널 (Decal 109735756213097)
+		PanelBackground = asset(13125052508), -- 블루·퍼플 다이아몬드 네온 (Decal 13125052539)
+		GachaBackground = asset(13392326729), -- 핑크 네온 기둥 (Decal 13392326747)
+		StageBackdrop = asset(9344215230), -- 사선 네온 라인 (Decal 9344215250)
+		GameLogo = "", -- 로고 이미지 슬롯 (비어 있으면 네온 글자 로고)
+
+		-- 파티클·연출
+		Sparkle = asset(78807031729676), -- 4각 반짝임 (Decal 130507205045866)
+		StarBurst = asset(6490035152), -- 빛 번짐 별 (Decal 6490035158)
+		Confetti = asset(9084349372), -- 컬러 꽃가루 (Decal 9084349372)
+		Firework = asset(11891270693), -- 불꽃 (Decal 11891270693)
+		LightCone = asset(84068321534381), -- 스포트라이트 빔 (Decal 84068321534381)
+
+		-- 아이콘
+		Coin = asset(99051818597913), -- 금화 (Decal 89043974367538)
+		Balloon = asset(12850564019), -- 별풍선 = 황금 별 풍선 (Decal 12850564019)
+		Ticket = asset(17480213324), -- 뽑기권 (Decal 17480213324, 흰색이라 색 입힘)
+		Heart = asset(13321877099), -- 흰 하트 (Decal 13321877099)
+		HeartRed = asset(137198161554722), -- 빨간 하트 (Decal 137198161554722)
+		Gift = asset(78555525796228), -- 선물 상자 (Decal 78555525796228)
+		Crown = asset(74794459445760), -- 보석 왕관 (Decal 74794459445760)
+		CrownWhite = asset(11322089611), -- 흰 왕관 (Decal 11322089611)
+		Trophy = asset(125894807445889), -- 트로피 (Decal 125894807445889)
+		Mic = asset(14333877451), -- 마이크 (Decal 14333877451)
+		Camera = asset(14333878755), -- 카메라 (Decal 14333878755)
+
+		-- 시그 카드 등급별 배경 (시그별 CardImage가 비어 있으면 이걸 쓴다)
+		SigCard = {
+			Common = asset(9344215230),
+			Rare = asset(13125052508),
+			Epic = asset(95620423696055),
+			Mythic = asset(101141416341092),
+		} :: { [string]: string },
+	},
+
+	Sounds = {
+		UIClick = asset(15675059323), -- Roblox_UI_Bright_Click (Roblox)
+		UIHover = asset(15675032796), -- Roblox_UI_Small_Click (Roblox)
+		PanelOpen = asset(15674975792), -- Roblox_UI_Whoosh_03 (Roblox)
+		PanelClose = asset(15675028888), -- Roblox_UI_Whoosh_02 (Roblox)
+		Reward = asset(9113728042), -- Cash Register 1 (ProSoundEffect)
+		DrumRoll = asset(1840444182), -- Drum Rolls (A) (APM)
+		Reveal = asset(1843946260), -- Twentyfourseven Sting 3 (APM)
+		MythicReveal = asset(1836860398), -- Winning Spirit (APM)
+		Magic = asset(108306323478967), -- Whoosh Magic Spell (APM)
+		LobbyBgm = asset(1837913244), -- Future Mall OL (APM)
+	},
+	SoundVolumes = {
+		UIClick = 0.35,
+		UIHover = 0.15,
+		PanelOpen = 0.3,
+		PanelClose = 0.25,
+		Reward = 0.5,
+		DrumRoll = 0.45,
+		Reveal = 0.5,
+		MythicReveal = 0.55,
+		Magic = 0.4,
+		LobbyBgm = 0.25,
+	} :: { [string]: number },
+
+	-- 로비 쇼케이스 대기 모션 (Roblox 공식 Creator Id 1 애니메이션. SigCatalog.DefaultDances와 같은 출처)
+	Animations = {
+		LobbyIdle = { asset(507771019), asset(507776043), asset(507777268) } :: { string },
+	},
+
+	-- 스튜디오 소품 모델 슬롯 (Creator Store 모델 ID). 비어 있으면 StudioCrewSetup의 코드 소품을 쓴다.
+	Models = {
+		StudioProps = "",
+		CameraRig = "",
+		LightTruss = "",
+	},
+}
+
+-- ============================================================
+-- UI 공통 테마 (클라이언트 UIKit)
+-- ============================================================
+
+Config.UI = {
+	Font = Enum.Font.GothamBold,
+	FontBlack = Enum.Font.GothamBlack,
+	FontBody = Enum.Font.Gotham,
+	Panel = Color3.fromRGB(26, 14, 38),
+	PanelDark = Color3.fromRGB(14, 8, 22),
+	Card = Color3.fromRGB(38, 26, 52),
+	Line = Color3.fromRGB(120, 80, 170),
+	Text = Color3.fromRGB(245, 240, 255),
+	SubText = Color3.fromRGB(180, 170, 200),
+	Gold = Color3.fromRGB(255, 205, 80),
+	Pink = Color3.fromRGB(255, 95, 150),
+	Green = Color3.fromRGB(70, 150, 105),
+	Red = Color3.fromRGB(230, 50, 70),
+	Blue = Color3.fromRGB(80, 120, 230),
+	Purple = Color3.fromRGB(150, 70, 220),
+	-- 화면 흐름: 로딩 최소 시간(초)
+	LoadingMinSeconds = 2.8,
+	LoadingTips = {
+		"채팅을 많이 칠수록 시청자 별풍선이 붙어요",
+		"착석하면 순서대로 시그 턴이 돌아와요",
+		"희귀 시그일수록 후원 배율과 무대 연출이 커져요",
+		"좌석이 꽉 찼다면 [참가 대기]로 순번을 잡아 두세요",
+		"카메라 [3분할]로 방송국 멀티캠 화면을 볼 수 있어요",
+	} :: { string },
+}
+
+-- ============================================================
+-- 방송 채널 (혼성 / 남자 플레이어 / 여자 플레이어)
+-- 한 서버·한 스튜디오 안에서 채널을 태그처럼 고른다. 채널은 HUD 뱃지, 로컬 무드 조명(StudioLEDController),
+-- 순위표·채팅·좌석 배치도의 출연진 필터에 쓰인다. 유저가 적어도 같은 공간에서 바로 전환된다.
+-- ============================================================
+
+export type ChannelSpec = {
+	Id: string,
+	Label: string,
+	Short: string,
+	Color: Color3,
+	MoodPrimary: Color3,
+	MoodSecondary: Color3,
+	MoodTint: Color3,
+}
+
+Config.Channels = {
+	Attribute = "Channel", -- Player Attribute (서버 권위)
+	Default = "Mixed",
+	List = {
+		{
+			Id = "Mixed",
+			Label = "혼성",
+			Short = "혼성",
+			Color = Color3.fromRGB(190, 110, 255),
+			MoodPrimary = Color3.fromRGB(170, 70, 255),
+			MoodSecondary = Color3.fromRGB(255, 210, 60),
+			MoodTint = Color3.fromRGB(255, 255, 255),
+		},
+		{
+			Id = "Male",
+			Label = "남자 플레이어",
+			Short = "남자",
+			Color = Color3.fromRGB(80, 170, 255),
+			MoodPrimary = Color3.fromRGB(40, 120, 255),
+			MoodSecondary = Color3.fromRGB(60, 240, 220),
+			MoodTint = Color3.fromRGB(235, 245, 255),
+		},
+		{
+			Id = "Female",
+			Label = "여자 플레이어",
+			Short = "여자",
+			Color = Color3.fromRGB(255, 110, 180),
+			MoodPrimary = Color3.fromRGB(255, 70, 170),
+			MoodSecondary = Color3.fromRGB(255, 190, 230),
+			MoodTint = Color3.fromRGB(255, 240, 248),
+		},
+	} :: { ChannelSpec },
+	ChangeCooldown = 1,
+}
+
+-- ============================================================
+-- 역할 (시청자 / 플레이어) & 참가 대기 큐 (RoleService)
+-- ============================================================
+
+Config.Role = {
+	Attribute = "Role", -- Player Attribute: "Viewer" | "Player" (착석 여부로 서버가 정한다)
+	QueueAttribute = "QueuePosition", -- Player Attribute: 참가 대기 순번 (0 = 대기 안 함)
+	OfferAttribute = "QueueOfferSeat", -- Player Attribute: 지금 제안받은 좌석 번호 (0 = 없음)
+	ViewerLabel = "시청자",
+	PlayerLabel = "플레이어",
+	RequestCooldown = 0.4,
+	-- 시청자 전환 시 이동할 관전 위치 (카메라 존 객석)
+	ViewerStandCFrame = CFrame.new(0, 3, 36),
+}
+
+-- ============================================================
+-- 방송 진행 (BroadcastService): 회차·라운드 타이머·시청자 수·큰손 후원 순위·명예의 전당
+-- 라운드 정산·벌칙은 4단계. 지금은 회차가 넘어가며 회차별 큰손 순위만 새로 시작한다.
+-- ============================================================
+
+Config.Broadcast = {
+	StartEpisode = 1,
+	RoundSeconds = 300, -- 한 회차 길이(초)
+	Attributes = {
+		Episode = "BroadcastEpisode",
+		EndsAt = "BroadcastEndsAt", -- workspace:GetServerTimeNow() 기준 종료 시각
+		State = "BroadcastState", -- 공연/대기 안내 문구
+		Host = "BroadcastHost", -- 지금 무대 주인공 닉네임
+		Viewers = "BroadcastViewers",
+		TopDonors = "BroadcastTopDonors", -- JSON: { { Club, Name, Amount } }
+		ChannelCounts = "BroadcastChannelCounts", -- JSON: { Mixed = n, Male = n, Female = n }
+		Sig = "BroadcastSig", -- JSON: 지금 공연 중인 시그 카드 정보 (없으면 "")
+	},
+	TopDonorCount = 5,
+	-- 가상 시청자 수: Base + 접속자 x PerPlayer + 텐션 x PerTension (+ 시그 중 보너스, 약간의 흔들림)
+	ViewersBase = 1800,
+	ViewersPerPlayer = 420,
+	ViewersPerTension = 30,
+	ViewersSigBonus = 900,
+	ViewersJitter = 0.04,
+	ViewersUpdateSeconds = 2,
+
+	-- 시청자 AI 팬클럽(가상) & 닉네임 풀. 큰손 단골(Regulars)은 고액 후원을 자주 한다.
+	FanClubs = { "태풍단", "왕댕단", "별빛단", "번개단", "냥냥단", "불꽃단", "솜사탕단", "용용단" } :: { string },
+	ViewerNames = {
+		"춘봉오빠", "몽쉘", "아망체리", "펭귄나", "고등어", "소금빵", "치즈냥", "밤양갱", "모찌롱",
+		"달토끼", "구름빵", "초코칩", "레몬톡", "블루밍", "하늘콩", "도토리", "호두과자", "꿀벌맨",
+	} :: { string },
+	RegularCount = 6, -- 서버 시작 시 단골 큰손 수
+	RegularChance = 0.55, -- 큰 후원이 단골에게서 나올 확률
+	HallOfFameSize = 8,
+	EpisodeEndNotice = "%d회차 방송 종료! 다음 회차가 시작돼요 (큰손 순위 초기화)",
+}
+
+-- 시그 카드 기여도 배율 (후원 별풍선 x 배율 = 기여도). 순위표 "기여도" 칸과 시그 배너 "N배 · 기여도 +N"
+Config.Contribution = {
+	Attribute = "Contribution",
+	SigMultiplier = { Common = 1, Rare = 1.1, Epic = 1.25, Mythic = 1.5 } :: { [string]: number },
+	ChatMultiplier = 1,
+}
+
+-- ============================================================
+-- 접속 보상 (AttendanceService): 일일 출석 7일 주기 + 누적 출석 보너스
+-- DataStore가 막힌 환경(Studio API 꺼짐 등)에서는 세션 단위로만 동작한다.
+-- ============================================================
+
+Config.Attendance = {
+	DataStoreName = "ExcelAttendance_v1",
+	Days = {
+		{ Coins = 200, Tickets = 0 },
+		{ Coins = 300, Tickets = 0 },
+		{ Coins = 300, Tickets = 1 },
+		{ Coins = 500, Tickets = 0 },
+		{ Coins = 500, Tickets = 1 },
+		{ Coins = 700, Tickets = 1 },
+		{ Coins = 1000, Tickets = 3 },
+	} :: { { Coins: number, Tickets: number } },
+	-- 누적 출석 보너스 (총 출석일 -> 보상)
+	Milestones = {
+		{ Total = 3, Coins = 300, Tickets = 1 },
+		{ Total = 7, Coins = 1000, Tickets = 2 },
+		{ Total = 14, Coins = 2000, Tickets = 5 },
+		{ Total = 30, Coins = 5000, Tickets = 10 },
+	} :: { { Total: number, Coins: number, Tickets: number } },
+}
+
+-- ============================================================
+-- 교환 · 선물 · 치장 (ItemService)
+-- 선물은 별풍선이 아니다: 보낸 사람 코인으로 무대 텐션·시그 호응·연출을 올리고, 보낸 사람 기여도에 쌓인다.
+-- (별풍선은 지금처럼 시스템만 지급한다. CLAUDE.md System-Only Donations)
+-- ============================================================
+
+Config.Items = {
+	RequestCooldown = 0.4,
+	Exchange = {
+		{ Id = "ticket1", Label = "시그 뽑기권 1장", Coins = 100, Tickets = 1 },
+		{ Id = "ticket10", Label = "시그 뽑기권 10장", Coins = 900, Tickets = 10 },
+	} :: { { Id: string, Label: string, Coins: number, Tickets: number } },
+	Gifts = {
+		{ Id = "heart", Name = "하트", Cost = 20, Tension = 3, Hype = 1, Contribution = 20, Image = "HeartRed", Color = Color3.fromRGB(255, 80, 120) },
+		{ Id = "balloon", Name = "별 풍선 다발", Cost = 80, Tension = 8, Hype = 2, Contribution = 90, Image = "Balloon", Color = Color3.fromRGB(255, 210, 60) },
+		{ Id = "firework", Name = "불꽃놀이", Cost = 200, Tension = 18, Hype = 4, Contribution = 250, Image = "Firework", Color = Color3.fromRGB(255, 140, 40) },
+		{ Id = "crown", Name = "황금 왕관", Cost = 600, Tension = 35, Hype = 8, Contribution = 800, Image = "Crown", Color = Color3.fromRGB(255, 230, 120) },
+	} :: { { Id: string, Name: string, Cost: number, Tension: number, Hype: number, Contribution: number, Image: string, Color: Color3 } },
+	-- 치장: Unlock.Kind = "Free" | "DanceLevel" | "Attendance"(누적 출석일)
+	Cosmetics = {
+		{ Id = "none_head", Slot = "Head", Name = "머리띠 없음", Unlock = { Kind = "Free", Value = 0 } },
+		{ Id = "hb_pink", Slot = "Head", Name = "핑크 네온 머리띠", Color = Color3.fromRGB(255, 90, 190), Unlock = { Kind = "Free", Value = 0 } },
+		{ Id = "hb_cyan", Slot = "Head", Name = "시안 네온 머리띠", Color = Color3.fromRGB(60, 230, 255), Unlock = { Kind = "DanceLevel", Value = 5 } },
+		{ Id = "hb_gold", Slot = "Head", Name = "황금 네온 머리띠", Color = Color3.fromRGB(255, 205, 60), Unlock = { Kind = "DanceLevel", Value = 15 } },
+		{ Id = "hb_rainbow", Slot = "Head", Name = "무지개 머리띠", Color = Color3.fromRGB(255, 255, 255), Rainbow = true, Unlock = { Kind = "Attendance", Value = 7 } },
+		{ Id = "none_aura", Slot = "Aura", Name = "오라 없음", Unlock = { Kind = "Free", Value = 0 } },
+		{ Id = "aura_sparkle", Slot = "Aura", Name = "반짝 오라", Texture = "Sparkle", Color = Color3.fromRGB(200, 230, 255), Unlock = { Kind = "Free", Value = 0 } },
+		{ Id = "aura_heart", Slot = "Aura", Name = "하트 오라", Texture = "HeartRed", Color = Color3.fromRGB(255, 120, 170), Unlock = { Kind = "DanceLevel", Value = 10 } },
+		{ Id = "aura_confetti", Slot = "Aura", Name = "꽃가루 오라", Texture = "Confetti", Color = Color3.fromRGB(255, 255, 255), Unlock = { Kind = "DanceLevel", Value = 20 } },
+		{ Id = "aura_star", Slot = "Aura", Name = "황금 별 오라", Texture = "StarBurst", Color = Color3.fromRGB(255, 215, 90), Unlock = { Kind = "Attendance", Value = 3 } },
+	} :: { any },
+	EquippedHeadAttribute = "CosmeticHead",
+	EquippedAuraAttribute = "CosmeticAura",
+}
+
+-- ============================================================
+-- 방송 카메라 (클라이언트 CameraDirector 전용 설정)
+-- 좌표는 스튜디오 원점 기준. Pos = 카메라 위치, Look = 바라보는 점.
+-- ============================================================
+
+export type CameraShot = { Pos: Vector3, Look: Vector3, Fov: number, Drift: Vector3? }
+
+Config.Camera = {
+	Smoothness = 6, -- 추적 보간 속도 (클수록 빠르게 따라감)
+	TweenTime = 0.9, -- 고정 앵글 전환 시간(초)
+	Shots = {
+		Wide = { Pos = Vector3.new(0, 24, 62), Look = Vector3.new(0, 7, -8), Fov = 58 },
+		Left = { Pos = Vector3.new(-34, 12, 22), Look = Vector3.new(-12, 5, -6), Fov = 50 },
+		Right = { Pos = Vector3.new(34, 12, 22), Look = Vector3.new(12, 5, -6), Fov = 50 },
+		Stage = { Pos = Vector3.new(0, 9, 30), Look = Vector3.new(0, 5, 8), Fov = 46 },
+		Lobby = { Pos = Vector3.new(-26, 16, 40), Look = Vector3.new(0, 8, -10), Fov = 55 },
+	} :: { [string]: CameraShot },
+	-- AUTO 평상시: 아래 샷을 순서대로 천천히 패닝/줌인 (Drift = 샷 동안 카메라가 미끄러지는 거리)
+	AutoIdle = {
+		{ Pos = Vector3.new(-20, 20, 56), Look = Vector3.new(0, 7, -8), Fov = 60, Drift = Vector3.new(30, -4, -10) },
+		{ Pos = Vector3.new(-30, 10, 16), Look = Vector3.new(-12, 5, -6), Fov = 48, Drift = Vector3.new(6, 0, -6) },
+		{ Pos = Vector3.new(0, 7, 4), Look = Vector3.new(0, 5, -10), Fov = 42, Drift = Vector3.new(0, 1, 6) },
+		{ Pos = Vector3.new(30, 10, 16), Look = Vector3.new(12, 5, -6), Fov = 48, Drift = Vector3.new(-6, 0, -6) },
+		{ Pos = Vector3.new(0, 30, 50), Look = Vector3.new(0, 18, -30), Fov = 50, Drift = Vector3.new(0, -8, -14) },
+	} :: { CameraShot },
+	AutoIdleShotSeconds = 7,
+	-- AUTO 시그 추적: 퍼포머 루트 기준 오프셋 (퍼포머 정면 = 관객 쪽 +Z). 박자(BeatsPerShot)마다 컷
+	SigShots = {
+		{ Name = "정면", Offset = Vector3.new(0, 1.5, 9), Aim = Vector3.new(0, 1, 0), Fov = 44 },
+		{ Name = "로어앵글", Offset = Vector3.new(0, -1.6, 6.5), Aim = Vector3.new(0, 2, 0), Fov = 56 },
+		{ Name = "왼쪽 클로즈업", Offset = Vector3.new(-6, 1.2, 4), Aim = Vector3.new(0, 1.2, 0), Fov = 40 },
+		{ Name = "오른쪽 클로즈업", Offset = Vector3.new(6, 1.2, 4), Aim = Vector3.new(0, 1.2, 0), Fov = 40 },
+		{ Name = "전신 와이드", Offset = Vector3.new(0, 5, 18), Aim = Vector3.new(0, 0.5, 0), Fov = 50 },
+	} :: { { Name: string, Offset: Vector3, Aim: Vector3, Fov: number } },
+	BeatsPerShot = 4,
+	FovPump = { Common = 2, Rare = 3, Epic = 5, Mythic = 7 } :: { [string]: number },
+	Shake = { Common = 0, Rare = 0.04, Epic = 0.12, Mythic = 0.22 } :: { [string]: number },
+	-- 3분할 멀티캠 (ViewportFrame 3개): 퍼포머(없으면 대표석 주인 -> 나) 기준
+	Split = {
+		{ Label = "CAM 1 · 정면", Offset = Vector3.new(0, 1.8, 8), Aim = Vector3.new(0, 1, 0), Fov = 42 },
+		{ Label = "CAM 2 · 측면", Offset = Vector3.new(8, 1.5, 2), Aim = Vector3.new(0, 1, 0), Fov = 42 },
+		{ Label = "CAM 3 · 전신", Offset = Vector3.new(0, 4, 16), Aim = Vector3.new(0, 0, 0), Fov = 48 },
+	} :: { { Label: string, Offset: Vector3, Aim: Vector3, Fov: number } },
+	-- 멀티캠 뷰포트에 복제할 무대 파트 (SurfaceGui·조명은 뷰포트에 안 보이므로 형태만)
+	SplitSetParts = { "FloorLEDStage", "MainStage", "DanceFloor", "CenterThrone", "LeftWingTable", "RightWingTable", "BackLEDWall" } :: { string },
 }
 
 return Config
