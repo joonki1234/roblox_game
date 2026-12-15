@@ -9,7 +9,8 @@
 --  - StudioLEDController: 5면 LED 네온 루프 + 시그 등급/시그 전용 테마 + 채널 무드
 --  - StudioSoundController: 클럽 BGM·로비 BGM, 후원 덕킹·에어혼·빵빠레·전자음성, 시그 곡 크로스페이드
 --  - CameraDirector(+MultiCamView): AUTO 패닝·시그 비트 컷·고정 앵글·3분할 멀티캠 (카메라는 여기서만 제어)
---  - LoadingScreen / AttendanceUI / LobbyUI / RoleSelectUI / BroadcastHUD(+BroadcastChat) / ShopUI / SigGachaUI
+--  - LoadingScreen / AttendanceUI / LobbyUI(+PhysiqueUI 피지컬 강화) / RoleSelectUI / BroadcastHUD(+BroadcastChat) / ShopUI / SigGachaUI
+--  - 공통 테마: 럭셔리 퍼플(Config.UI 팔레트) + 공식 타이틀 "엑셀 직급전: 시그의 신"(Config.Game) · 기본 순위표(PlayerList) 숨김
 --  - DonationFeedUI: 후원 멘트 카드/배너, 시그 출격 안내 · MicControlUI: 대표 마이크 관리
 --  - SigDanceController: 내 시그 턴 댄스 모션 · DanceFxUI: +EXP/텐션 플로팅, 댄스 레벨 HUD, 무지개 머리띠
 --
@@ -40,8 +41,24 @@ local MicControlUI = require(script:WaitForChild("MicControlUI"))
 local SigGachaUI = require(script:WaitForChild("SigGachaUI"))
 local SigDanceController = require(script:WaitForChild("SigDanceController"))
 local DanceFxUI = require(script:WaitForChild("DanceFxUI"))
+local PhysiqueUI = require(script:WaitForChild("PhysiqueUI"))
 
 local localPlayer = Players.LocalPlayer
+
+-- 커스텀 HUD와 겹치는 Roblox 기본 HUD 끄기 (기본 순위표 -> 방송 HUD 순위표로 대체). CoreScript 준비 전이면 잠시 후 재시도
+task.spawn(function()
+	for _ = 1, 10 do
+		local ok = pcall(function()
+			for _, coreType in Config.UI.HiddenCoreGui do
+				StarterGui:SetCoreGuiEnabled(coreType, false)
+			end
+		end)
+		if ok then
+			break
+		end
+		task.wait(0.5)
+	end
+end)
 
 -- 로딩 화면을 가장 먼저 띄운다 (나머지 초기화는 로딩 뒤에서 진행)
 task.spawn(LoadingScreen.Run, function()
@@ -58,6 +75,7 @@ CameraDirector.SetMode("Lobby")
 StudioSoundController.SetLobbyMode(true)
 AttendanceUI.Init()
 LobbyUI.Init()
+PhysiqueUI.Init()
 RoleSelectUI.Init()
 BroadcastHUD.Init()
 ShopUI.Init()
@@ -107,7 +125,7 @@ notifyRemote.OnClientEvent:Connect(function(text: string)
 	-- SetCore는 CoreScript 로딩 전에 실패할 수 있으므로 pcall로 감싼다.
 	local ok = pcall(function()
 		StarterGui:SetCore("SendNotification", {
-			Title = "엑셀 직급전",
+			Title = Config.Game.Title,
 			Text = text,
 			Duration = 3,
 		})

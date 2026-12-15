@@ -2,9 +2,24 @@
 -- src/client/CharacterClone.luau
 -- 캐릭터를 ViewportFrame(WorldModel)에 복제하는 공용 도우미.
 --  - Animated: 로비 3D 쇼케이스용. 루트만 고정하고 Animator로 대기 춤/시그 댄스를 재생한다.
+--      복제 직후 몸 파트의 LocalTransparencyModifier(카메라가 가까울 때 숨김)를 0으로 되돌리고 루트 파트만 숨긴다.
+--  - VisibleBodyParts: 복제본에 실제로 보이는 몸 파트 수 (머리 장식만 떠 보이는 불완전 복제 판별용)
+--  - FromUserId: 복제가 불완전할 때 아바타 정보(HumanoidDescription)로 새 R15 모델을 만든다 (실패 시 nil)
 --  - Mirror: 3분할 멀티캠용. 모든 파트를 고정하고 매 프레임 실제 캐릭터 파트 CFrame을 그대로 복사한다.
 
+local Players = game:GetService("Players")
+
 local CharacterClone = {}
+
+-- Humanoid 스케일 NumberValue 이름 -> HumanoidDescription 속성 이름
+local BODY_SCALES: { [string]: string } = {
+	BodyHeightScale = "HeightScale",
+	BodyWidthScale = "WidthScale",
+	BodyDepthScale = "DepthScale",
+	BodyProportionScale = "ProportionScale",
+	BodyTypeScale = "BodyTypeScale",
+	HeadScale = "HeadScale",
+}
 
 export type Mirror = { Model: Model, Sync: () -> (), Source: Model }
 
@@ -53,7 +68,15 @@ function CharacterClone.Animated(character: Model, pivot: CFrame): (Model?, Anim
 		if d:IsA("BasePart") then
 			d.Anchored = d == root
 			d.CanCollide = false
+			d.CastShadow = false
+			d.LocalTransparencyModifier = 0
+			if d == root then
+				d.Transparency = 1
+			end
 		end
+	end
+	if root and root:IsA("BasePart") then
+		model.PrimaryPart = root
 	end
 	model:PivotTo(pivot)
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
@@ -70,6 +93,71 @@ function CharacterClone.Animated(character: Model, pivot: CFrame): (Model?, Anim
 		end
 	end
 	return model, animator
+end
+
+-- 복제본에서 보이는 몸 파트 수 (악세서리 제외)
+function CharacterClone.VisibleBodyParts(model: Model): number
+	local n = 0
+	for _, d in model:GetChildren() do
+		if d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" and d.Transparency < 0.9 then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- 아바타 정보로 R15 모델 생성 (지금 캐릭터의 바디 스케일을 그대로 입힌다). 실패하면 nil
+function CharacterClone.FromUserId(userId: number, source: Model?): Model?
+	local ok, model = pcall(function()
+		local desc = Players:GetHumanoidDescriptionFromUserId(userId)
+		local humanoid = source and source:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			local anyDesc: any = desc
+			for name, prop in BODY_SCALES do
+				local v = humanoid:FindFirstChild(name)
+				if v and v:IsA("NumberValue") then
+					anyDesc[prop] = v.Value
+				end
+			end
+		end
+		return Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
+	end)
+	if ok and model then
+		return model
+	end
+	return nil
+end
+
+-- 이미 만든 모델(FromUserId)을 쇼케이스용으로 다듬는다 (Animated와 같은 처리)
+function CharacterClone.PrepareAnimated(model: Model, pivot: CFrame): Animator?
+	strip(model)
+	local root = model:FindFirstChild("HumanoidRootPart")
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = d == root
+			d.CanCollide = false
+			d.CastShadow = false
+			if d == root then
+				d.Transparency = 1
+			end
+		end
+	end
+	if root and root:IsA("BasePart") then
+		model.PrimaryPart = root
+	end
+	model:PivotTo(pivot)
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return nil
+	end
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	local animator = humanoid:FindFirstChildOfClass("Animator")
+	if not animator then
+		local created = Instance.new("Animator")
+		created.Parent = humanoid
+		animator = created
+	end
+	return animator
 end
 
 -- 미러 복제본: 모든 파트 고정 + 실제 캐릭터와 같은 위치로 매 프레임 동기화

@@ -81,7 +81,7 @@ local function spawnPopup(player: Player, text: string, color: Color3, big: bool
 		local label = Instance.new("TextLabel")
 		label.BackgroundTransparency = 1
 		label.Size = UDim2.fromScale(1, 1)
-		label.Font = Enum.Font.GothamBlack
+		label.Font = Config.UI.FontBlack
 		label.TextScaled = true
 		label.Text = text
 		label.TextColor3 = color
@@ -303,7 +303,7 @@ local function buildHud()
 	levelLabel.BackgroundTransparency = 1
 	levelLabel.Position = UDim2.fromScale(0.06, 0.05)
 	levelLabel.Size = UDim2.fromScale(0.88, 0.5)
-	levelLabel.Font = Enum.Font.GothamBold
+	levelLabel.Font = Config.UI.Font
 	levelLabel.TextScaled = true
 	levelLabel.TextXAlignment = Enum.TextXAlignment.Left
 	levelLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -326,7 +326,7 @@ local function buildHud()
 	expLabel = Instance.new("TextLabel")
 	expLabel.BackgroundTransparency = 1
 	expLabel.Size = UDim2.fromScale(1, 1)
-	expLabel.Font = Enum.Font.GothamBold
+	expLabel.Font = Config.UI.Font
 	expLabel.TextScaled = true
 	expLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
 	expLabel.TextStrokeTransparency = 0.4
@@ -339,7 +339,7 @@ local function buildHud()
 	levelBanner.Position = UDim2.fromScale(0.5, 0.24)
 	levelBanner.Size = UDim2.fromScale(0.5, 0.12)
 	levelBanner.BackgroundTransparency = 1
-	levelBanner.Font = Enum.Font.GothamBlack
+	levelBanner.Font = Config.UI.FontBlack
 	levelBanner.TextScaled = true
 	levelBanner.TextColor3 = Popup.LevelUpColor
 	levelBanner.TextStrokeColor3 = Color3.fromRGB(60, 20, 80)

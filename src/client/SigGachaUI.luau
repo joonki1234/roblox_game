@@ -20,8 +20,8 @@ local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local SigGachaUI = {}
 
 local Gacha = Config.Gacha
-local PANEL = Color3.fromRGB(18, 12, 28)
-local CARD = Color3.fromRGB(32, 24, 46)
+local PANEL = Config.UI.PanelDark
+local CARD = Config.UI.Card
 local WHITE = Color3.fromRGB(255, 255, 255)
 
 type Snapshot = {
@@ -70,7 +70,7 @@ local function label(parent: Instance, name: string, text: string, pos: UDim2, s
 	l.BackgroundTransparency = 1
 	l.Position = pos
 	l.Size = size
-	l.Font = Enum.Font.GothamBold
+	l.Font = Config.UI.Font
 	l.TextScaled = true
 	l.TextColor3 = color
 	l.Text = text
@@ -83,9 +83,23 @@ local function button(parent: Instance, name: string, text: string, pos: UDim2, 
 	b.Name = name
 	b.Position = pos
 	b.Size = size
-	b.BackgroundColor3 = color
+	-- 퍼플 테마: 몸통은 보라 그라데이션(강조색은 밝기만), 금색 강조는 Gold 스타일
+	local UI = Config.UI
+	local _, _, v = color:ToHSV()
+	local top = UI.Plum:Lerp(UI.Violet, math.clamp((v - 0.2) / 0.7, 0, 1))
+	b.BackgroundColor3 = Color3.new(1, 1, 1)
+	local g = Instance.new("UIGradient")
+	g.Color = ColorSequence.new(top, top:Lerp(UI.DeepPurple, 0.7))
+	g.Rotation = 90
+	g.Parent = b
+	local st = Instance.new("UIStroke")
+	st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	st.Color = UI.Lavender
+	st.Thickness = 1.5
+	st.Transparency = 0.2
+	st.Parent = b
 	b.AutoButtonColor = true
-	b.Font = Enum.Font.GothamBlack
+	b.Font = Config.UI.FontBlack
 	b.TextScaled = true
 	b.TextColor3 = WHITE
 	b.Text = text
@@ -183,12 +197,12 @@ local function renderInventory(snapshot: Snapshot)
 				UDim2.fromScale(0.68, 0.36),
 				Color3.fromRGB(190, 185, 205)
 			)
-			desc.Font = Enum.Font.Gotham
+			desc.Font = Config.UI.FontBody
 			desc.TextXAlignment = Enum.TextXAlignment.Left
 
 			if def.Id == snapshot.Equipped then
 				local tag = label(row, "Equipped", "장착 중", UDim2.fromScale(0.74, 0.2), UDim2.fromScale(0.23, 0.6), gradeColor(grade))
-				tag.Font = Enum.Font.GothamBlack
+				tag.Font = Config.UI.FontBlack
 			elseif count > 0 then
 				local equipButton = button(
 					row,
@@ -243,7 +257,7 @@ local function renderResults(snapshot: Snapshot)
 				UDim2.fromScale(0.9, 0.2),
 				if result.New then Color3.fromRGB(255, 230, 90) else Color3.fromRGB(170, 170, 190)
 			)
-			tag.Font = Enum.Font.Gotham
+			tag.Font = Config.UI.FontBody
 
 			-- 한 장씩 뒤집히듯 등장 (신화는 더 크게 튄다)
 			local pop = if def.Rarity == "Mythic" then 1.12 else 1
@@ -308,7 +322,7 @@ local function build()
 	shade.Text = ""
 	shade.AutoButtonColor = false
 	shade.Size = UDim2.fromScale(1, 1)
-	shade.BackgroundColor3 = Color3.new(0, 0, 0)
+	shade.BackgroundColor3 = Config.UI.PanelDark
 	shade.BackgroundTransparency = 0.45
 	shade.Visible = false
 	shade.Parent = gui
@@ -326,8 +340,8 @@ local function build()
 	panel.Visible = false
 	panel.Parent = gui
 	corner(panel, 0.03)
-	stroke(panel, Color3.fromRGB(190, 90, 255), 2)
-	local bg = UIKit.Image(panel, { Name = "Bg", Image = "GachaBackground", Transparency = 0.78, Fallback = { PANEL } })
+	stroke(panel, Config.UI.Lavender, 2)
+	local bg = UIKit.Image(panel, { Name = "Bg", Image = "GachaBackground", Transparency = 0.8, Color = Config.UI.Lavender, Fallback = { PANEL } })
 	bg.ZIndex = 0
 	UIKit.Corner(bg, 0.03)
 	panel:GetPropertyChangedSignal("Visible"):Connect(function()
@@ -337,22 +351,23 @@ local function build()
 	aspect.AspectRatio = 1.35
 	aspect.Parent = panel
 
-	label(panel, "Title", "🎰 시그 가챠", UDim2.fromScale(0.03, 0.015), UDim2.fromScale(0.5, 0.07), Color3.fromRGB(255, 220, 90)).TextXAlignment =
+	label(panel, "Title", "시그 뽑기", UDim2.fromScale(0.03, 0.015), UDim2.fromScale(0.5, 0.07), Config.UI.Gold).TextXAlignment =
 		Enum.TextXAlignment.Left
 	coinsLabel = label(panel, "Coins", "💰 0 코인", UDim2.fromScale(0.5, 0.025), UDim2.fromScale(0.36, 0.055), WHITE)
 	coinsLabel.TextXAlignment = Enum.TextXAlignment.Right
-	local close = button(panel, "Close", "X", UDim2.fromScale(0.9, 0.015), UDim2.fromScale(0.08, 0.07), Color3.fromRGB(170, 50, 70))
+	local close = button(panel, "Close", "X", UDim2.fromScale(0.9, 0.015), UDim2.fromScale(0.08, 0.07), Config.UI.Plum)
+	close.Text = "✕"
 	close.Activated:Connect(function()
 		SigGachaUI.Close()
 	end)
 
 	local rates = label(panel, "Rates", ratesText(), UDim2.fromScale(0.03, 0.09), UDim2.fromScale(0.94, 0.035), Color3.fromRGB(190, 185, 210))
-	rates.Font = Enum.Font.Gotham
+	rates.Font = Config.UI.FontBody
 
 	equippedLabel = label(panel, "Equipped", "대표 시그: -", UDim2.fromScale(0.03, 0.135), UDim2.fromScale(0.94, 0.05), WHITE)
 	equippedLabel.TextXAlignment = Enum.TextXAlignment.Left
 	perkLabel = label(panel, "Perk", "", UDim2.fromScale(0.03, 0.185), UDim2.fromScale(0.94, 0.04), Color3.fromRGB(150, 255, 190))
-	perkLabel.Font = Enum.Font.Gotham
+	perkLabel.Font = Config.UI.FontBody
 	perkLabel.TextXAlignment = Enum.TextXAlignment.Left
 
 	roll1Button = button(
@@ -371,7 +386,17 @@ local function build()
 		UDim2.fromScale(0.45, 0.08),
 		Color3.fromRGB(200, 70, 170)
 	)
-	stroke(roll10Button, Color3.fromRGB(255, 210, 80), 2)
+	do
+		local g = roll10Button:FindFirstChildOfClass("UIGradient")
+		if g then
+			g.Color = ColorSequence.new(Config.UI.Gold, Config.UI.GoldDeep)
+		end
+		roll10Button.TextColor3 = Config.UI.DeepPurple
+		local st = roll10Button:FindFirstChildOfClass("UIStroke")
+		if st then
+			st.Color = Color3.fromRGB(255, 240, 200)
+		end
+	end
 	roll1Button.Activated:Connect(function()
 		SigGachaUI.Request("Roll1", nil)
 	end)
@@ -380,7 +405,7 @@ local function build()
 	end)
 
 	messageLabel = label(panel, "Message", "", UDim2.fromScale(0.03, 0.33), UDim2.fromScale(0.94, 0.04), WHITE)
-	messageLabel.Font = Enum.Font.Gotham
+	messageLabel.Font = Config.UI.FontBody
 
 	-- 뽑기 결과 (5 x 2 카드)
 	resultsFrame = Instance.new("Frame")
@@ -396,14 +421,14 @@ local function build()
 	grid.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	grid.Parent = resultsFrame
 
-	label(panel, "InvTitle", "보유 시그 (장착한 시그로 시그 턴에 춤춰요)", UDim2.fromScale(0.03, 0.645), UDim2.fromScale(0.94, 0.04), Color3.fromRGB(255, 220, 90)).TextXAlignment =
+	label(panel, "InvTitle", "보유 시그", UDim2.fromScale(0.03, 0.645), UDim2.fromScale(0.94, 0.04), Color3.fromRGB(255, 220, 90)).TextXAlignment =
 		Enum.TextXAlignment.Left
 
 	inventoryList = Instance.new("ScrollingFrame")
 	inventoryList.Name = "Inventory"
 	inventoryList.Position = UDim2.fromScale(0.03, 0.69)
 	inventoryList.Size = UDim2.fromScale(0.94, 0.29)
-	inventoryList.BackgroundColor3 = Color3.fromRGB(10, 6, 18)
+	inventoryList.BackgroundColor3 = Config.UI.DeepPurple
 	inventoryList.BackgroundTransparency = 0.3
 	inventoryList.ScrollBarThickness = 6
 	inventoryList.AutomaticCanvasSize = Enum.AutomaticSize.Y

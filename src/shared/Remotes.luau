@@ -53,6 +53,9 @@ Remotes.Functions = {
 	-- 내 스탯/직급/명예의 전당: ("Get") -> { Balloons, Contribution, Rank, Tier, DanceLevel, Coins, Tickets,
 	--   SigCount, Attendance, BestReign, HallOfFame: { { Name, Seconds, Episode } } }
 	Profile = "Profile",
+	-- 로비 피지컬 강화: ("Get") | ("Upgrade", trackId) | ("SetLine", "Male" | "Female")
+	--   -> { Ok, Message?, Line, Levels: { [trackId]: number }, Total, Grade, Coins, Persistent, Costs, MaxLevel }
+	Physique = "Physique",
 }
 
 local function getFolder(): Folder

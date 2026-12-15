@@ -623,6 +623,22 @@ Config.Seats = {
 	-- 빈 좌석이 생겼을 때 참가 대기 1순위에게 자리를 잡아 두는 시간(초)
 	ReserveSeconds = 12,
 
+	-- 좌석 배치도·순위 슬롯에 고정으로 박히는 자리 직급 (표시용. 실제 개인 직급은 RankService가 순위로 산정)
+	-- 대표석 옆(05·06)이 가장 높고 바깥쪽으로 갈수록 내려간다.
+	SlotTitles = {
+		[0] = "대표",
+		[5] = "부대표",
+		[6] = "이사",
+		[4] = "실장",
+		[7] = "부장",
+		[3] = "차장",
+		[8] = "과장",
+		[2] = "대리",
+		[9] = "주임",
+		[1] = "사원",
+		[10] = "인턴",
+	} :: { [number]: string },
+
 	BillboardOffset = Vector3.new(0, 7, 0),
 	BillboardSize = Vector2.new(10, 3.6), -- 스터드 단위
 	BillboardColor = Color3.fromRGB(33, 115, 70),
@@ -1077,7 +1093,11 @@ Config.Assets = {
 		PanelBackground = asset(13125052508), -- 블루·퍼플 다이아몬드 네온 (Decal 13125052539)
 		GachaBackground = asset(13392326729), -- 핑크 네온 기둥 (Decal 13392326747)
 		StageBackdrop = asset(9344215230), -- 사선 네온 라인 (Decal 9344215250)
-		GameLogo = "", -- 로고 이미지 슬롯 (비어 있으면 네온 글자 로고)
+		GameLogo = "", -- 로고 이미지 슬롯 (비어 있으면 UIKit.TitleLogo가 금빛 글자 로고를 그린다)
+		-- 퍼플 UI 질감 (기존에 확인한 공개 이미지를 보라색으로 틴트해서 쓴다. 비우면 그라데이션만)
+		ButtonTexture = asset(9344215230), -- 버튼 사선 광택 (StageBackdrop과 같은 이미지)
+		PanelTexture = asset(13125052508), -- 패널 다이아몬드 네온 (PanelBackground와 같은 이미지)
+		LogoGlow = asset(6490035152), -- 로고 뒤 빛 번짐 (StarBurst와 같은 이미지)
 
 		-- 파티클·연출
 		Sparkle = asset(78807031729676), -- 4각 반짝임 (Decal 130507205045866)
@@ -1150,31 +1170,54 @@ Config.Assets = {
 -- UI 공통 테마 (클라이언트 UIKit)
 -- ============================================================
 
+-- 게임 공식 타이틀 (로딩 로고·로비·알림·창 제목 공통)
+Config.Game = {
+	Title = "엑셀 직급전: 시그의 신",
+	TitleMain = "엑셀 직급전",
+	TitleSub = "시그의 신",
+	Tagline = "EXCEL RANK BATTLE · GOD OF SIG",
+}
+
 Config.UI = {
-	Font = Enum.Font.GothamBold,
-	FontBlack = Enum.Font.GothamBlack,
-	FontBody = Enum.Font.Gotham,
-	Panel = Color3.fromRGB(26, 14, 38),
-	PanelDark = Color3.fromRGB(14, 8, 22),
-	Card = Color3.fromRGB(38, 26, 52),
-	Line = Color3.fromRGB(120, 80, 170),
-	Text = Color3.fromRGB(245, 240, 255),
-	SubText = Color3.fromRGB(180, 170, 200),
-	Gold = Color3.fromRGB(255, 205, 80),
-	Pink = Color3.fromRGB(255, 95, 150),
-	Green = Color3.fromRGB(70, 150, 105),
-	Red = Color3.fromRGB(230, 50, 70),
-	Blue = Color3.fromRGB(80, 120, 230),
+	-- 폰트: 한글은 Roblox 기본 CJK 글꼴로 대체되고, 영문·숫자는 아래 폰트로 그려진다.
+	Font = Enum.Font.GothamBold, -- 버튼·라벨 기본
+	FontBlack = Enum.Font.GothamBlack, -- 숫자·강조
+	FontBody = Enum.Font.GothamMedium, -- 본문
+	FontTitle = Enum.Font.FredokaOne, -- 로고·큰 제목
+	FontAccent = Enum.Font.Merriweather, -- 영문 태그라인·장식 문구 (LIVE, LOBBY 등)
+
+	-- 럭셔리 퍼플 팔레트 (모든 패널·버튼·칩이 이 색만 쓴다)
+	DeepPurple = Color3.fromRGB(28, 12, 48),
+	Plum = Color3.fromRGB(58, 24, 96),
+	Violet = Color3.fromRGB(128, 64, 214),
+	Lavender = Color3.fromRGB(196, 170, 255),
+	NeonPurple = Color3.fromRGB(190, 90, 255),
+	Gold = Color3.fromRGB(255, 208, 110),
+	GoldDeep = Color3.fromRGB(176, 122, 36),
+	Danger = Color3.fromRGB(176, 58, 130),
+
+	Panel = Color3.fromRGB(30, 14, 50),
+	PanelDark = Color3.fromRGB(16, 7, 28),
+	Card = Color3.fromRGB(44, 22, 72),
+	Line = Color3.fromRGB(132, 92, 200),
+	Text = Color3.fromRGB(248, 243, 255),
+	SubText = Color3.fromRGB(190, 176, 222),
+	-- 상태 표시용 보조색 (버튼 몸통에는 쓰지 않는다)
+	Pink = Color3.fromRGB(255, 120, 190),
+	Green = Color3.fromRGB(150, 230, 190),
+	Red = Color3.fromRGB(230, 70, 110),
+	Blue = Color3.fromRGB(150, 160, 255),
 	Purple = Color3.fromRGB(150, 70, 220),
 	-- 화면 흐름: 로딩 최소 시간(초)
-	LoadingMinSeconds = 2.8,
+	LoadingMinSeconds = 3.2,
 	LoadingTips = {
-		"채팅을 많이 칠수록 시청자 별풍선이 붙어요",
-		"착석하면 순서대로 시그 턴이 돌아와요",
-		"희귀 시그일수록 후원 배율과 무대 연출이 커져요",
-		"좌석이 꽉 찼다면 [참가 대기]로 순번을 잡아 두세요",
-		"카메라 [3분할]로 방송국 멀티캠 화면을 볼 수 있어요",
+		"채팅이 많을수록 별풍선이 붙어요",
+		"희귀 시그일수록 후원 배율이 커져요",
+		"로비 [피지컬 강화]로 외형을 키워 보세요",
+		"카메라 [3분할]로 멀티캠을 볼 수 있어요",
 	} :: { string },
+	-- 기본 Roblox HUD 중 커스텀 UI와 겹치는 것 (순위표는 방송 HUD 순위표로 대체)
+	HiddenCoreGui = { Enum.CoreGuiType.PlayerList } :: { Enum.CoreGuiType },
 }
 
 -- ============================================================
@@ -1394,6 +1437,70 @@ Config.Camera = {
 	} :: { { Label: string, Offset: Vector3, Aim: Vector3, Fov: number } },
 	-- 멀티캠 뷰포트에 복제할 무대 파트 (SurfaceGui·조명은 뷰포트에 안 보이므로 형태만)
 	SplitSetParts = { "FloorLEDStage", "MainStage", "DanceFloor", "CenterThrone", "LeftWingTable", "RightWingTable", "BackLEDWall" } :: { string },
+}
+
+-- ============================================================
+-- 로비 피지컬 강화 (PhysiqueService, 서버 권위 + DataStore 저장)
+-- Roblox 표준 R15 Humanoid 바디 스케일만 쓴다(BodyHeight/Width/Depth/Proportion/Type).
+-- 각 스케일은 Roblox 아바타 허용 범위(Ranges) 안에서만 움직인다. 단계 L이면 내 원래 값 -> Target 쪽으로 L/MaxLevel 만큼 이동.
+-- 남자 BJ "피지컬 업그레이드" / 여자 BJ "스타일 업그레이드" 라인을 고르고, 라인별 단계는 따로 저장된다.
+-- ============================================================
+
+export type PhysiqueTrack = {
+	Id: string,
+	Name: string,
+	Desc: string,
+	Icon: string,
+	Targets: { [string]: number }, -- Humanoid 스케일 NumberValue 이름 -> 최종 목표값
+}
+
+Config.Physique = {
+	DataStoreName = "ExcelPhysique_v1",
+	LineAttribute = "PhysiqueLine", -- Player Attribute: "Male" | "Female"
+	LevelAttribute = "PhysiqueLevel", -- Player Attribute: 지금 라인의 총 단계 (뱃지·오라용)
+	StampAttribute = "PhysiqueStamp", -- Player Attribute: 외형이 바뀔 때마다 증가 (로비 쇼케이스 갱신 신호)
+	MaxLevel = 5,
+	Costs = { 150, 300, 500, 800, 1200 } :: { number }, -- 다음 단계 비용(코인). n단계 -> n+1단계 = Costs[n+1]
+	RequestCooldown = 0.35,
+	SaveDebounce = 6, -- 강화 후 이 시간 뒤 한 번에 저장(초). 퇴장·서버 종료 때도 저장
+	-- Roblox 아바타 허용 범위 (AvatarBodyRules CustomBuild 기본값)
+	Ranges = {
+		BodyHeightScale = { Min = 0.9, Max = 1.05 },
+		BodyWidthScale = { Min = 0.7, Max = 1.0 },
+		BodyDepthScale = { Min = 0.7, Max = 1.0 },
+		BodyProportionScale = { Min = 0, Max = 1 },
+		BodyTypeScale = { Min = 0, Max = 1 },
+	} :: { [string]: { Min: number, Max: number } },
+	-- 총 단계(3트랙 합) -> 등급 이름·오라 색
+	Grades = {
+		{ Min = 0, Name = "루키", Color = Color3.fromRGB(196, 170, 255) },
+		{ Min = 4, Name = "라이징", Color = Color3.fromRGB(170, 120, 255) },
+		{ Min = 8, Name = "스타", Color = Color3.fromRGB(220, 120, 255) },
+		{ Min = 12, Name = "톱클래스", Color = Color3.fromRGB(255, 190, 240) },
+		{ Min = 15, Name = "레전드", Color = Color3.fromRGB(255, 208, 110) },
+	} :: { { Min: number, Name: string, Color: Color3 } },
+	AuraMinLevel = 8, -- 총 단계가 이 이상이면 은은한 피지컬 오라
+	Lines = {
+		Male = {
+			Label = "남자 BJ",
+			Title = "피지컬 업그레이드",
+			Tracks = {
+				{ Id = "Stature", Name = "키 성장", Desc = "키 비율", Icon = "Trophy", Targets = { BodyHeightScale = 1.05 } },
+				{ Id = "Frame", Name = "어깨·상체", Desc = "체격 폭·두께", Icon = "Crown", Targets = { BodyWidthScale = 1.0, BodyDepthScale = 1.0 } },
+				{ Id = "Athletic", Name = "피지컬 스타일", Desc = "탄탄한 체형", Icon = "StarBurst", Targets = { BodyTypeScale = 1.0, BodyProportionScale = 0 } },
+			} :: { PhysiqueTrack },
+		},
+		Female = {
+			Label = "여자 BJ",
+			Title = "스타일 업그레이드",
+			Tracks = {
+				{ Id = "Stature", Name = "키 성장", Desc = "키 비율", Icon = "Trophy", Targets = { BodyHeightScale = 1.04 } },
+				{ Id = "Line", Name = "비율 밸런스", Desc = "슬림한 비율", Icon = "Sparkle", Targets = { BodyProportionScale = 1.0 } },
+				{ Id = "Silhouette", Name = "실루엣 라인", Desc = "우아한 체형", Icon = "Crown", Targets = { BodyTypeScale = 0.85 } },
+			} :: { PhysiqueTrack },
+		},
+	} :: { [string]: { Label: string, Title: string, Tracks: { PhysiqueTrack } } },
+	LineOrder = { "Male", "Female" } :: { string },
 }
 
 return Config

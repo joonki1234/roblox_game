@@ -60,7 +60,7 @@ local function button(parent: Instance, name: string, text: string, pos: UDim2, 
 	b.Size = size
 	b.BackgroundColor3 = color
 	b.AutoButtonColor = true
-	b.Font = Enum.Font.GothamBold
+	b.Font = Config.UI.Font
 	b.TextScaled = true
 	b.TextColor3 = Color3.new(1, 1, 1)
 	b.Text = text
@@ -174,8 +174,8 @@ local function addRow(state: Instance)
 	frame.Parent = list
 	corner(frame, 0.25)
 
-	local seat = text(frame, "Seat", UDim2.fromScale(0.03, 0.15), UDim2.fromScale(0.24, 0.7), Enum.Font.GothamBold, Color3.fromRGB(255, 205, 70))
-	local name = text(frame, "Owner", UDim2.fromScale(0.28, 0.15), UDim2.fromScale(0.44, 0.7), Enum.Font.Gotham, Color3.new(1, 1, 1))
+	local seat = text(frame, "Seat", UDim2.fromScale(0.03, 0.15), UDim2.fromScale(0.24, 0.7), Config.UI.Font, Color3.fromRGB(255, 205, 70))
+	local name = text(frame, "Owner", UDim2.fromScale(0.28, 0.15), UDim2.fromScale(0.44, 0.7), Config.UI.FontBody, Color3.new(1, 1, 1))
 	local toggle = button(frame, "Toggle", "", UDim2.fromScale(0.74, 0.12), UDim2.fromScale(0.24, 0.76), Color3.fromRGB(60, 60, 70))
 
 	local row: Row = { Frame = frame, Seat = seat, Name = name, Button = toggle, State = state }
@@ -213,7 +213,7 @@ local function build()
 	corner(panel, 0.05)
 	stroke(panel, Color3.fromRGB(255, 205, 70), 2)
 
-	local title = text(panel, "Title", UDim2.fromScale(0.05, 0.02), UDim2.fromScale(0.9, 0.08), Enum.Font.GothamBlack, Color3.fromRGB(255, 205, 70))
+	local title = text(panel, "Title", UDim2.fromScale(0.05, 0.02), UDim2.fromScale(0.9, 0.08), Config.UI.FontBlack, Color3.fromRGB(255, 205, 70))
 	title.Text = "👑 대표 마이크 관리"
 	title.TextXAlignment = Enum.TextXAlignment.Center
 
@@ -251,7 +251,7 @@ local function build()
 	toast.Position = UDim2.fromScale(0.5, 0.8)
 	toast.Size = UDim2.fromScale(0.42, 0.06)
 	toast.BackgroundColor3 = Color3.fromRGB(40, 8, 14)
-	toast.Font = Enum.Font.GothamBlack
+	toast.Font = Config.UI.FontBlack
 	toast.TextScaled = true
 	toast.Visible = false
 	toast.Parent = gui
@@ -263,7 +263,7 @@ local function build()
 	badge.Position = UDim2.fromScale(0.5, 0.78) -- 하단 방송 버튼 줄 위
 	badge.Size = UDim2.fromScale(0.2, 0.04)
 	badge.BackgroundColor3 = Mic.MutedColor:Lerp(Color3.new(0, 0, 0), 0.35)
-	badge.Font = Enum.Font.GothamBold
+	badge.Font = Config.UI.Font
 	badge.TextScaled = true
 	badge.TextColor3 = Color3.new(1, 1, 1)
 	badge.Text = "🔇 대표가 마이크를 껐어요"

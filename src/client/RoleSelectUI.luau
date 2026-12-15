@@ -1,9 +1,10 @@
 --!strict
 -- src/client/RoleSelectUI.luau
 -- 역할 변경 좌석 배치도 모달 + 참가 대기 좌석 제안 팝업.
---  - 최상단 황금색 [대표석] + 좌우 대칭 계단형 01~05(블루팀) / 06~10(레드팀) 좌석 버튼(착석자 닉네임·채널 점 표시)
+--  - 최상단 금빛 [대표석] + 좌우 대칭 계단형 01~05(블루팀) / 06~10(레드팀) 좌석 버튼
+--    각 좌석에는 자리 직급(Config.Seats.SlotTitles)이 고정으로 박혀 있고, 착석자 닉네임·채널 점을 표시한다
 --  - 빈 좌석 클릭 = 즉시 착석(플레이어 전환), 점유된 대표석 클릭 = 대표석 도전
---  - 하단 초록 [빠른 출연 신청 (첫 빈 좌석)] + [시청자로 관전하기] + [참가 대기]/[대기 취소] (현재 대기 N번째)
+--  - 하단 [빠른 출연] + [시청자로 관전] + [참가 대기]/[대기 취소] (대기 N번째). 버튼은 퍼플 테마 스타일만 쓴다
 --  - 상단 채널 칩(혼성 / 남자 플레이어 / 여자 플레이어): 내 채널 전환. 다른 채널 출연자는 흐리게 표시(출연진 필터)
 -- 좌석 현황은 ReplicatedStorage.SeatBoard(서버 SeatService)를 읽고, 요청은 ClientState.Seat(SeatRequest)로 보낸다.
 
@@ -24,6 +25,10 @@ local Seats = Config.Seats
 local player = Players.LocalPlayer
 
 type SeatButton = { Button: TextButton, Number: number, NumLabel: TextLabel, NameLabel: TextLabel, Dot: Frame, Stroke: UIStroke }
+
+local function slotTitle(number: number): string
+	return Seats.SlotTitles[number] or ""
+end
 
 local started = false
 local gui: ScreenGui
@@ -55,16 +60,9 @@ local SEAT_POS: { [number]: Vector2 } = {
 	[10] = Vector2.new(0.92, 0.79),
 }
 
-local function teamOf(number: number): string
-	if number == 0 then
-		return "Throne"
-	end
-	return if number <= Seats.WingSeatCount then "Blue" else "Red"
-end
-
 local function showMessage(result: any)
 	if typeof(result) == "table" and typeof(result.Message) == "string" then
-		UIKit.Toast(result.Message, if result.Ok then Color3.fromRGB(130, 255, 180) else UI.Pink)
+		UIKit.Toast(result.Message, if result.Ok then UI.Gold else UI.Pink)
 	end
 end
 
@@ -97,9 +95,7 @@ local function refreshSeat(sb: SeatButton)
 	local owner = if value and value.Value and value.Value:IsA("Player") then value.Value :: Player else nil
 	local away = value and value:GetAttribute("Away") == true
 	local reservedFor = value and value:GetAttribute("ReservedFor") or 0
-	local team = teamOf(sb.Number)
 	local isThrone = sb.Number == 0
-	local base = if isThrone then Color3.fromRGB(200, 150, 60) elseif team == "Blue" then Color3.fromRGB(45, 55, 110) else Color3.fromRGB(110, 40, 65)
 
 	if owner then
 		sb.NameLabel.Text = owner.DisplayName .. (if away then " · 시그 중" else "")
@@ -107,23 +103,29 @@ local function refreshSeat(sb: SeatButton)
 		sb.Dot.Visible = true
 		sb.Dot.BackgroundColor3 = spec.Color
 		local filtered = ClientState.CastFilter ~= "All" and ClientState.GetChannel(owner) ~= ClientState.CastFilter
-		UIKit.SetColor(sb.Button, if filtered then base:Lerp(Color3.new(0, 0, 0), 0.6) else base)
+		if isThrone then
+			UIKit.SetStyle(sb.Button, "Gold")
+		elseif filtered then
+			UIKit.SetStyle(sb.Button, "Ghost")
+		else
+			UIKit.SetStyle(sb.Button, "Primary")
+		end
 	else
 		sb.Dot.Visible = false
 		if reservedFor == player.UserId then
-			sb.NameLabel.Text = "내 예약석!"
+			sb.NameLabel.Text = "내 예약석"
 		elseif reservedFor ~= 0 then
-			sb.NameLabel.Text = "대기자 예약"
+			sb.NameLabel.Text = "예약됨"
 		else
-			sb.NameLabel.Text = if isThrone then "비어 있음 · 착석" else "빈 좌석"
+			sb.NameLabel.Text = "공석"
 		end
-		UIKit.SetColor(sb.Button, if isThrone then base else Color3.fromRGB(34, 28, 46))
+		UIKit.SetStyle(sb.Button, if isThrone then "Gold" else "Ghost")
 	end
-	if isThrone then
-		sb.NumLabel.Text = "👑 대표석"
-	end
+	sb.NumLabel.Text = if isThrone then "👑 " .. slotTitle(0) else ("%02d  %s"):format(sb.Number, slotTitle(sb.Number))
+	sb.NumLabel.TextColor3 = if isThrone then UI.DeepPurple else UI.Gold
+	sb.NameLabel.TextColor3 = if isThrone then UI.DeepPurple else UI.Text
 	local mine = owner == player
-	sb.Stroke.Color = if mine then UI.Gold elseif reservedFor == player.UserId then Color3.fromRGB(120, 255, 170) else Color3.fromRGB(120, 90, 170)
+	sb.Stroke.Color = if mine or reservedFor == player.UserId then UI.Gold else UI.Line
 	sb.Stroke.Thickness = if mine or reservedFor == player.UserId then 3 else 1.5
 end
 
@@ -132,22 +134,21 @@ local function refreshAll()
 		refreshSeat(sb)
 	end
 	local role = ClientState.GetRole()
-	roleLabel.Text = ("현재 역할: %s"):format(if role == "Player" then Config.Role.PlayerLabel .. " (BJ)" else Config.Role.ViewerLabel)
+	roleLabel.Text = if role == "Player" then Config.Role.PlayerLabel .. " (BJ)" else Config.Role.ViewerLabel
 	local queuePos = player:GetAttribute(Config.Role.QueueAttribute)
 	local q = if typeof(queuePos) == "number" then queuePos else 0
 	if q > 0 then
-		queueLabel.Text = ("현재 대기 %d번째"):format(q)
+		queueLabel.Text = ("대기 %d번째"):format(q)
 		UIKit.SetText(queueButton, "대기 취소")
-		UIKit.SetColor(queueButton, Color3.fromRGB(150, 90, 110))
+		UIKit.SetStyle(queueButton, "Danger")
 	else
-		queueLabel.Text = if role == "Player" then "출연 중이에요" else "좌석이 꽉 차면 순번을 잡아 두세요"
+		queueLabel.Text = ""
 		UIKit.SetText(queueButton, "참가 대기")
-		UIKit.SetColor(queueButton, Color3.fromRGB(90, 110, 210))
+		UIKit.SetStyle(queueButton, "Primary")
 	end
 	local mine = ClientState.GetChannel()
 	for id, b in channelButtons do
-		local spec = ClientState.ChannelSpec(id)
-		UIKit.SetColor(b, if id == mine then spec.Color else Color3.fromRGB(50, 40, 70))
+		UIKit.SetSelected(b, id == mine)
 	end
 end
 
@@ -159,12 +160,12 @@ local function makeSeatButton(parent: Instance, number: number, pos: Vector2, si
 		Pos = UDim2.fromScale(pos.X, pos.Y),
 		Anchor = Vector2.new(0.5, 0.5),
 		Size = UDim2.fromScale(size.X, size.Y),
-		Color = if isThrone then Color3.fromRGB(200, 150, 60) else Color3.fromRGB(34, 28, 46),
+		Style = if isThrone then "Gold" else "Ghost",
 		Z = 56,
 	})
 	local stroke = b:FindFirstChildOfClass("UIStroke") :: UIStroke
-	local num = UIKit.Label(b, { Name = "Num", Text = ("%02d"):format(number), Pos = UDim2.fromScale(0.08, 0.08), Size = UDim2.fromScale(0.84, 0.42), Font = UI.FontBlack, Z = 58 })
-	local name = UIKit.Label(b, { Name = "Who", Text = "빈 좌석", Pos = UDim2.fromScale(0.06, 0.52), Size = UDim2.fromScale(0.88, 0.36), Font = UI.Font, Color = Color3.fromRGB(225, 220, 240), Z = 58 })
+	local num = UIKit.Label(b, { Name = "Num", Text = ("%02d  %s"):format(number, slotTitle(number)), Pos = UDim2.fromScale(0.08, 0.1), Size = UDim2.fromScale(0.84, 0.38), Font = UI.FontBlack, Color = UI.Gold, Z = 58 })
+	local name = UIKit.Label(b, { Name = "Who", Text = "공석", Pos = UDim2.fromScale(0.06, 0.54), Size = UDim2.fromScale(0.88, 0.34), Font = UI.FontBody, Z = 58 })
 	local dot = Instance.new("Frame")
 	dot.Name = "ChannelDot"
 	dot.AnchorPoint = Vector2.new(1, 0)
@@ -190,20 +191,10 @@ end
 
 local function build()
 	gui = UIKit.Screen("RoleSelectUI", 70, true)
-	modal = UIKit.Modal(gui, { Name = "RoleSelect", Title = "역할 변경", Size = UDim2.fromScale(0.6, 0.78), Aspect = 1.33 })
+	modal = UIKit.Modal(gui, { Name = "RoleSelect", Title = "좌석 선택", Size = UDim2.fromScale(0.6, 0.78), Aspect = 1.33 })
 	local body = modal.Body
 
-	roleLabel = UIKit.Label(body, { Name = "Role", Text = "현재 역할: 시청자", Pos = UDim2.fromScale(0, 0), Size = UDim2.fromScale(0.42, 0.06), Align = Enum.TextXAlignment.Left, Font = UI.FontBlack, Z = 55 })
-	UIKit.Label(body, {
-		Name = "Hint",
-		Text = "빈 좌석을 누르면 바로 출연해요 · 대표석은 도전(스틸)할 수 있어요 · 늦게 합류하면 0개부터 시작해요",
-		Pos = UDim2.fromScale(0, 0.07),
-		Size = UDim2.fromScale(0.75, 0.035),
-		Align = Enum.TextXAlignment.Left,
-		Color = UI.SubText,
-		Font = UI.FontBody,
-		Z = 55,
-	})
+	roleLabel = UIKit.Label(body, { Name = "Role", Text = "시청자", Pos = UDim2.fromScale(0, 0.005), Size = UDim2.fromScale(0.3, 0.05), Align = Enum.TextXAlignment.Left, Font = UI.FontBlack, Color = UI.Gold, Z = 55 })
 
 	-- 채널 칩
 	for i, ch in Config.Channels.List do
@@ -212,7 +203,7 @@ local function build()
 			Text = ch.Label,
 			Pos = UDim2.fromScale(0.44 + (i - 1) * 0.188, 0),
 			Size = UDim2.fromScale(0.18, 0.06),
-			Color = ch.Color,
+			Style = "Ghost",
 			Z = 56,
 		})
 		channelButtons[ch.Id] = b
@@ -237,15 +228,14 @@ local function build()
 		makeSeatButton(body, number, pos, Vector2.new(0.135, 0.1))
 	end
 
-	UIKit.Label(body, { Text = "원하는 자리를 눌러\n바로 신청하세요", Pos = UDim2.fromScale(0.5, 0.6), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.3, 0.08), Color = UI.SubText, Font = UI.FontBody, Z = 55 })
 
 	local quick = UIKit.Button(body, {
 		Name = "Quick",
-		Text = "빠른 출연 신청 (첫 빈 좌석)",
+		Text = "빠른 출연",
 		Pos = UDim2.fromScale(0.5, 0.79),
 		Anchor = Vector2.new(0.5, 0.5),
-		Size = UDim2.fromScale(0.62, 0.1),
-		Color = Color3.fromRGB(70, 160, 110),
+		Size = UDim2.fromScale(0.4, 0.1),
+		Style = "Gold",
 		Z = 56,
 	})
 	quick.Activated:Connect(function()
@@ -259,10 +249,10 @@ local function build()
 
 	local viewer = UIKit.Button(body, {
 		Name = "Viewer",
-		Text = "시청자로 관전하기",
+		Text = "시청자로 관전",
 		Pos = UDim2.fromScale(0.13, 0.9),
 		Size = UDim2.fromScale(0.3, 0.085),
-		Color = Color3.fromRGB(120, 80, 170),
+		Style = "Ghost",
 		Icon = "Camera",
 		Z = 56,
 	})
@@ -280,7 +270,6 @@ local function build()
 		Text = "참가 대기",
 		Pos = UDim2.fromScale(0.46, 0.9),
 		Size = UDim2.fromScale(0.2, 0.085),
-		Color = Color3.fromRGB(90, 110, 210),
 		Z = 56,
 	})
 	queueLabel = UIKit.Label(body, { Text = "", Pos = UDim2.fromScale(0.68, 0.905), Size = UDim2.fromScale(0.3, 0.07), Align = Enum.TextXAlignment.Left, Color = UI.Gold, Font = UI.Font, Z = 55 })
@@ -301,13 +290,13 @@ local function build()
 		Anchor = Vector2.new(0.5, 0.5),
 		Size = UDim2.fromScale(0.36, 0.14),
 		Image = "StageBackdrop",
-		Stroke = Color3.fromRGB(120, 255, 170),
+		Stroke = UI.Gold,
 		Z = 80,
 	})
 	offerFrame.Visible = false
 	offerText = UIKit.Label(offerFrame, { Text = "", Pos = UDim2.fromScale(0.05, 0.08), Size = UDim2.fromScale(0.9, 0.42), Font = UI.FontBlack, Z = 82 })
-	local accept = UIKit.Button(offerFrame, { Text = "바로 착석", Pos = UDim2.fromScale(0.08, 0.58), Size = UDim2.fromScale(0.44, 0.32), Color = Color3.fromRGB(70, 170, 110), Z = 83 })
-	local decline = UIKit.Button(offerFrame, { Text = "다음에", Pos = UDim2.fromScale(0.58, 0.58), Size = UDim2.fromScale(0.34, 0.32), Color = Color3.fromRGB(110, 90, 140), Z = 83 })
+	local accept = UIKit.Button(offerFrame, { Text = "바로 착석", Pos = UDim2.fromScale(0.08, 0.58), Size = UDim2.fromScale(0.44, 0.32), Style = "Gold", Z = 83 })
+	local decline = UIKit.Button(offerFrame, { Text = "다음에", Pos = UDim2.fromScale(0.58, 0.58), Size = UDim2.fromScale(0.34, 0.32), Style = "Ghost", Z = 83 })
 	accept.Activated:Connect(function()
 		offerToken += 1
 		offerFrame.Visible = false
@@ -336,7 +325,7 @@ local function showOffer(number: number, seconds: number)
 		local deadline = os.clock() + seconds
 		while token == offerToken and os.clock() < deadline do
 			local label = if number == 0 then "대표석" else ("%02d번 좌석"):format(number)
-			offerText.Text = ("🎉 참가 대기 순번! %s이 비었어요 (%d초)"):format(label, math.ceil(deadline - os.clock()))
+			offerText.Text = ("%s 비었어요 · %d초"):format(label, math.ceil(deadline - os.clock()))
 			task.wait(0.2)
 		end
 		if token == offerToken then

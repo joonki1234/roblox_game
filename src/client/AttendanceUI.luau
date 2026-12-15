@@ -47,12 +47,16 @@ local function render(data: any)
 		local card = Instance.new("Frame")
 		card.Name = "Day" .. i
 		card.LayoutOrder = i
-		card.BackgroundColor3 = if isToday then Color3.fromRGB(70, 40, 110) else UI.Card
+		card.BackgroundColor3 = Color3.new(1, 1, 1)
 		card.Parent = cardsFrame
 		UIKit.Corner(card, 0.12)
 		UIKit.Stroke(card, if isToday then UI.Gold else UI.Line, if isToday then 3 else 1.5)
 		if i == #days then
-			UIKit.Gradient(card, { Color3.fromRGB(255, 200, 90), Color3.fromRGB(120, 50, 160) }, 90)
+			UIKit.Gradient(card, { UI.GoldDeep, UI.Plum }, 90)
+		elseif isToday then
+			UIKit.Gradient(card, { UI.Violet, UI.Plum }, 90)
+		else
+			UIKit.Gradient(card, { UI.Card, UI.PanelDark }, 90)
 		end
 		UIKit.Label(card, { Text = ("%d일차"):format(i), Pos = UDim2.fromScale(0.05, 0.04), Size = UDim2.fromScale(0.9, 0.16), Font = UI.FontBlack, Color = if isToday then UI.Gold else UI.Text })
 		local icon = UIKit.Image(card, {
@@ -61,20 +65,20 @@ local function render(data: any)
 			Anchor = Vector2.new(0.5, 0.5),
 			Size = UDim2.fromScale(0.55, 0.36),
 			Scale = Enum.ScaleType.Fit,
-			Color = if (reward.Tickets or 0) > 0 then Color3.fromRGB(255, 210, 90) else Color3.new(1, 1, 1),
-			Fallback = { UI.Gold, Color3.fromRGB(180, 120, 20) },
+			Color = if (reward.Tickets or 0) > 0 then UI.Gold else Color3.new(1, 1, 1),
+			Fallback = { UI.Gold, UI.GoldDeep },
 		})
 		UIKit.Aspect(icon, 1)
 		UIKit.Label(card, { Text = rewardText(reward), Pos = UDim2.fromScale(0.05, 0.64), Size = UDim2.fromScale(0.9, 0.3), Color = UI.Text, Font = UI.Font })
 		if done then
 			local check = Instance.new("Frame")
 			check.Size = UDim2.fromScale(1, 1)
-			check.BackgroundColor3 = Color3.new(0, 0, 0)
+			check.BackgroundColor3 = UI.PanelDark
 			check.BackgroundTransparency = 0.45
 			check.ZIndex = 60
 			check.Parent = card
 			UIKit.Corner(check, 0.12)
-			UIKit.Label(check, { Text = "✔ 받음", Pos = UDim2.fromScale(0.1, 0.35), Size = UDim2.fromScale(0.8, 0.3), Color = Color3.fromRGB(120, 255, 170), Font = UI.FontBlack, Z = 61 })
+			UIKit.Label(check, { Text = "✔", Pos = UDim2.fromScale(0.1, 0.3), Size = UDim2.fromScale(0.8, 0.4), Color = UI.Gold, Font = UI.FontBlack, Z = 61 })
 		elseif isToday then
 			local s = Instance.new("UIScale")
 			s.Parent = card
@@ -82,11 +86,7 @@ local function render(data: any)
 		end
 	end
 
-	infoLabel.Text = ("연속 출석 %d일 · 누적 출석 %d일%s"):format(
-		tonumber(data.Streak) or 0,
-		tonumber(data.Total) or 0,
-		if data.Persistent == false then " (테스트 서버: 세션 단위)" else ""
-	)
+	infoLabel.Text = ("연속 %d일 · 누적 %d일"):format(tonumber(data.Streak) or 0, tonumber(data.Total) or 0)
 	local nextMilestone = nil
 	for _, m in Config.Attendance.Milestones do
 		if m.Total > (tonumber(data.Total) or 0) then
@@ -95,12 +95,12 @@ local function render(data: any)
 		end
 	end
 	milestoneLabel.Text = if nextMilestone
-		then ("누적 %d일 보너스: 코인 %s · 뽑기권 %d장"):format(nextMilestone.Total, UIKit.Comma(nextMilestone.Coins), nextMilestone.Tickets)
-		else "누적 보너스 전부 달성!"
+		then ("누적 %d일 보너스 · 코인 %s + 뽑기권 %d"):format(nextMilestone.Total, UIKit.Comma(nextMilestone.Coins), nextMilestone.Tickets)
+		else "누적 보너스 전부 달성"
 	claimButton.Active = claimable
 	claimButton.AutoButtonColor = false
-	UIKit.SetText(claimButton, if claimable then "받기" else "오늘 보상 받음")
-	UIKit.SetColor(claimButton, if claimable then Color3.fromRGB(70, 190, 120) else Color3.fromRGB(80, 80, 95))
+	UIKit.SetText(claimButton, if claimable then "보상 받기" else "수령 완료")
+	UIKit.SetStyle(claimButton, if claimable then "Gold" else "Ghost")
 end
 
 local function refresh()
@@ -108,7 +108,7 @@ local function refresh()
 	if typeof(data) == "table" and data.Loaded ~= false and data.Days then
 		render(data)
 	else
-		infoLabel.Text = "출석 정보를 불러오는 중..."
+		infoLabel.Text = "불러오는 중..."
 		task.delay(1, function()
 			if modal.IsOpen() then
 				refresh()
@@ -119,7 +119,7 @@ end
 
 local function build()
 	gui = UIKit.Screen("AttendanceUI", 60, true)
-	modal = UIKit.Modal(gui, { Name = "Attendance", Title = "🎁 접속 보상", Size = UDim2.fromScale(0.62, 0.62), Aspect = 1.75 })
+	modal = UIKit.Modal(gui, { Name = "Attendance", Title = "접속 보상", Size = UDim2.fromScale(0.62, 0.62), Aspect = 1.75 })
 	local body = modal.Body
 
 	infoLabel = UIKit.Label(body, { Text = "", Pos = UDim2.fromScale(0, 0), Size = UDim2.fromScale(0.7, 0.07), Align = Enum.TextXAlignment.Left, Color = UI.SubText, Font = UI.Font, Z = 55 })
@@ -139,8 +139,8 @@ local function build()
 
 	milestoneLabel = UIKit.Label(body, { Text = "", Pos = UDim2.fromScale(0, 0.7), Size = UDim2.fromScale(1, 0.07), Color = UI.Gold, Font = UI.Font, Z = 55 })
 
-	claimButton = UIKit.Button(body, { Name = "Claim", Text = "받기", Pos = UDim2.fromScale(0.27, 0.82), Size = UDim2.fromScale(0.26, 0.14), Color = Color3.fromRGB(70, 190, 120), Icon = "Gift", Z = 56 })
-	local closeButton = UIKit.Button(body, { Name = "CloseBottom", Text = "닫기", Pos = UDim2.fromScale(0.57, 0.82), Size = UDim2.fromScale(0.16, 0.14), Color = Color3.fromRGB(110, 90, 140), Z = 56 })
+	claimButton = UIKit.Button(body, { Name = "Claim", Text = "보상 받기", Pos = UDim2.fromScale(0.27, 0.82), Size = UDim2.fromScale(0.26, 0.14), Style = "Gold", Icon = "Gift", Z = 56 })
+	local closeButton = UIKit.Button(body, { Name = "CloseBottom", Text = "닫기", Pos = UDim2.fromScale(0.57, 0.82), Size = UDim2.fromScale(0.16, 0.14), Style = "Ghost", Z = 56 })
 	closeButton.Activated:Connect(modal.Close)
 
 	claimButton.Activated:Connect(function()
@@ -155,7 +155,7 @@ local function build()
 		end
 		if result.Ok then
 			UIKit.PlaySound("Reward")
-			UIKit.Burst(modal.Panel, "Confetti", 26, Vector2.new(0.5, 0.55), { Color3.fromRGB(255, 120, 200), Color3.fromRGB(255, 220, 90), Color3.fromRGB(120, 220, 255) })
+			UIKit.Burst(modal.Panel, "Confetti", 26, Vector2.new(0.5, 0.55), { UI.Gold, UI.Lavender, UI.NeonPurple })
 			UIKit.Burst(modal.Panel, "Coin", 10, Vector2.new(0.4, 0.85))
 			UIKit.Toast(tostring(result.Message or "보상 획득!"), UI.Gold)
 		elseif result.Message then

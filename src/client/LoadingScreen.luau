@@ -1,6 +1,7 @@
 --!strict
 -- src/client/LoadingScreen.luau
--- 1단계 로딩 화면: 어두운 네온 스튜디오 배경(Config.Assets.Images.LoadingBackground) + 게임 로고 타이틀 + 부드럽게 차오르는 프로그레스 바.
+-- 1단계 로딩 화면: 보라 네온 스튜디오 배경(Config.Assets.Images.LoadingBackground) + 공식 타이틀 로고
+--  "엑셀 직급전: 시그의 신"(UIKit.TitleLogo, 팝인 + 금빛 광택 + 반짝이 버스트) + 부드럽게 차오르는 금빛 프로그레스 바.
 --  - ContentProvider:PreloadAsync로 Config.Assets의 이미지·사운드를 미리 받아 진행률로 쓴다(최소 Config.UI.LoadingMinSeconds).
 --  - 끝나면 페이드 아웃하고 onDone()을 부른다(다음: 접속 보상 모달).
 
@@ -43,10 +44,10 @@ function LoadingScreen.Run(onDone: () -> ())
 	local root = Instance.new("Frame")
 	root.Name = "Root"
 	root.Size = UDim2.fromScale(1, 1)
-	root.BackgroundColor3 = Color3.fromRGB(6, 3, 12)
+	root.BackgroundColor3 = UI.PanelDark
 	root.Parent = gui
 
-	local bg = UIKit.Image(root, { Name = "Background", Image = "LoadingBackground", Transparency = 0.25, Fallback = { Color3.fromRGB(60, 20, 110), Color3.fromRGB(8, 4, 16) } })
+	local bg = UIKit.Image(root, { Name = "Background", Image = "LoadingBackground", Transparency = 0.3, Color = UI.Lavender, Fallback = { UI.Plum, UI.PanelDark } })
 	local bgScale = Instance.new("UIScale")
 	bgScale.Scale = 1.08
 	bgScale.Parent = bg
@@ -54,7 +55,7 @@ function LoadingScreen.Run(onDone: () -> ())
 
 	local vignette = Instance.new("Frame")
 	vignette.Size = UDim2.fromScale(1, 1)
-	vignette.BackgroundColor3 = Color3.new(0, 0, 0)
+	vignette.BackgroundColor3 = UI.DeepPurple
 	vignette.BackgroundTransparency = 0
 	vignette.BorderSizePixel = 0
 	vignette.Parent = root
@@ -73,57 +74,43 @@ function LoadingScreen.Run(onDone: () -> ())
 			Anchor = Vector2.new(0.5, 0),
 			Size = UDim2.fromScale(0.22, 0.9),
 			Transparency = 0.55,
-			Color = if i == 2 then Color3.fromRGB(255, 200, 255) else Color3.fromRGB(150, 120, 255),
+			Color = if i == 2 then UI.Gold:Lerp(UI.Lavender, 0.4) else UI.NeonPurple,
 			Scale = Enum.ScaleType.Stretch,
-			Fallback = { Color3.fromRGB(150, 120, 255), Color3.fromRGB(8, 4, 16) },
+			Fallback = { UI.NeonPurple, UI.PanelDark },
 		})
 		cone.Rotation = (i - 2) * 12
 		TweenService:Create(cone, TweenInfo.new(2.2 + i * 0.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Rotation = (i - 2) * 12 + (if i % 2 == 0 then 10 else -10) }):Play()
 	end
 
-	-- 로고
-	local logoId = UIKit.Asset("GameLogo")
-	local title: GuiObject
-	if logoId ~= "" then
-		title = UIKit.Image(root, { Name = "Logo", Image = "GameLogo", Pos = UDim2.fromScale(0.5, 0.36), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.5, 0.3), Scale = Enum.ScaleType.Fit })
-	else
-		local t = UIKit.Label(root, {
-			Name = "Logo",
-			Text = "엑셀 방송 직급전",
-			Pos = UDim2.fromScale(0.5, 0.33),
-			Anchor = Vector2.new(0.5, 0.5),
-			Size = UDim2.fromScale(0.62, 0.14),
-			Font = UI.FontBlack,
-			Color = Color3.new(1, 1, 1),
-		})
-		UIKit.Gradient(t, { Color3.fromRGB(255, 120, 220), Color3.fromRGB(255, 220, 120), Color3.fromRGB(120, 220, 255) }, 0)
-		local glow = Instance.new("UIStroke")
-		glow.Color = Color3.fromRGB(200, 80, 255)
-		glow.Thickness = 3
-		glow.Transparency = 0.2
-		glow.Parent = t
-		TweenService:Create(glow, TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Thickness = 6, Transparency = 0.5 }):Play()
-		title = t
-	end
-	UIKit.Label(root, {
-		Name = "Subtitle",
-		Text = "STUDIO LIVE · 스튜디오 무대 직급전",
-		Pos = UDim2.fromScale(0.5, 0.45),
-		Anchor = Vector2.new(0.5, 0.5),
-		Size = UDim2.fromScale(0.4, 0.045),
-		Color = Color3.fromRGB(220, 200, 255),
-		Font = UI.Font,
-	})
+	-- 공식 타이틀 로고: 작게 시작해 튀어 오르고, 등장 순간 반짝이·별빛이 터진다
+	local logo = UIKit.TitleLogo(root, { Pos = UDim2.fromScale(0.5, 0.4), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.64, 0.36), Z = 5 })
+	UIKit.Aspect(logo, 3.2)
+	local logoScale = Instance.new("UIScale")
+	logoScale.Scale = 0.4
+	logoScale.Parent = logo
+	TweenService:Create(logoScale, TweenInfo.new(0.9, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	task.delay(0.45, function()
+		UIKit.PlaySound("Magic")
+		UIKit.Burst(root, "Sparkle", 22, Vector2.new(0.5, 0.4), { UI.Gold, UI.Lavender, Color3.new(1, 1, 1) })
+		UIKit.Burst(root, "StarBurst", 8, Vector2.new(0.5, 0.4), { UI.NeonPurple, UI.Gold })
+	end)
+	task.delay(1.2, function()
+		TweenService:Create(logoScale, TweenInfo.new(1.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Scale = 1.03 }):Play()
+	end)
 
 	local liveBadge = Instance.new("Frame")
 	liveBadge.AnchorPoint = Vector2.new(0.5, 0.5)
-	liveBadge.Position = UDim2.fromScale(0.5, 0.2)
-	liveBadge.Size = UDim2.fromScale(0.08, 0.045)
-	liveBadge.BackgroundColor3 = Color3.fromRGB(230, 30, 50)
+	liveBadge.Position = UDim2.fromScale(0.5, 0.15)
+	liveBadge.Size = UDim2.fromScale(0.09, 0.042)
+	liveBadge.BackgroundColor3 = Color3.new(1, 1, 1)
 	liveBadge.Parent = root
-	UIKit.Corner(liveBadge, 0.3)
-	UIKit.Label(liveBadge, { Text = "● LIVE", Pos = UDim2.fromScale(0.1, 0.15), Size = UDim2.fromScale(0.8, 0.7), Font = UI.FontBlack })
-	TweenService:Create(liveBadge, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { BackgroundColor3 = Color3.fromRGB(150, 10, 30) }):Play()
+	UIKit.Corner(liveBadge, 0.5)
+	UIKit.Gradient(liveBadge, { UI.Danger, UI.Plum }, 0)
+	UIKit.Stroke(liveBadge, UI.Gold, 1.5, 0.2)
+	UIKit.Label(liveBadge, { Text = "● ON AIR", Pos = UDim2.fromScale(0.1, 0.18), Size = UDim2.fromScale(0.8, 0.64), Font = UI.FontAccent })
+	local liveScale = Instance.new("UIScale")
+	liveScale.Parent = liveBadge
+	TweenService:Create(liveScale, TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Scale = 1.08 }):Play()
 
 	-- 프로그레스 바
 	local barBack = Instance.new("Frame")
@@ -131,21 +118,21 @@ function LoadingScreen.Run(onDone: () -> ())
 	barBack.AnchorPoint = Vector2.new(0.5, 0.5)
 	barBack.Position = UDim2.fromScale(0.5, 0.78)
 	barBack.Size = UDim2.fromScale(0.46, 0.022)
-	barBack.BackgroundColor3 = Color3.fromRGB(30, 18, 45)
+	barBack.BackgroundColor3 = UI.DeepPurple
 	barBack.Parent = root
 	UIKit.Corner(barBack, 1)
-	UIKit.Stroke(barBack, Color3.fromRGB(170, 110, 255), 1.5, 0.2)
+	UIKit.Stroke(barBack, UI.Lavender, 1.5, 0.3)
 	local fill = Instance.new("Frame")
 	fill.Name = "Fill"
 	fill.Size = UDim2.fromScale(0, 1)
 	fill.BackgroundColor3 = Color3.new(1, 1, 1)
 	fill.Parent = barBack
 	UIKit.Corner(fill, 1)
-	local fillGradient = UIKit.Gradient(fill, { Color3.fromRGB(255, 90, 200), Color3.fromRGB(150, 90, 255), Color3.fromRGB(80, 220, 255) }, 0)
+	local fillGradient = UIKit.Gradient(fill, { UI.Violet, UI.NeonPurple, UI.Gold }, 0)
 	local sparkle = UIKit.Image(fill, { Name = "Spark", Image = "Sparkle", Anchor = Vector2.new(0.5, 0.5), Pos = UDim2.fromScale(1, 0.5), Size = UDim2.fromScale(0.08, 3), Scale = Enum.ScaleType.Fit, Fallback = { Color3.new(1, 1, 1) } })
 	UIKit.Aspect(sparkle, 1)
 	local percent = UIKit.Label(root, { Name = "Percent", Text = "0%", Pos = UDim2.fromScale(0.5, 0.815), Anchor = Vector2.new(0.5, 0), Size = UDim2.fromScale(0.2, 0.03), Color = UI.SubText })
-	local tip = UIKit.Label(root, { Name = "Tip", Text = UI.LoadingTips[1], Pos = UDim2.fromScale(0.5, 0.88), Anchor = Vector2.new(0.5, 0), Size = UDim2.fromScale(0.6, 0.032), Color = Color3.fromRGB(200, 190, 220), Font = UI.FontBody })
+	local tip = UIKit.Label(root, { Name = "Tip", Text = UI.LoadingTips[1], Pos = UDim2.fromScale(0.5, 0.88), Anchor = Vector2.new(0.5, 0), Size = UDim2.fromScale(0.6, 0.032), Color = UI.SubText, Font = UI.FontBody })
 
 	-- 진행률: 실제 프리로드 + 최소 시간 중 느린 쪽
 	local assets = collectAssets()
@@ -191,7 +178,7 @@ function LoadingScreen.Run(onDone: () -> ())
 			task.delay(0.25, function()
 				local fade = Instance.new("Frame")
 				fade.Size = UDim2.fromScale(1, 1)
-				fade.BackgroundColor3 = Color3.new(0, 0, 0)
+				fade.BackgroundColor3 = UI.PanelDark
 				fade.BackgroundTransparency = 1
 				fade.ZIndex = 100
 				fade.Parent = root

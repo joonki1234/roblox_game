@@ -12,6 +12,7 @@
 -- 방송 HUD: 10석(01~05 블루·06~10 레드) 좌석 번호 + 역할(시청자/플레이어)·채널·참가 대기(RoleService)
 --        + 회차·타이머·시청자 수·큰손 순위·명예의 전당(BroadcastService) + 접속 보상(AttendanceService)
 --        + 뽑기권 교환·응원 선물·네온 머리띠/오라 치장(ItemService) + 시그 40종(개수·전용 LED 색)
+-- 로비 리뉴얼: 피지컬 강화(PhysiqueService, 남자 BJ 피지컬 / 여자 BJ 스타일 라인, DataStore 저장)
 
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -35,6 +36,7 @@ local RoleService = require(Server.RoleService)
 local BroadcastService = require(Server.BroadcastService)
 local AttendanceService = require(Server.AttendanceService)
 local ItemService = require(Server.ItemService)
+local PhysiqueService = require(Server.PhysiqueService)
 
 local parts = WorldSetup.EnsureParts()
 
@@ -73,5 +75,6 @@ else
 end
 
 ItemService.Init()
+PhysiqueService.Init() -- 로비 피지컬 강화 (R15 표준 바디 스케일 + DataStore 저장)
 
-print("[init.server] 초기화 완료: LED 스튜디오 + 크루/통제실 + ExcelBoard + 회사 간판 + Economy + Seats + ChatHype + Donation + SigTurn + 무대 테마 + 책상 마이크·명패 + 시그 가챠·댄스 EXP + 역할/채널/참가 대기 + 방송 회차·큰손 + 접속 보상 + 교환·선물·치장")
+print("[init.server] 초기화 완료: LED 스튜디오 + 크루/통제실 + ExcelBoard + 회사 간판 + Economy + Seats + ChatHype + Donation + SigTurn + 무대 테마 + 책상 마이크·명패 + 시그 가챠·댄스 EXP + 역할/채널/참가 대기 + 방송 회차·큰손 + 접속 보상 + 교환·선물·치장 + 피지컬 강화")

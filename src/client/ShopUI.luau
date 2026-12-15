@@ -52,7 +52,7 @@ local function showTab(id: string)
 	currentTab = id
 	for tabId, t in tabs do
 		t.Page.Visible = tabId == id
-		UIKit.SetColor(t.Button, if tabId == id then Color3.fromRGB(255, 120, 180) else Color3.fromRGB(60, 45, 90))
+		UIKit.SetSelected(t.Button, tabId == id)
 	end
 	targetLabel.Visible = id == "Gift"
 	refreshHeader()
@@ -78,7 +78,7 @@ local function buildExchange(page: Frame)
 		UIKit.Aspect(icon, 1)
 		UIKit.Label(card, { Text = option.Label, Pos = UDim2.fromScale(0.05, 0.52), Size = UDim2.fromScale(0.9, 0.13), Font = UI.FontBlack })
 		UIKit.Label(card, { Text = ("%s 코인"):format(UIKit.Comma(option.Coins)), Pos = UDim2.fromScale(0.05, 0.66), Size = UDim2.fromScale(0.9, 0.1), Color = UI.Gold })
-		local b = UIKit.Button(card, { Text = "교환하기", Pos = UDim2.fromScale(0.5, 0.88), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.7, 0.14), Color = Color3.fromRGB(70, 170, 120) })
+		local b = UIKit.Button(card, { Text = "교환하기", Pos = UDim2.fromScale(0.5, 0.88), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.7, 0.14), Style = "Gold" })
 		local id = option.Id
 		b.Activated:Connect(function()
 			handle(ClientState.Item("Exchange", id))
@@ -190,7 +190,7 @@ local function build()
 	walletLabel = UIKit.Label(body, { Text = "", Pos = UDim2.fromScale(0.5, 0), Size = UDim2.fromScale(0.5, 0.07), Align = Enum.TextXAlignment.Right, Color = UI.Gold })
 	local tabDefs = { { Id = "Exchange", Text = "충전 / 교환" }, { Id = "Gift", Text = "선물하기" } }
 	for i, t in tabDefs do
-		local b = UIKit.Button(body, { Text = t.Text, Pos = UDim2.fromScale((i - 1) * 0.22, 0), Size = UDim2.fromScale(0.2, 0.08), Color = Color3.fromRGB(60, 45, 90) })
+		local b = UIKit.Button(body, { Text = t.Text, Pos = UDim2.fromScale((i - 1) * 0.22, 0), Size = UDim2.fromScale(0.2, 0.08), Style = "Ghost" })
 		local page = Instance.new("Frame")
 		page.Name = t.Id
 		page.BackgroundTransparency = 1

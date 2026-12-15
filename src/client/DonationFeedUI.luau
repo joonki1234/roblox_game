@@ -124,8 +124,8 @@ local function build()
 	local ratio = Instance.new("UIAspectRatioConstraint")
 	ratio.AspectRatio = 5
 	ratio.Parent = bigBanner
-	bigTitle = label(bigBanner, "Title", UDim2.fromScale(0.04, 0.08), UDim2.fromScale(0.92, 0.38), Enum.Font.GothamBlack, GOLD)
-	bigLine = label(bigBanner, "Line", UDim2.fromScale(0.05, 0.5), UDim2.fromScale(0.9, 0.4), Enum.Font.GothamBold, Color3.new(1, 1, 1))
+	bigTitle = label(bigBanner, "Title", UDim2.fromScale(0.04, 0.08), UDim2.fromScale(0.92, 0.38), Config.UI.FontBlack, GOLD)
+	bigLine = label(bigBanner, "Line", UDim2.fromScale(0.05, 0.5), UDim2.fromScale(0.9, 0.4), Config.UI.Font, Color3.new(1, 1, 1))
 
 	-- 시그 출격 안내 (퍼포머 본인)
 	callBanner = Instance.new("Frame")
@@ -142,10 +142,10 @@ local function build()
 	local callRatio = Instance.new("UIAspectRatioConstraint")
 	callRatio.AspectRatio = 6
 	callRatio.Parent = callBanner
-	local callText = label(callBanner, "Text", UDim2.fromScale(0.04, 0.12), UDim2.fromScale(0.92, 0.76), Enum.Font.GothamBlack, MINT)
+	local callText = label(callBanner, "Text", UDim2.fromScale(0.04, 0.12), UDim2.fromScale(0.92, 0.76), Config.UI.FontBlack, MINT)
 	callText.Text = "🕺 앞으로 나가서 춤을 추세요! 💃"
 
-	callArrow = label(gui, "DanceArrow", UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.07, 0.07), Enum.Font.GothamBlack, MINT)
+	callArrow = label(gui, "DanceArrow", UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.07, 0.07), Config.UI.FontBlack, MINT)
 	callArrow.AnchorPoint = Vector2.new(0.5, 0.5)
 	callArrow.Text = "➜"
 	callArrow.Visible = false
@@ -180,8 +180,8 @@ local function ensureFloorBillboard(): BillboardGui?
 	panel.Parent = bb
 	corner(panel, 0.25)
 	stroke(panel, MINT, 3)
-	local name = label(panel, "Performer", UDim2.fromScale(0.04, 0.06), UDim2.fromScale(0.92, 0.42), Enum.Font.GothamBlack, GOLD)
-	local text = label(panel, "Text", UDim2.fromScale(0.04, 0.52), UDim2.fromScale(0.92, 0.4), Enum.Font.GothamBold, MINT)
+	local name = label(panel, "Performer", UDim2.fromScale(0.04, 0.06), UDim2.fromScale(0.92, 0.42), Config.UI.FontBlack, GOLD)
+	local text = label(panel, "Text", UDim2.fromScale(0.04, 0.52), UDim2.fromScale(0.92, 0.4), Config.UI.Font, MINT)
 	text.Text = "⬇ 앞으로 나와서 춤을 추세요! ⬇"
 
 	floorBillboard = bb
@@ -207,10 +207,10 @@ local function pushCard(fx: DonationFx)
 	corner(card, 0.25)
 	local s = stroke(card, gradeColor(fx.Grade), 2)
 
-	local title = label(card, "Title", UDim2.fromScale(0.04, 0.06), UDim2.fromScale(0.92, 0.44), Enum.Font.GothamBold, GOLD)
+	local title = label(card, "Title", UDim2.fromScale(0.04, 0.06), UDim2.fromScale(0.92, 0.44), Config.UI.Font, GOLD)
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.Text = ("⭐ %s님 → %s님 별풍선 %d개"):format(fx.Viewer, fx.PerformerName, fx.Amount)
-	local line = label(card, "Line", UDim2.fromScale(0.04, 0.52), UDim2.fromScale(0.92, 0.4), Enum.Font.Gotham, Color3.new(1, 1, 1))
+	local line = label(card, "Line", UDim2.fromScale(0.04, 0.52), UDim2.fromScale(0.92, 0.4), Config.UI.FontBody, Color3.new(1, 1, 1))
 	line.TextXAlignment = Enum.TextXAlignment.Left
 	line.Text = "💬 " .. fx.Line
 

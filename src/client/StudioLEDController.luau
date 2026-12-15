@@ -250,7 +250,7 @@ local function spawnReaction(layer: GuiObject, big: boolean)
 	local emojis = Themes.ReactionEmojis
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBlack
+	label.Font = Config.UI.FontBlack
 	label.TextScaled = true
 	label.Text = emojis[rng:NextInteger(1, #emojis)]
 	label.TextColor3 = slotColor(toPalette, if rng:NextNumber() < 0.5 then "Accent" else "Secondary")

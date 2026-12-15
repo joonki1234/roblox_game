@@ -79,6 +79,10 @@ function ClientState.Attendance(action: string): any
 	return invoke(Remotes.Functions.Attendance, action)
 end
 
+function ClientState.Physique(action: string, arg: any?): any
+	return invoke(Remotes.Functions.Physique, action, arg)
+end
+
 function ClientState.Profile(): any
 	return invoke(Remotes.Functions.Profile, "Get")
 end
