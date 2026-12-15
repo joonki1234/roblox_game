@@ -2,9 +2,11 @@
 -- src/server/ItemService.luau
 -- 교환 · 선물 · 치장 (서버 권위). 클라이언트 ShopUI/LobbyUI가 Remotes.Functions.ItemRequest로 요청한다.
 --  - 교환: 코인 -> 시그 뽑기권 (Config.Items.Exchange)
---  - 선물하기: 보낸 사람 코인으로 지금 무대 주인공(시그 퍼포머, 없으면 대표석 주인)에게 응원 선물을 보낸다.
---      별풍선은 오가지 않는다(System-Only Donations). 대신 스튜디오 텐션 + 진행 중 시그 호응 점수가 오르고,
+--  - 선물하기(아이템 탭): 보낸 사람 코인으로 지금 무대 주인공(시그 퍼포머, 없으면 대표석 주인)에게 응원 선물을 보낸다.
+--      아이템 선물은 별풍선을 옮기지 않는다. 대신 스튜디오 텐션 + 진행 중 시그 호응 점수가 오르고,
 --      보낸 사람의 기여도가 쌓이며, 모두에게 선물 연출(Remotes.GiftFx)이 뜬다.
+--  - 시그 선물(2026-12-16, "SigGift"): BJ 최대 3명 + 시그 1종을 골라 그 시그 가격(별풍선 100~5,000개) x 인원만큼
+--      내 별풍선을 지불하면, 받는 BJ마다 별풍선이 적립되고 그 시그 턴이 예약돼 바로(앞 순서가 끝나면) 터진다.
 --  - 치장(FD 상점): 머리(Head: 네온 머리띠·네온 크라운·천사 링) / 등(Back: 홀로그램 날개) / 소품(Prop: 골든 스탠드 마이크)
 --      / 오라(Aura: 파티클 오라·VIP 골드 링·갤럭시 소용돌이·보라 불꽃·네온 번개).
 --      해금 조건 = 무료 / 댄스 레벨 / 누적 출석일 / 코인 1회 구매("Buy") / 로벅스(MonetizationService.GrantCosmetic). 장착은 캐릭터에 바로 붙는다.
@@ -22,6 +24,9 @@ local SeatService = require(script.Parent.SeatService)
 local SigTurnService = require(script.Parent.SigTurnService)
 local AttendanceService = require(script.Parent.AttendanceService)
 local BroadcastService = require(script.Parent.BroadcastService)
+local DonationService = require(script.Parent.DonationService)
+local SigCatalog = require(ReplicatedStorage.Shared.SigCatalog)
+local RunService = game:GetService("RunService")
 
 local ItemService = {}
 
@@ -605,6 +610,45 @@ local function gift(player: Player, arg: any): any
 	return snapshot(player, true, ("%s님에게 %s %d개 선물!"):format(table.concat(names, ", "), def.Name, count))
 end
 
+-- arg: { SigId, Targets = { UserId, ... }(최대 Config.SigGift.MaxTargets) }
+local function sigGift(player: Player, arg: any): any
+	local sigId = if typeof(arg) == "table" then arg.SigId else nil
+	local def = if typeof(sigId) == "string" then SigCatalog.Get(sigId) else nil
+	if not def or def.Premium or not def.Balloons or def.Balloons <= 0 then
+		return snapshot(player, false, "선물할 수 없는 시그예요.")
+	end
+	local targets: { Player } = {}
+	if typeof(arg.Targets) == "table" then
+		for _, id in arg.Targets do
+			local p = if typeof(id) == "number" then Players:GetPlayerByUserId(id) else nil
+			if p and p ~= player and isSeatedBJ(p) and not table.find(targets, p) and #targets < Config.SigGift.MaxTargets then
+				table.insert(targets, p)
+			end
+		end
+	end
+	if #targets == 0 then
+		return snapshot(player, false, "시그를 받을 BJ를 골라 주세요. (나 자신은 안 돼요)")
+	end
+	if SigTurnService.GetGiftQueueLength() + #targets > Config.SigGift.QueueMax then
+		return snapshot(player, false, "선물 시그 대기가 꽉 찼어요. 잠시 뒤 다시 보내 주세요.")
+	end
+	local total = def.Balloons * #targets
+	if not EconomyService.TrySpendBalloons(player, total) then
+		return snapshot(
+			player,
+			false,
+			("별풍선이 부족해요. [%s] %s개 x %d명 = %s개 (보유 %s개)"):format(def.Name, tostring(def.Balloons), #targets, tostring(total), tostring(EconomyService.GetBalloons(player)))
+		)
+	end
+	local names = {}
+	for _, target in targets do
+		table.insert(names, target.DisplayName)
+		DonationService.GrantGiftSig(player, target, def)
+		SigTurnService.QueueGiftSig(target, def, player.DisplayName)
+	end
+	return snapshot(player, true, ("%s님에게 [%s] 시그 선물! 별풍선 %s개"):format(table.concat(names, ", "), def.Name, tostring(total)))
+end
+
 local function equip(player: Player, id: any): any
 	local cosmetic = if typeof(id) == "string" then findCosmetic(id) else nil
 	if not cosmetic then
@@ -760,6 +804,8 @@ local function onInvoke(player: Player, action: any, arg: any): any
 		return exchange(player, arg)
 	elseif action == "Gift" then
 		return gift(player, arg)
+	elseif action == "SigGift" then
+		return sigGift(player, arg)
 	elseif action == "Equip" then
 		return equip(player, arg)
 	elseif action == "Buy" then
@@ -798,6 +844,17 @@ function ItemService.Init()
 		player.CharacterAppearanceLoaded:Connect(function()
 			applyCosmetics(player)
 		end)
+		-- Studio(F5) 테스트 전용 별풍선 지급: "!balloons 5000"
+		if RunService:IsStudio() then
+			player.Chatted:Connect(function(message: string)
+				local head, amount = string.match(message, "^(%S+)%s+(%d+)")
+				if head == Config.SigGift.StudioBalloonCommand and amount then
+					local n = math.clamp(tonumber(amount) or 0, 0, Config.SigGift.StudioBalloonMax)
+					EconomyService.AddBalloons(player, n, 0)
+					notifyRemote:FireClient(player, ("[Studio] 별풍선 %d개 지급"):format(n))
+				end
+			end)
+		end
 		if player.Character then
 			task.defer(applyCosmetics, player)
 		end

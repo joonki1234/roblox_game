@@ -183,6 +183,34 @@ function DonationService.GrantSigCallDonation(performer: Player, grade: string, 
 	)
 end
 
+-- 시그 선물 (플레이어가 별풍선을 지불): 받는 BJ에게 시그 가격만큼 별풍선 적립 + 모두에게 후원 연출.
+-- 보낸 사람 이름이 후원자 자리에 뜬다. 지급한 별풍선 수를 돌려준다.
+function DonationService.GrantGiftSig(sender: Player, target: Player, sig: any): number
+	local price = math.max(1, math.floor(sig.Balloons or 0))
+	if target.Parent == nil then
+		return 0
+	end
+	local mult = DonationService.GetContributionMultiplier(sig.Rarity)
+	EconomyService.AddBalloons(target, price, price * mult)
+	EconomyService.AddContribution(sender, price)
+	local line = (string.gsub(sig.Announce or "", "{name}", function()
+		return target.DisplayName
+	end))
+	fxRemote:FireAllClients({
+		Kind = "SigGift",
+		Performer = target,
+		PerformerName = target.DisplayName,
+		Viewer = sender.DisplayName,
+		FanClub = nil,
+		Amount = price,
+		Multiplier = mult,
+		Line = if line ~= "" then line else ("%s님 [%s] 시그!"):format(target.DisplayName, sig.Name),
+		Grade = sig.Rarity,
+		Big = true,
+	})
+	return price
+end
+
 -- 시그 카드 기여도 배율 (등급별)
 function DonationService.GetContributionMultiplier(grade: string): number
 	return Config.Contribution.SigMultiplier[grade] or 1

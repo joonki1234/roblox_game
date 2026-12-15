@@ -85,6 +85,16 @@ function EconomyService.AddBalloons(player: Player, amount: number, contribution
 	end
 end
 
+-- 별풍선 지불 (시그 선물). 잔액이 충분할 때만 차감하고 true
+function EconomyService.TrySpendBalloons(player: Player, amount: number): boolean
+	local stat = getStat(player, Config.Leaderboard.StatName)
+	if not stat or amount < 0 or stat.Value < amount then
+		return false
+	end
+	stat.Value -= amount
+	return true
+end
+
 -- 기여도 (순위표 "기여도" 칸). 선물 보낸 시청자도 기여도가 쌓인다.
 function EconomyService.GetContribution(player: Player): number
 	local value = player:GetAttribute(Config.Contribution.Attribute)

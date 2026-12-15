@@ -10,7 +10,7 @@
 
 ## 2. Core Design Rules
 - **Studio Stage Authority:** 무대는 중앙 대표석 `CenterThrone`(1석) + 날개형 멤버 테이블 `LeftWingTable`/`RightWingTable` + 앞쪽 `DanceFloor`로 구성된다. 좌석 착석/퇴장/대표석 도전, 채팅 참여도·텐션, 시그 턴 배정, 별풍선 후원 합산, 순위 및 직급 산정, 가챠 확률 추첨은 반드시 서버에서 권위 있게 처리한다.
-- **System-Only Donations:** 별풍선은 플레이어끼리 직접 쏘지 않는다. 채팅 참여도와 시그 턴 호응에 따라 시스템(시청자 AI)만 지급한다.
+- **Donations:** 별풍선은 시스템(시청자 AI)이 채팅 참여도와 시그 턴 호응에 따라 지급한다. 예외는 시그 선물 하나뿐이다(2026-12-16): [선물하기]의 시그니처 탭에서 BJ를 고르고 시그 가격(별풍선 100~5,000개)만큼 내 별풍선을 지불하면 그 BJ에게 별풍선이 적립되고 그 시그가 터진다. 잔액 확인·차감·적립·시그 예약은 서버(`ItemService` "SigGift")가 처리한다.
 - **Sig Performance & Priority Queue:** 후원 발생 시 시그 등급(`Common`, `Rare`, `Epic`, `Mythic`)과 후원 규모에 따라 연출 우선순위를 판정하고, 큐/인터럽트 규칙에 따라 순차 또는 즉시 재생한다.
 - **Camera Director Separation:** 카메라 이동, 줌(FOV), 쉐이크(Camera Shake)는 반드시 `CameraDirector` 클라이언트 모듈을 통해서만 제어한다.
 - **Procedural & Safe UI:** 외부 `.rbxm` UI가 없어도 코드(`SurfaceGui`, `ScreenGui`)로 즉시 동작하게 구현하며, `UDim2.fromScale`, `UIStroke`, `UICorner`를 사용한다.

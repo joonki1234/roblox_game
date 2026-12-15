@@ -5,9 +5,10 @@
 --  - VIP 상점(로벅스): 대표석 즉시 착석 · 로벅스 전용 프리미엄 시그 · FD 한정 치장 (Config.Monetization.Products)
 --      MarketplaceService:PromptProductPurchase로 Roblox 구매창을 띄우고, 지급은 서버 MonetizationService.ProcessReceipt.
 --      ProductId가 0(자리표시)이면 Studio에서만 "테스트 지급" 버튼으로 같은 서버 지급 경로를 실행한다.
---  - 선물하기: [받는 BJ] 좌석에 앉은 BJ를 최대 3명 골라 나눠 보내기 → [선물 카드] 하트·풍선 다발·불꽃놀이·왕관 중 하나
---      → 수량 +1/+10/+100 → [보내기]. 코인을 쓰고 스튜디오 텐션·시그 하이프·내 기여도가 오른다.
---      별풍선은 옮기지 않는다 (별풍선은 시스템 후원만)
+--  - 선물하기: [받는 BJ] 좌석에 앉은 BJ를 최대 3명 고른다. 그다음
+--      [시그니처] (기본, 2026-12-16): 시그 11종 카드(가격 = 별풍선 개수) 중 하나 → [선물하기]
+--          시그 가격 x 인원만큼 내 별풍선을 지불하면 고른 BJ마다 그 시그가 터진다 (서버 ItemService "SigGift")
+--      [아이템]: 하트·풍선 다발·불꽃놀이·왕관 중 하나 → 수량 +1/+10/+100 → 코인으로 보내기 (텐션·시그 하이프·기여도)
 --  - 판정은 서버 ItemService (Remotes.Functions.ItemRequest), 연출은 GiftFx 이벤트로 모두에게
 
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -20,6 +21,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local UIKit = require(script.Parent:WaitForChild("UIKit"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
+local SigCatalog = require(Shared:WaitForChild("SigCatalog"))
 
 local ShopUI = {}
 
@@ -45,19 +47,31 @@ local giftChipHolder: Frame
 local giftCards: { [string]: GuiObject } = {}
 local giftCountLabel: TextLabel
 local giftTotalLabel: TextLabel
+local giftMode = "Sig" -- "Sig"(시그니처) | "Item"(아이템)
+local sigChoice: string? = nil -- 고른 시그 Id
+local sigCards: { [string]: GuiObject } = {}
+local sigPanel: Frame
+local itemPanel: Frame
+local modeButtons: { [string]: TextButton } = {}
+local countWidgets: { GuiObject } = {}
+local sendButton: TextButton
+local giftFooter: TextLabel
 local refreshGiftTargets: () -> () -- 아래에서 정의 (showTab이 먼저 참조)
 local refreshGiftTotal: () -> ()
 
-local function wallet(): (number, number)
+local function wallet(): (number, number, number)
 	local stats = player:FindFirstChild("leaderstats")
 	local coins = stats and stats:FindFirstChild(Config.Economy.CoinStatName)
+	local balloons = stats and stats:FindFirstChild(Config.Leaderboard.StatName)
 	local tickets = player:GetAttribute(Config.Gacha.TicketAttribute)
-	return if coins and coins:IsA("NumberValue") then coins.Value else 0, if typeof(tickets) == "number" then tickets else 0
+	return if coins and coins:IsA("NumberValue") then coins.Value else 0,
+		if typeof(tickets) == "number" then tickets else 0,
+		if balloons and balloons:IsA("NumberValue") then balloons.Value else 0
 end
 
 local function refreshHeader()
-	local coins, tickets = wallet()
-	walletLabel.Text = ("%s 코인   뽑기권 %d장"):format(UIKit.Comma(coins), tickets)
+	local coins, tickets, balloons = wallet()
+	walletLabel.Text = ("별풍선 %s개   %s 코인   뽑기권 %d장"):format(UIKit.Comma(balloons), UIKit.Comma(coins), tickets)
 	local host = ReplicatedStorage:GetAttribute(Config.Broadcast.Attributes.Host)
 	targetLabel.Text = ('받는 BJ  <font color="#ffb0d8">여러 명 눌러서 최대 %d명에게 나눠 보내기</font>  ·  지금 무대: %s'):format(
 		Items.GiftMaxTargets,
@@ -244,8 +258,48 @@ end
 function refreshGiftTotal()
 	local def = giftDef(giftChoice)
 	local people = math.max(1, #giftTargets)
+	local sigMode = giftMode == "Sig"
+	if sigPanel then
+		sigPanel.Visible = sigMode
+		itemPanel.Visible = not sigMode
+		for mode, b in modeButtons do
+			UIKit.SetSelected(b, mode == giftMode)
+		end
+		for _, w in countWidgets do
+			w.Visible = not sigMode
+		end
+		sendButton.Text = if sigMode then "선물하기" else "보내기"
+		giftFooter.Text = if sigMode
+			then "시그 가격만큼 내 별풍선을 지불하면 고른 BJ마다 그 시그가 바로 터져요. (앞 순서 시그가 끝나면 이어서)"
+			else "아이템 선물은 코인으로 보내고, 무대 텐션·시그 하이프·내 기여도를 올려요."
+	end
+	for id, card in sigCards do
+		local st = card:FindFirstChildOfClass("UIStroke")
+		local on = id == sigChoice
+		if st then
+			st.Thickness = if on then 4 else 1.5
+			st.Color = if on then UI.Gold else (Config.Gacha.GradeColors[card:GetAttribute("Grade") :: string] or UI.Line)
+		end
+		local check = card:FindFirstChild("Check")
+		if check and check:IsA("GuiObject") then
+			check.Visible = on
+		end
+	end
+	if sigMode then
+		local sig = if sigChoice then SigCatalog.Get(sigChoice) else nil
+		giftTotalLabel.Size = UDim2.fromScale(0.78, 0.7)
+		giftTotalLabel.Position = UDim2.fromScale(0.015, 0.15)
+		giftTotalLabel.Text = if sig
+			then ("[%s] 별풍선 %s개 x %d명 = 별풍선 %s개"):format(sig.Name, UIKit.Comma(sig.Balloons), people, UIKit.Comma(sig.Balloons * people))
+			else "시그를 고르세요"
+	else
+		giftTotalLabel.Size = UDim2.fromScale(0.3, 0.7)
+		giftTotalLabel.Position = UDim2.fromScale(0.5, 0.15)
+	end
 	giftCountLabel.Text = ("%d개"):format(giftCount)
-	giftTotalLabel.Text = ("%s x %d개 x %d명 = %s코인"):format(def.Name, giftCount, people, UIKit.Comma(def.Cost * giftCount * people))
+	if not sigMode then
+		giftTotalLabel.Text = ("%s x %d개 x %d명 = %s코인"):format(def.Name, giftCount, people, UIKit.Comma(def.Cost * giftCount * people))
+	end
 	for id, card in giftCards do
 		local st = card:FindFirstChildOfClass("UIStroke")
 		local on = id == giftChoice
@@ -345,9 +399,74 @@ local function buildGift(page: Frame)
 	giftChipHolder.Size = UDim2.fromScale(0.96, 0.22)
 	giftChipHolder.Parent = page
 
-	-- 선물 카드 (하나 선택)
+	-- [시그니처] / [아이템] 전환
+	for i, mode in { { "Sig", "시그니처" }, { "Item", "아이템" } } do
+		local b = UIKit.Button(page, { Text = mode[2], Pos = UDim2.fromScale(0.02 + (i - 1) * 0.17, 0.315), Size = UDim2.fromScale(0.16, 0.055), Style = "Ghost", Icon = "" })
+		modeButtons[mode[1]] = b
+		local id = mode[1]
+		b.Activated:Connect(function()
+			giftMode = id
+			UIKit.PlaySound("UIClick")
+			refreshGiftTotal()
+		end)
+	end
+	sigPanel = Instance.new("Frame")
+	sigPanel.Name = "SigCards"
+	sigPanel.BackgroundTransparency = 1
+	sigPanel.Position = UDim2.fromScale(0.02, 0.38)
+	sigPanel.Size = UDim2.fromScale(0.96, 0.37)
+	sigPanel.Parent = page
+	itemPanel = Instance.new("Frame")
+	itemPanel.Name = "ItemCards"
+	itemPanel.BackgroundTransparency = 1
+	itemPanel.Position = UDim2.fromScale(0, 0.38)
+	itemPanel.Size = UDim2.fromScale(1, 0.37)
+	itemPanel.Visible = false
+	itemPanel.Parent = page
+
+	-- 시그 카드 11종 (6열 x 2줄): 이름 크게 + "N개 · 등급"
+	local sigList = {}
+	for _, def in SigCatalog.List do
+		if not def.Premium and def.Balloons and def.Balloons > 0 then
+			table.insert(sigList, def)
+		end
+	end
+	table.sort(sigList, function(a, b)
+		return a.Balloons < b.Balloons
+	end)
+	for i, def in sigList do
+		local col = (i - 1) % 6
+		local rowIdx = math.floor((i - 1) / 6)
+		local gradeColor = Config.Gacha.GradeColors[def.Rarity] or UI.Gold
+		local card = UIKit.Panel(sigPanel, { Name = "Sig_" .. def.Id, Pos = UDim2.fromScale(col * 0.1667 + 0.003, rowIdx * 0.5 + 0.01), Size = UDim2.fromScale(0.16, 0.47), Stroke = gradeColor, Dim = 0.15 })
+		card:SetAttribute("Grade", def.Rarity)
+		local tint = def.ThemeColor or gradeColor
+		UIKit.Gradient(card, { tint:Lerp(Color3.new(0, 0, 0), 0.35), (def.ThemeColor2 or gradeColor):Lerp(Color3.new(0, 0, 0), 0.7) }, 90)
+		UIKit.Label(card, { Text = def.Name, Pos = UDim2.fromScale(0.05, 0.1), Size = UDim2.fromScale(0.9, 0.36), Font = UI.FontBlack })
+		UIKit.Label(card, { Text = UIKit.Comma(def.Balloons), Pos = UDim2.fromScale(0.05, 0.46), Size = UDim2.fromScale(0.9, 0.24), Font = UI.FontBlack, Color = UI.Gold })
+		UIKit.Label(card, { Text = ("%s개 · %s"):format(UIKit.Comma(def.Balloons), Config.Gacha.GradeLabels[def.Rarity] or def.Rarity), Pos = UDim2.fromScale(0.05, 0.74), Size = UDim2.fromScale(0.9, 0.18), Font = UI.FontBody, Color = gradeColor:Lerp(Color3.new(1, 1, 1), 0.4) })
+		local check = UIKit.Image(card, { Name = "Check", Image = "IconCheck", Pos = UDim2.fromScale(0.04, 0.04), Size = UDim2.fromScale(0.22, 0.22), Scale = Enum.ScaleType.Fit, Fallback = { UI.Gold } })
+		UIKit.Aspect(check, 1)
+		check.Visible = false
+		local hit = Instance.new("TextButton")
+		hit.Name = "Hit"
+		hit.Text = ""
+		hit.BackgroundTransparency = 1
+		hit.Size = UDim2.fromScale(1, 1)
+		hit.ZIndex = card.ZIndex + 5
+		hit.Parent = card
+		sigCards[def.Id] = card
+		local id = def.Id
+		hit.Activated:Connect(function()
+			sigChoice = id
+			UIKit.PlaySound("UIClick")
+			refreshGiftTotal()
+		end)
+	end
+
+	-- 아이템 선물 카드 (하나 선택)
 	for i, g in Items.Gifts do
-		local card = UIKit.Panel(page, { Name = "Gift_" .. g.Id, Pos = UDim2.fromScale((i - 1) * 0.245 + 0.02, 0.33), Size = UDim2.fromScale(0.225, 0.4), Stroke = g.Color, Dim = 0.2 })
+		local card = UIKit.Panel(itemPanel, { Name = "Gift_" .. g.Id, Pos = UDim2.fromScale((i - 1) * 0.245 + 0.02, 0), Size = UDim2.fromScale(0.225, 1), Stroke = g.Color, Dim = 0.2 })
 		local icon = UIKit.Image(card, { Image = g.Image, Pos = UDim2.fromScale(0.5, 0.36), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.6, 0.56), Scale = Enum.ScaleType.Fit, Fallback = { g.Color } })
 		UIKit.Aspect(icon, 1)
 		UIKit.Label(card, { Text = ("%s · %s코인"):format(g.Name, UIKit.Comma(g.Cost)), Pos = UDim2.fromScale(0.04, 0.68), Size = UDim2.fromScale(0.92, 0.15), Font = UI.FontBlack, Color = g.Color })
@@ -378,25 +497,38 @@ local function buildGift(page: Frame)
 			giftCount = if giftCount == 1 and n > 1 then n else math.clamp(giftCount + n, 1, Items.GiftMaxCount)
 			refreshGiftTotal()
 		end)
+		table.insert(countWidgets, b)
 	end
 	local reset = UIKit.Button(bar, { Text = "1개로", Pos = UDim2.fromScale(0.3, 0.15), Size = UDim2.fromScale(0.09, 0.7), Style = "Ghost", Icon = "" })
 	reset.Activated:Connect(function()
 		giftCount = 1
 		refreshGiftTotal()
 	end)
+	table.insert(countWidgets, reset)
 	giftCountLabel = UIKit.Label(bar, { Text = "1개", Pos = UDim2.fromScale(0.4, 0.15), Size = UDim2.fromScale(0.1, 0.7), Font = UI.FontBlack, Color = UI.Gold })
+	table.insert(countWidgets, giftCountLabel)
 	giftTotalLabel = UIKit.Label(bar, { Text = "", Pos = UDim2.fromScale(0.5, 0.15), Size = UDim2.fromScale(0.3, 0.7), Font = UI.FontBody, Color = UI.SubText })
-	local send = UIKit.Button(bar, { Text = "보내기", Pos = UDim2.fromScale(0.81, 0.1), Size = UDim2.fromScale(0.18, 0.8), Style = "Gold", Skin = "Main", Icon = "Gift" })
+	local send = UIKit.Button(bar, { Text = "선물하기", Pos = UDim2.fromScale(0.81, 0.1), Size = UDim2.fromScale(0.18, 0.8), Style = "Gold", Skin = "Main", Icon = "Gift" })
+	sendButton = send
 	send.Activated:Connect(function()
 		if #giftTargets == 0 then
 			messageLabel.Text = "받는 BJ를 먼저 골라 주세요"
 			messageLabel.TextColor3 = UI.Pink
 			return
 		end
+		if giftMode == "Sig" then
+			if not sigChoice then
+				messageLabel.Text = "선물할 시그를 골라 주세요"
+				messageLabel.TextColor3 = UI.Pink
+				return
+			end
+			handle(ClientState.Item("SigGift", { SigId = sigChoice, Targets = giftTargets }))
+			return
+		end
 		handle(ClientState.Item("Gift", { Id = giftChoice, Targets = giftTargets, Count = giftCount }))
 	end)
-	UIKit.Label(page, {
-		Text = "선물은 코인으로 보내고, 무대 텐션·시그 하이프·내 기여도를 올려요. 별풍선은 시청자 AI만 쏴요.",
+	giftFooter = UIKit.Label(page, {
+		Text = "",
 		Pos = UDim2.fromScale(0.02, 0.92),
 		Size = UDim2.fromScale(0.96, 0.07),
 		Color = UI.SubText,

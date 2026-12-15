@@ -93,3 +93,14 @@
 - 페이드아웃: 클라이언트 `StudioSoundController.StartSigMusic(grade, soundId, duration)`가 끝나기 `Config.SigAudio.FadeOutSeconds`(1초) 전부터 시그 곡 볼륨을 0으로 줄인다.
 - 시그 끝 전자음성(SigPayout)과 "앞으로 나와서 춤을 추세요" 배너·플로어 3D 안내는 띄우지 않는다.
 - AI 시청자 시그 출격 후원(`DonationService.GrantSigCallDonation`) = 정확히 시그 가격(100~5,000개). 좌석·댄스 레벨·부스터·텐션 폭발·프리미엄 보너스는 개수 대신 기여도 배율에 곱한다.
+
+## 시그 선물 (2026-12-16)
+
+- [선물하기] 창: 위에서 받을 BJ를 최대 3명 고른 뒤 [시그니처](기본) / [아이템] 탭.
+- 시그니처 탭: 최종 11종 카드(가격 순, 이름 + 별풍선 개수 + 등급). 하나 고르고 [선물하기] → 서버 `ItemService` "SigGift".
+  - 비용 = 시그 가격 x 인원, 보낸 사람의 별풍선(leaderstats `Balloons`)에서 차감(`EconomyService.TrySpendBalloons`). 부족하면 거절.
+  - 받는 BJ마다 `DonationService.GrantGiftSig`: 시그 가격만큼 별풍선 적립(+기여도), 보낸 사람 이름으로 후원 연출(Kind "SigGift").
+  - `SigTurnService.QueueGiftSig`: 선물 시그 턴 예약. 자동 로테이션보다 먼저, 받은 순서대로 그 시그(장착 시그가 아니라 선물받은 시그)를 춘다. 대기 최대 `Config.SigGift.QueueMax`.
+- 아이템 탭: 기존 하트·풍선 다발·불꽃놀이·왕관 (코인, 별풍선 이동 없음).
+- 시청자 AI 자동 후원과 자동 시그 로테이션은 그대로 있다.
+- Studio 테스트: 채팅 `!balloons 5000`으로 내 별풍선 지급 (`Config.SigGift.StudioBalloonCommand`).

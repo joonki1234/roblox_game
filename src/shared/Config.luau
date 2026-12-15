@@ -733,6 +733,23 @@ Config.SigAudio = {
 	} :: { number },
 }
 
+-- ============================================================
+-- 시그 선물 (2026-12-16): [선물하기] -> 시그니처 탭에서 BJ(최대 3명) + 시그 카드 하나를 고르고,
+-- 그 시그 가격(SigCatalog Balloons: 100 ~ 5,000개)만큼 내 별풍선을 지불하면 고른 BJ마다 그 시그가 터진다.
+--  - 서버 ItemService("SigGift")가 잔액 확인·차감 -> 받는 BJ에게 별풍선 적립(DonationService.GrantGiftSig)
+--    -> SigTurnService.QueueGiftSig로 시그 턴 예약. 선물 시그는 자동 로테이션보다 먼저, 받은 순서대로 춘다.
+--  - 시청자 AI 자동 후원·자동 시그 로테이션은 그대로 있다.
+-- ============================================================
+
+Config.SigGift = {
+	MaxTargets = 3,
+	QueueMax = 12, -- 대기 중인 선물 시그 최대 수 (넘으면 잠시 뒤 다시 보내기)
+	CallSeconds = 1.2, -- 선물 연출 뒤 퍼포머가 플로어로 나가기까지(초)
+	-- Studio(F5) 테스트 전용: 채팅 "!balloons 5000" 으로 내 별풍선 지급
+	StudioBalloonCommand = "!balloons",
+	StudioBalloonMax = 100000,
+}
+
 Config.SigTurn = {
 	TurnInterval = 30, -- 텐션이 안 차도 이 간격마다 다음 착석자에게 턴(초)
 	TurnDuration = 12, -- 한 턴 기본 길이(초, 시그별 Duration이 있으면 그 값)

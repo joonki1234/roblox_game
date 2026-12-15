@@ -29,6 +29,7 @@ local SigGachaService = require(script.Parent.SigGachaService)
 local SigAudioService = require(script.Parent.SigAudioService)
 local DanceExpService = require(script.Parent.DanceExpService)
 local BroadcastService = require(script.Parent.BroadcastService)
+local SigCatalog = require(ReplicatedStorage.Shared.SigCatalog)
 
 local SigTurnService = {}
 
@@ -41,6 +42,10 @@ local currentPerformer: Player? = nil
 local lastPerformer: Player? = nil
 local nextTurnAt = 0
 local addHype: ((number) -> ())? = nil -- 진행 중인 턴에 호응 점수를 더하는 함수 (선물용)
+
+-- 시그 선물 대기열 (플레이어가 별풍선을 지불해 예약한 시그). 자동 로테이션보다 먼저, 받은 순서대로 춘다.
+type GiftTurn = { Target: Player, Sig: SigCatalog.SigDef, Sender: string, Price: number }
+local giftQueue: { GiftTurn } = {}
 
 local function isAlive(player: Player): boolean
 	if player.Parent == nil then
@@ -101,7 +106,7 @@ local function gradeForHype(baseGrade: string, hype: number): string
 	return best
 end
 
-local function runTurn(performer: Player, burst: boolean)
+local function runTurn(performer: Player, burst: boolean, gift: GiftTurn?)
 	local cfg = Config.SigTurn
 	currentPerformer = performer
 	if priority == performer then
@@ -111,7 +116,8 @@ local function runTurn(performer: Player, burst: boolean)
 		ChatHypeService.SpendTension(cfg.TensionSpendOnBurst)
 	end
 	-- 장착 시그 등급이 기본 테마 등급. 텐션 폭발 턴은 최소 BurstGrade.
-	local sig = SigGachaService.GetEquippedSig(performer)
+	-- 선물 시그면 보낸 사람이 고른 시그, 아니면 장착 시그
+	local sig = if gift then gift.Sig else SigGachaService.GetEquippedSig(performer)
 	local perks = SigGachaService.GetPerks(performer)
 	local baseGrade = sig.Rarity
 	if burst and StageThemeService.GradeRank(cfg.BurstGrade) > StageThemeService.GradeRank(baseGrade) then
@@ -123,12 +129,13 @@ local function runTurn(performer: Player, burst: boolean)
 	UserAssetService.Burst(if sig.Premium then ua.PremiumBurst else ua.SigBurst[baseGrade], floorMarkCFrame())
 	-- 시그 출격 시퀀스: 시청자 후원(에어혼·전자음성·멘트, 정확히 시그 가격만큼) -> 플로어로 이동 -> 시그(곡·LED 전환)
 	-- ("앞으로 나와서 춤을 추세요" 안내 배너는 없앴다)
-	local callBalloons = DonationService.GrantSigCallDonation(performer, baseGrade, burst)
+	-- 선물 시그는 보낸 사람이 이미 별풍선을 지불했다(DonationService.GrantGiftSig). 자동 턴만 시청자 AI가 시그 가격만큼 쏜다.
+	local callBalloons = if gift then gift.Price else DonationService.GrantSigCallDonation(performer, baseGrade, burst)
 	local premium = Config.Monetization.PremiumSig
 	local multiplier = DonationService.GetContributionMultiplier(sig.Rarity) * (if sig.Premium then premium.ContributionBonus else 1)
 	StudioScreenService.SetTurnText("SIG CALL!", ("%s\n앞으로 나와 주세요!"):format(performer.DisplayName))
 	BroadcastService.SetState(("시그 요청 · %s [%s] %s개"):format(performer.DisplayName, sig.Name, tostring(callBalloons)))
-	task.wait(Config.Audio.DanceCallSeconds)
+	task.wait(if gift then Config.SigGift.CallSeconds else Config.Audio.DanceCallSeconds)
 	if not isAlive(performer) then
 		currentPerformer = nil
 		nextTurnAt = os.clock() + cfg.TurnInterval
@@ -284,6 +291,15 @@ function SigTurnService.Init(danceFloor: BasePart)
 	task.spawn(function()
 		while true do
 			task.wait(0.5)
+			-- 선물 시그가 먼저: 받은 BJ가 아직 좌석에 있으면 바로 그 시그를 춘다
+			while currentPerformer == nil and #giftQueue > 0 do
+				local entry = table.remove(giftQueue, 1) :: GiftTurn
+				if entry.Target.Parent ~= nil and SeatService.GetSeatNumber(entry.Target) and isAlive(entry.Target) and not SeatService.IsAway(entry.Target) then
+					runTurn(entry.Target, false, entry)
+				elseif entry.Target.Parent ~= nil then
+					notifyRemote:FireAllClients(("%s님이 자리에 없어서 [%s] 선물 시그를 건너뛰었어요."):format(entry.Target.DisplayName, entry.Sig.Name))
+				end
+			end
 			if currentPerformer == nil then
 				local burst = ChatHypeService.IsTensionFull()
 				if burst or os.clock() >= nextTurnAt then
@@ -333,6 +349,20 @@ function SigTurnService.Prioritize(player: Player): boolean
 	end
 	priority = player
 	return true
+end
+
+-- 시그 선물 예약 (ItemService "SigGift"). 대기열이 꽉 찼으면 false
+function SigTurnService.QueueGiftSig(target: Player, sig: SigCatalog.SigDef, senderName: string): boolean
+	if #giftQueue >= Config.SigGift.QueueMax then
+		return false
+	end
+	table.insert(giftQueue, { Target = target, Sig = sig, Sender = senderName, Price = sig.Balloons })
+	return true
+end
+
+-- 지금 대기 중인 선물 시그 수
+function SigTurnService.GetGiftQueueLength(): number
+	return #giftQueue
 end
 
 function SigTurnService.GetCurrentPerformer(): Player?

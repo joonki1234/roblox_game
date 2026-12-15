@@ -54,6 +54,7 @@ Remotes.Functions = {
 	-- 접속 보상: ("Get" | "Claim") -> { Ok, Message?, Day, Streak, Total, Claimable, Claimed, Days, Milestone? }
 	Attendance = "Attendance",
 	-- 교환·선물·치장: ("Get") | ("Exchange", id) | ("Gift", giftId) | ("Equip", cosmeticId)
+	--   시그 선물: ("SigGift", { SigId, Targets = { UserId, ... } }) -> 시그 가격 x 인원만큼 내 별풍선 지불, 받는 BJ마다 그 시그 턴 예약
 	--   -> { Ok, Message?, Coins, Tickets, Head, Aura, Unlocked: { [id]: boolean } }
 	ItemRequest = "ItemRequest",
 	-- 내 스탯/직급/명예의 전당: ("Get") -> { Balloons, Contribution, Rank, Tier, DanceLevel, Coins, Tickets,
