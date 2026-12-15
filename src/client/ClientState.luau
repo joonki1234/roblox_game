@@ -118,4 +118,29 @@ end
 -- 방송에 들어간 뒤 HUD가 고른 출연진 필터 ("All" | 채널 Id)
 ClientState.CastFilter = "All"
 
+-- 좌석 배치판(SeatBoard)에서 지금 앉아 있는 BJ 목록. Team = "Throne" | "Blue" | "Red", Number = 0~10
+export type SeatedBJ = { Number: number, Team: string, Player: Player }
+function ClientState.SeatedBJs(): { SeatedBJ }
+	local list: { SeatedBJ } = {}
+	local board = ReplicatedStorage:FindFirstChild(Config.Seats.BoardFolderName)
+	if not board then
+		return list
+	end
+	for _, v in board:GetChildren() do
+		if v:IsA("ObjectValue") and v.Value and v.Value:IsA("Player") then
+			local number = tonumber(v.Name) or 0
+			local team = v:GetAttribute("Team")
+			table.insert(list, {
+				Number = number,
+				Team = if typeof(team) == "string" then team elseif number == 0 then "Throne" elseif number <= 5 then "Blue" else "Red",
+				Player = v.Value,
+			})
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.Number < b.Number
+	end)
+	return list
+end
+
 return ClientState

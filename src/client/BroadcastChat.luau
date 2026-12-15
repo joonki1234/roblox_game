@@ -172,7 +172,7 @@ function BroadcastChat.Mount(parent: Frame)
 	mounted = true
 	hideDefaultChat()
 
-	UIKit.Label(parent, { Text = "실시간 채팅", Pos = UDim2.fromScale(0.04, 0.01), Size = UDim2.fromScale(0.5, 0.075), Align = Enum.TextXAlignment.Left, Font = UI.FontBlack })
+	UIKit.Label(parent, { Text = "● 실시간 알림 · 채팅", Pos = UDim2.fromScale(0.04, 0.01), Size = UDim2.fromScale(0.56, 0.075), Align = Enum.TextXAlignment.Left, Font = UI.FontBlack, Color = Color3.fromRGB(255, 190, 210) })
 	filterButton = UIKit.Button(parent, { Text = "전체 채널", Pos = UDim2.fromScale(0.62, 0.012), Size = UDim2.fromScale(0.35, 0.07), Style = "Ghost", Silent = true })
 	filterButton.Activated:Connect(function()
 		ClientState.CastFilter = if ClientState.CastFilter == "Mine" then "All" else "Mine"

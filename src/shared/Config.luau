@@ -1407,6 +1407,17 @@ Config.Broadcast = {
 		TopDonors = "BroadcastTopDonors", -- JSON: { { Club, Name, Amount } }
 		ChannelCounts = "BroadcastChannelCounts", -- JSON: { Mixed = n, Male = n, Female = n }
 		Sig = "BroadcastSig", -- JSON: 지금 공연 중인 시그 카드 정보 (없으면 "")
+		GoalCurrent = "BroadcastGoalCurrent", -- 이번 회차 시청자 AI 별풍선 합계
+		GoalTarget = "BroadcastGoalTarget", -- 이번 회차 별풍선 목표
+		GoalDone = "BroadcastGoalDone", -- 목표 달성 여부 (보상 지급 완료)
+	},
+	-- 회차 별풍선 목표: 회차 시작 시 목표 = Base + 접속자 x PerPlayer. 다 채우면 접속한 모두에게 코인 보상(1회)
+	Goal = {
+		Base = 4000,
+		PerPlayer = 6000,
+		RewardCoins = 200,
+		RewardText = "다 채우면 접속한 모두에게 코인 %d개",
+		DoneNotice = "%d회차 별풍선 목표 달성! 모두에게 코인 %d개 지급",
 	},
 	TopDonorCount = 5,
 	-- 가상 시청자 수: Base + 접속자 x PerPlayer + 텐션 x PerTension (+ 시그 중 보너스, 약간의 흔들림)
@@ -1474,6 +1485,11 @@ Config.Items = {
 		{ Id = "ticket1", Label = "시그 뽑기권 1장", Coins = 250, Tickets = 1 },
 		{ Id = "ticket10", Label = "시그 뽑기권 10장", Coins = 2250, Tickets = 10 },
 	} :: { { Id: string, Label: string, Coins: number, Tickets: number } },
+	-- 선물하기 창: 받는 BJ 최대 3명에게 나눠 보내기, 수량 +1/+10/+100 (코인으로 결제, 별풍선은 주고받지 않음)
+	GiftMaxTargets = 3,
+	GiftMaxCount = 100,
+	GiftQuickCounts = { 1, 10, 100 } :: { number },
+	GiftMaxTension = 60, -- 한 번에 올릴 수 있는 텐션 상한 (대량 선물 폭주 방지)
 	Gifts = {
 		{ Id = "heart", Name = "하트", Cost = 50, Tension = 3, Hype = 1, Contribution = 20, Image = "HeartRed", Color = Color3.fromRGB(255, 80, 120) },
 		{ Id = "balloon", Name = "별 풍선 다발", Cost = 200, Tension = 8, Hype = 2, Contribution = 90, Image = "Balloon", Color = Color3.fromRGB(255, 210, 60) },

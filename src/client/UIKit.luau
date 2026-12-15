@@ -1267,7 +1267,7 @@ function UIKit.Toast(text: string, color: Color3?)
 	local gui = getToastGui()
 	local f = Instance.new("Frame")
 	f.AnchorPoint = Vector2.new(0.5, 0)
-	f.Position = UDim2.fromScale(0.5, 0.12)
+	f.Position = UDim2.fromScale(0.5, 0.235) -- 방송 HUD 상단(LIVE·상태·시그/피버 게이지) 아래
 	f.Size = UDim2.fromScale(0.36, 0.055)
 	f.BackgroundColor3 = Color3.new(1, 1, 1)
 	f.BackgroundTransparency = 0.08

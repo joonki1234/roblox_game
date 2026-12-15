@@ -537,7 +537,22 @@ local function exchange(player: Player, id: any): any
 	return snapshot(player, false, "없는 교환 항목이에요.")
 end
 
-local function gift(player: Player, giftId: any): any
+-- 선물 받을 수 있는 BJ: 좌석(대표석 포함)에 앉은 플레이어
+local function isSeatedBJ(target: Player): boolean
+	if SeatService.GetThroneOwner() == target then
+		return true
+	end
+	for _, info in SeatService.GetSeatInfos() do
+		if info.Owner == target then
+			return true
+		end
+	end
+	return false
+end
+
+-- arg: 선물 Id(문자열, 무대 주인공에게 1개) 또는 { Id, Targets = { UserId, ... }(최대 3명), Count(1~100) }
+local function gift(player: Player, arg: any): any
+	local giftId = if typeof(arg) == "table" then arg.Id else arg
 	local def = nil
 	for _, g in Items.Gifts do
 		if g.Id == giftId then
@@ -547,30 +562,47 @@ local function gift(player: Player, giftId: any): any
 	if not def then
 		return snapshot(player, false, "없는 선물이에요.")
 	end
-	local target = SigTurnService.GetCurrentPerformer() or SeatService.GetThroneOwner()
-	if not target then
-		return snapshot(player, false, "지금 무대에 주인공이 없어요. 시그 턴이나 대표석 착석을 기다려 주세요.")
+	local count = if typeof(arg) == "table" and typeof(arg.Count) == "number" then math.clamp(math.floor(arg.Count), 1, Items.GiftMaxCount) else 1
+	local targets: { Player } = {}
+	if typeof(arg) == "table" and typeof(arg.Targets) == "table" then
+		for _, id in arg.Targets do
+			local p = if typeof(id) == "number" then Players:GetPlayerByUserId(id) else nil
+			if p and p ~= player and isSeatedBJ(p) and not table.find(targets, p) and #targets < Items.GiftMaxTargets then
+				table.insert(targets, p)
+			end
+		end
+	else
+		local host = SigTurnService.GetCurrentPerformer() or SeatService.GetThroneOwner()
+		if host and host ~= player then
+			table.insert(targets, host)
+		end
 	end
-	if target == player then
-		return snapshot(player, false, "나 자신에게는 선물할 수 없어요.")
+	if #targets == 0 then
+		return snapshot(player, false, "선물 받을 BJ를 골라 주세요. (나 자신은 안 돼요)")
 	end
-	if not EconomyService.TrySpendCoins(player, def.Cost) then
-		return snapshot(player, false, ("코인이 부족해요. %s은(는) %d코인이에요."):format(def.Name, def.Cost))
+	local total = def.Cost * count * #targets
+	if not EconomyService.TrySpendCoins(player, total) then
+		return snapshot(player, false, ("코인이 부족해요. %s %d개 x %d명 = %s코인"):format(def.Name, count, #targets, tostring(total)))
 	end
-	ChatHypeService.AddTension(def.Tension)
-	SigTurnService.AddHype(def.Hype)
-	EconomyService.AddContribution(player, def.Contribution)
+	local units = count * #targets
+	ChatHypeService.AddTension(math.min(def.Tension * units, Items.GiftMaxTension))
+	SigTurnService.AddHype(math.min(def.Hype * units, Config.SigTurn.MaxHype))
+	EconomyService.AddContribution(player, def.Contribution * units)
 	local channel = player:GetAttribute(Config.Channels.Attribute)
-	giftRemote:FireAllClients({
-		Sender = player.DisplayName,
-		SenderChannel = if typeof(channel) == "string" then channel else Config.Channels.Default,
-		Target = target.DisplayName,
-		TargetPlayer = target,
-		GiftId = def.Id,
-		Count = 1,
-		Episode = BroadcastService.GetEpisode(),
-	})
-	return snapshot(player, true, ("%s님에게 %s 선물! (텐션 +%d)"):format(target.DisplayName, def.Name, def.Tension))
+	local names = {}
+	for _, target in targets do
+		table.insert(names, target.DisplayName)
+		giftRemote:FireAllClients({
+			Sender = player.DisplayName,
+			SenderChannel = if typeof(channel) == "string" then channel else Config.Channels.Default,
+			Target = target.DisplayName,
+			TargetPlayer = target,
+			GiftId = def.Id,
+			Count = count,
+			Episode = BroadcastService.GetEpisode(),
+		})
+	end
+	return snapshot(player, true, ("%s님에게 %s %d개 선물!"):format(table.concat(names, ", "), def.Name, count))
 end
 
 local function equip(player: Player, id: any): any

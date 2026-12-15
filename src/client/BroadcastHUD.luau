@@ -1,12 +1,13 @@
 --!strict
 -- src/client/BroadcastHUD.luau
--- 방송 화면 HUD (시청자/플레이어 공통, 시청자 입장의 실제 방송 화면처럼 배치).
+-- 방송 화면 HUD (시청자/플레이어 공통, 실제 방송 화면처럼 배치).
 --  왼쪽 위    : [로비로] + 카메라 버튼 AUTO / 와이드 / 왼쪽 / 오른쪽 / 무대 / 3분할 / 내 시점 (CameraDirector)
---  왼쪽 아래  : 시그 카드 배너 (시그 이름·등급·별풍선 개수·퍼포머·기여도 배율, 등급 카드 아트 + 이퀄라이저)
---  가운데 위  : LIVE 배지 · N회차 · 라운드 타이머 · 채널 배지 / 공연·대기 상태 배너
---  가운데 아래: 무대 주인공 태그 + [충전/교환] [선물하기] [좌석 · 역할] (BJ(플레이어)에게는 [좌석 · 역할]만 보인다) (참가 대기 중이면 "대기 N번"으로 표시, 대기 신청·취소는 좌석 창에서)
---  오른쪽     : 재화·시청자 수·큰손 후원 TOP("[N단] 닉네임님 N개") / 채팅(BroadcastChat) / 개인 순위표(순위|직급|닉네임|별풍선|기여도)
---               순위표 직급 칸은 순위 슬롯별 고정 직급(TierTable.ByRank, 대표석 주인은 "대표")으로 표시한다
+--  왼쪽 가운데: 시그 카드 배너 (시그 이름·등급·별풍선 개수·퍼포머·기여도 배율, 등급 카드 아트 + 이퀄라이저)
+--  가운데 위  : LIVE 배지 · N회차 · 라운드 타이머 · 채널 배지 + 회차 진행 바 / 공연·대기 상태 배너 / 시그·피버 게이지
+--  오른쪽 위  : 재화 칩 · 회차 별풍선 목표 바(보상 안내) · 큰손 후원 TOP("[팬클럽] 닉네임님 N개")
+--  오른쪽     : 실시간 알림·채팅(BroadcastChat) + 시청자 수
+--  왼쪽 아래  : 블루팀 순위표 / 오른쪽 아래: 레드팀 순위표 (팀 합계 줄 + 순위|BJ|직급|별풍선|기여도)
+--  가운데 아래: 무대·대표석 태그 + 블루 vs 레드 팀 점수 바 + 액션 바 [코인(충전/교환)] [선물하기] [출연 신청/역할 변경] [내 등급]
 --  테마: 럭셔리 퍼플(UIKit 스타일 버튼·패널). Roblox 기본 순위표는 init.client에서 숨긴다
 --  모든 값은 서버가 올린 ReplicatedStorage·Player Attribute와 leaderstats에서 읽는다 (HUD는 표시만).
 
@@ -32,7 +33,7 @@ local B = Config.Broadcast
 local BA = B.Attributes
 local Gacha = Config.Gacha
 local player = Players.LocalPlayer
-local RANK_ROWS = 10
+local TEAM_ROWS = 5 -- 팀당 좌석 5석
 
 local started = false
 local gui: ScreenGui
@@ -44,13 +45,21 @@ local channelBadge: TextLabel
 local stateLabel: TextLabel
 local hostLabel: TextLabel
 local roleButton: TextButton
-local viewerOnlyButtons: { TextButton } = {} -- [충전/교환] [선물하기]: 시청자 전용 (BJ(플레이어)는 숨긴다)
-local vipButton: TextButton? -- [VIP 상점] (로벅스: 대표석 즉시 착석·프리미엄 시그·한정 치장): BJ(플레이어) 전용
 local coinsLabel: TextLabel
 local ticketsLabel: TextLabel
 local viewersLabel: TextLabel
 local donorRows: { TextLabel } = {}
-local rankRows: { { Frame: Frame, Cells: { TextLabel }, Face: ImageLabel?, Badge: ImageLabel? } } = {}
+type TeamRow = { Frame: Frame, Cells: { TextLabel }, Face: ImageLabel, Badge: ImageLabel }
+type TeamTable = { Team: string, Summary: Frame, SummaryCells: { TextLabel }, Rows: { TeamRow } }
+local teamTables: { [string]: TeamTable } = {}
+local scoreBlueFill: Frame
+local scoreBlueText: TextLabel
+local scoreRedText: TextLabel
+local scoreDiffText: TextLabel
+local goalFill: Frame
+local goalText: TextLabel
+local goalReward: TextLabel
+local roundFill: Frame
 local sigCard: Frame
 local sigArt: GuiObject? = nil
 local sigGrade: TextLabel
@@ -99,11 +108,11 @@ local function refreshCamButtons(mode: string)
 end
 
 local function buildLeft()
-	local lobby = UIKit.Button(root, { Text = "로비로", Pos = UDim2.fromScale(0.01, 0.015), Size = UDim2.fromScale(0.11, 0.06), Style = "Ghost", Icon = "CrownWhite" })
+	local lobby = UIKit.Button(root, { Text = "로비로", Pos = UDim2.fromScale(0.01, 0.015), Size = UDim2.fromScale(0.1, 0.055), Style = "Ghost", Icon = "CrownWhite" })
 	lobby.Activated:Connect(function()
 		ClientState.Do("GoLobby")
 	end)
-	local camPanel = panel(root, "CameraPanel", UDim2.fromScale(0.01, 0.09), UDim2.fromScale(0.11, 0.43))
+	local camPanel = panel(root, "CameraPanel", UDim2.fromScale(0.01, 0.08), UDim2.fromScale(0.1, 0.36))
 	UIKit.Label(camPanel, { Text = "CAMERA", Pos = UDim2.fromScale(0.08, 0.015), Size = UDim2.fromScale(0.84, 0.08), Font = UI.FontAccent, Color = UI.Gold })
 	for i, c in CAMERA_MODES do
 		local b = UIKit.Button(camPanel, {
@@ -151,7 +160,23 @@ local function buildTop()
 	UIKit.Corner(chFrame, 0.3)
 	channelBadge = UIKit.Label(chFrame, { Text = "채널 · 혼성", Pos = UDim2.fromScale(0.05, 0.12), Size = UDim2.fromScale(0.9, 0.76), Font = UI.FontBlack })
 
-	local state = panel(root, "StateBanner", UDim2.fromScale(0.27, 0.08), UDim2.fromScale(0.46, 0.042), UI.Lavender)
+	-- 회차 진행 바 (남은 시간 비율)
+	local roundTrack = Instance.new("Frame")
+	roundTrack.Name = "RoundProgress"
+	roundTrack.Position = UDim2.fromScale(0.33, 0.075)
+	roundTrack.Size = UDim2.fromScale(0.34, 0.007)
+	roundTrack.BackgroundColor3 = UI.DeepPurple
+	roundTrack.BorderSizePixel = 0
+	roundTrack.Parent = root
+	UIKit.Corner(roundTrack, 1)
+	roundFill = Instance.new("Frame")
+	roundFill.Size = UDim2.fromScale(1, 1)
+	roundFill.BackgroundColor3 = UI.Gold
+	roundFill.BorderSizePixel = 0
+	roundFill.Parent = roundTrack
+	UIKit.Corner(roundFill, 1)
+
+	local state = panel(root, "StateBanner", UDim2.fromScale(0.29, 0.088), UDim2.fromScale(0.42, 0.04), UI.Lavender)
 	state.BackgroundTransparency = 0.35
 	stateLabel = UIKit.Label(state, { Text = "", Pos = UDim2.fromScale(0.03, 0.12), Size = UDim2.fromScale(0.94, 0.76), Font = UI.FontBody, Color = UI.Lavender })
 end
@@ -164,8 +189,6 @@ local function refreshTop()
 	local spec = ClientState.ChannelSpec(ClientState.GetChannel())
 	channelBadge.Text = spec.Label
 	channelBadge.TextColor3 = spec.Color:Lerp(UI.Lavender, 0.5)
-	local host = ReplicatedStorage:GetAttribute(BA.Host)
-	hostLabel.Text = if typeof(host) == "string" and host ~= "" then ("%s"):format(host) else "대기 중"
 end
 
 -- ============================================================
@@ -175,8 +198,8 @@ end
 local function buildSigCard()
 	sigCard = Instance.new("Frame")
 	sigCard.Name = "SigCard"
-	sigCard.Position = UDim2.fromScale(-0.3, 0.68)
-	sigCard.Size = UDim2.fromScale(0.26, 0.25)
+	sigCard.Position = UDim2.fromScale(-0.3, 0.455)
+	sigCard.Size = UDim2.fromScale(0.24, 0.19)
 	sigCard.BackgroundColor3 = UI.PanelDark
 	sigCard.ClipsDescendants = true
 	sigCard.Visible = false
@@ -224,7 +247,7 @@ local function hideSigCard()
 		return
 	end
 	sigShown = false
-	local t = TweenService:Create(sigCard, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.fromScale(-0.3, 0.68) })
+	local t = TweenService:Create(sigCard, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.fromScale(-0.3, 0.455) })
 	t:Play()
 	t.Completed:Once(function()
 		if not sigShown then
@@ -267,8 +290,8 @@ local function refreshSigCard()
 	sigCard.Visible = true
 	if not sigShown then
 		sigShown = true
-		sigCard.Position = UDim2.fromScale(-0.3, 0.68)
-		TweenService:Create(sigCard, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0.01, 0.68) }):Play()
+		sigCard.Position = UDim2.fromScale(-0.3, 0.455)
+		TweenService:Create(sigCard, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0.01, 0.455) }):Play()
 	end
 	if rarity == "Mythic" or rarity == "Epic" then
 		UIKit.Burst(sigCard, "Sparkle", if rarity == "Mythic" then 14 else 8, Vector2.new(0.5, 0.4), { gradeColor, Color3.new(1, 1, 1) })
@@ -276,74 +299,147 @@ local function refreshSigCard()
 end
 
 -- ============================================================
--- 가운데 아래: 주인공 태그 + 방송 버튼
+-- 가운데 아래: 무대 태그 + 팀 점수 바 + 액션 바
 -- ============================================================
 
--- 버튼 3칸 배치: 시청자 = [충전/교환][선물하기][출연 신청], BJ(플레이어) = [좌석 · 역할] 하나만 가운데
-local BOTTOM_Y, BOTTOM_W, BOTTOM_GAP = 0.885, 0.118, 0.126
-local function layoutBottom()
-	local isPlayer = ClientState.GetRole() == "Player"
-	for _, b in viewerOnlyButtons do
-		b.Visible = not isPlayer
-	end
-	if roleButton then
-		roleButton.Position = if isPlayer
-			then UDim2.fromScale(0.5 - BOTTOM_W - 0.005, BOTTOM_Y)
-			else UDim2.fromScale(0.315 + 2 * BOTTOM_GAP, BOTTOM_Y)
-	end
-	local vip = vipButton
-	if vip then
-		vip.Visible = isPlayer
-		vip.Position = UDim2.fromScale(0.5 + 0.005, BOTTOM_Y)
-	end
-end
-
 local function refreshQueue()
-	layoutBottom()
 	local pos = player:GetAttribute(Config.Role.QueueAttribute)
 	local n = if typeof(pos) == "number" then pos else 0
 	if n > 0 then
 		UIKit.SetText(roleButton, ("대기 %d번"):format(n))
 		UIKit.SetStyle(roleButton, "Gold")
 	else
-		UIKit.SetText(roleButton, if ClientState.GetRole() == "Player" then "좌석 · 역할" else "출연 신청")
-		UIKit.SetStyle(roleButton, "Primary")
+		UIKit.SetText(roleButton, if ClientState.GetRole() == "Player" then "역할 변경" else "출연 신청")
+		UIKit.SetStyle(roleButton, "Ghost")
 	end
 end
 
 local function buildBottom()
-	local tag = panel(root, "HostTag", UDim2.fromScale(0.33, 0.82), UDim2.fromScale(0.34, 0.05), UI.Gold)
-	hostLabel = UIKit.Label(tag, { Text = "", Pos = UDim2.fromScale(0.03, 0.12), Size = UDim2.fromScale(0.94, 0.76), Font = UI.FontBlack })
-	local defs = {
-		{ Text = "충전/교환", Style = "Primary", Skin = "Premium", Icon = "Coin", Action = function()
-			ClientState.Do("OpenShop", "Exchange")
-		end },
-		{ Text = "선물하기", Style = "Gold", Skin = "Aggro", Icon = "Gift", Action = function()
-			ClientState.Do("OpenShop", "Gift")
-		end },
-		{ Text = "좌석 · 역할", Style = "Ghost", Icon = "Mic", Action = function()
-			ClientState.Do("OpenRoleSelect")
-		end },
-	}
-	for i, d in defs do
-		local b = UIKit.Button(root, { Text = d.Text, Pos = UDim2.fromScale(0.315 + (i - 1) * BOTTOM_GAP, BOTTOM_Y), Size = UDim2.fromScale(BOTTOM_W, 0.065), Style = d.Style, Skin = (d :: any).Skin, Icon = d.Icon })
-		b.Activated:Connect(d.Action)
-		if i == 3 then
-			roleButton = b
-		else
-			table.insert(viewerOnlyButtons, b)
-		end
-	end
-	local vip = UIKit.Button(root, { Text = "VIP 상점", Pos = UDim2.fromScale(0.5, BOTTOM_Y), Size = UDim2.fromScale(BOTTOM_W, 0.065), Style = "Gold", Skin = "Premium", Icon = "Crown" })
-	vip.Activated:Connect(function()
-		ClientState.Do("OpenShop", "Robux")
+	local tag = panel(root, "HostTag", UDim2.fromScale(0.34, 0.66), UDim2.fromScale(0.32, 0.042), UI.Gold)
+	hostLabel = UIKit.Label(tag, { Text = "", Pos = UDim2.fromScale(0.03, 0.12), Size = UDim2.fromScale(0.94, 0.76), Font = UI.FontBlack, Rich = true })
+
+	-- 블루 vs 레드 팀 점수 바
+	local score = panel(root, "TeamScore", UDim2.fromScale(0.34, 0.708), UDim2.fromScale(0.32, 0.09), UI.Gold)
+	local track = Instance.new("Frame")
+	track.Name = "Track"
+	track.Position = UDim2.fromScale(0.03, 0.1)
+	track.Size = UDim2.fromScale(0.94, 0.42)
+	track.BackgroundColor3 = Config.Seats.Teams.Red.Color
+	track.BorderSizePixel = 0
+	track.ClipsDescendants = true
+	track.Parent = score
+	UIKit.Corner(track, 0.25)
+	scoreBlueFill = Instance.new("Frame")
+	scoreBlueFill.Size = UDim2.fromScale(0.5, 1)
+	scoreBlueFill.BackgroundColor3 = Config.Seats.Teams.Blue.Color
+	scoreBlueFill.BorderSizePixel = 0
+	scoreBlueFill.Parent = track
+	UIKit.Gradient(scoreBlueFill, { Color3.fromRGB(60, 90, 230), Config.Seats.Teams.Blue.Color }, 0)
+	scoreBlueText = UIKit.Label(track, { Text = "0", Pos = UDim2.fromScale(0.02, 0.08), Size = UDim2.fromScale(0.4, 0.84), Align = Enum.TextXAlignment.Left, Font = UI.FontBlack, Z = 4 })
+	scoreRedText = UIKit.Label(track, { Text = "0", Pos = UDim2.fromScale(0.58, 0.08), Size = UDim2.fromScale(0.4, 0.84), Align = Enum.TextXAlignment.Right, Font = UI.FontBlack, Z = 4 })
+	UIKit.Label(score, { Text = Config.Seats.Teams.Blue.Label, Pos = UDim2.fromScale(0.03, 0.56), Size = UDim2.fromScale(0.3, 0.36), Align = Enum.TextXAlignment.Left, Font = UI.FontBlack, Color = Config.Seats.Teams.Blue.Color })
+	scoreDiffText = UIKit.Label(score, { Text = "", Pos = UDim2.fromScale(0.33, 0.56), Size = UDim2.fromScale(0.34, 0.36), Font = UI.FontBlack, Color = UI.Gold })
+	UIKit.Label(score, { Text = Config.Seats.Teams.Red.Label, Pos = UDim2.fromScale(0.67, 0.56), Size = UDim2.fromScale(0.3, 0.36), Align = Enum.TextXAlignment.Right, Font = UI.FontBlack, Color = Config.Seats.Teams.Red.Color })
+
+	-- 액션 바: [코인 → 충전/교환] [선물하기] [출연 신청 / 역할 변경] [내 등급]
+	local bar = panel(root, "ActionBar", UDim2.fromScale(0.34, 0.81), UDim2.fromScale(0.32, 0.08), UI.Lavender)
+	local coinButton = UIKit.Button(bar, { Text = "0", Pos = UDim2.fromScale(0.02, 0.14), Size = UDim2.fromScale(0.25, 0.72), Style = "Ghost", Icon = "Coin" })
+	coinButton.Activated:Connect(function()
+		ClientState.Do("OpenShop", "Exchange")
 	end)
-	vipButton = vip
-	layoutBottom()
+	coinsLabel = coinButton:FindFirstChild("Text") :: TextLabel
+	UIKit.Script(coinsLabel)
+	local giftButton = UIKit.Button(bar, { Text = "선물하기", Pos = UDim2.fromScale(0.29, 0.1), Size = UDim2.fromScale(0.24, 0.8), Style = "Gold", Skin = "Main", Icon = "Gift" })
+	giftButton.Activated:Connect(function()
+		ClientState.Do("OpenShop", "Gift")
+	end)
+	roleButton = UIKit.Button(bar, { Text = "출연 신청", Pos = UDim2.fromScale(0.55, 0.14), Size = UDim2.fromScale(0.22, 0.72), Style = "Ghost", Icon = "Mic" })
+	roleButton.Activated:Connect(function()
+		ClientState.Do("OpenRoleSelect")
+	end)
+	local gradeButton = UIKit.Button(bar, { Text = "내 등급", Pos = UDim2.fromScale(0.79, 0.14), Size = UDim2.fromScale(0.19, 0.72), Style = "Ghost", Icon = "Trophy" })
+	gradeButton.Activated:Connect(function()
+		ClientState.Do("OpenProfile")
+	end)
 end
 
 -- ============================================================
--- 오른쪽: 재화 · 큰손 · 채팅 · 순위표
+-- 아래 좌우: 팀 순위표
+-- ============================================================
+
+local TEAM_COLS = { { "순위", 0.01, 0.13 }, { "BJ", 0.15, 0.37 }, { "직급", 0.52, 0.14 }, { "별풍선", 0.66, 0.17 }, { "기여도", 0.83, 0.16 } }
+
+local function buildTeamTable(team: string, x: number)
+	local spec = Config.Seats.Teams[team]
+	local t = panel(root, team .. "Table", UDim2.fromScale(x, 0.655), UDim2.fromScale(0.3, 0.335), spec.Color)
+	local header = Instance.new("Frame")
+	header.Position = UDim2.fromScale(0.02, 0.025)
+	header.Size = UDim2.fromScale(0.96, 0.12)
+	header.BackgroundColor3 = UI.Plum
+	header.Parent = t
+	UIKit.Corner(header, 0.3)
+	for _, c in TEAM_COLS do
+		UIKit.Label(header, { Text = c[1] :: string, Pos = UDim2.fromScale(c[2] :: number, 0.1), Size = UDim2.fromScale(c[3] :: number, 0.8), Font = UI.FontBlack, Color = UI.Gold })
+	end
+	-- 팀 합계 줄 (팀 색 바탕): 팀 이름 · 승리중/패배중 · 별풍선 합 · 기여도 합
+	local summary = Instance.new("Frame")
+	summary.Position = UDim2.fromScale(0.02, 0.155)
+	summary.Size = UDim2.fromScale(0.96, 0.12)
+	summary.BackgroundColor3 = spec.Color:Lerp(Color3.new(0, 0, 0), 0.25)
+	summary.Parent = t
+	UIKit.Corner(summary, 0.3)
+	local summaryCells = {
+		UIKit.Label(summary, { Text = spec.Label, Pos = UDim2.fromScale(0.02, 0.1), Size = UDim2.fromScale(0.62, 0.8), Align = Enum.TextXAlignment.Left, Font = UI.FontBlack, Rich = true }),
+		UIKit.Label(summary, { Text = "0", Pos = UDim2.fromScale(0.66, 0.1), Size = UDim2.fromScale(0.17, 0.8), Font = UI.FontBlack }),
+		UIKit.Label(summary, { Text = "0", Pos = UDim2.fromScale(0.83, 0.1), Size = UDim2.fromScale(0.16, 0.8), Font = UI.FontBlack }),
+	}
+	local rows: { TeamRow } = {}
+	for i = 1, TEAM_ROWS do
+		local row = Instance.new("Frame")
+		row.Position = UDim2.fromScale(0.02, 0.29 + (i - 1) * 0.138)
+		row.Size = UDim2.fromScale(0.96, 0.125)
+		row.BackgroundColor3 = UI.Card
+		row.BackgroundTransparency = 0.4
+		row.Parent = t
+		UIKit.Corner(row, 0.25)
+		local cells = {}
+		for _, c in TEAM_COLS do
+			table.insert(cells, UIKit.Label(row, { Text = "", Pos = UDim2.fromScale(c[2] :: number, 0.1), Size = UDim2.fromScale(c[3] :: number, 0.8), Font = UI.Font }))
+		end
+		-- BJ 칸: 얼굴 썸네일 + 닉네임
+		cells[2].TextXAlignment = Enum.TextXAlignment.Left
+		cells[2].Position = UDim2.fromScale(0.22, 0.1)
+		cells[2].Size = UDim2.fromScale(0.3, 0.8)
+		local face = Instance.new("ImageLabel")
+		face.Name = "Face"
+		face.BackgroundColor3 = UI.Plum
+		face.BorderSizePixel = 0
+		face.AnchorPoint = Vector2.new(0, 0.5)
+		face.Position = UDim2.fromScale(0.15, 0.5)
+		face.Size = UDim2.fromScale(0.9, 0.9)
+		face.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		face.ScaleType = Enum.ScaleType.Crop
+		face.Parent = row
+		UIKit.Corner(face, 1)
+		UIKit.Stroke(face, spec.Color, 1.2, 0.2)
+		local badge = Instance.new("ImageLabel")
+		badge.Name = "RankBadge"
+		badge.BackgroundTransparency = 1
+		badge.AnchorPoint = Vector2.new(0.5, 0.5)
+		badge.Position = UDim2.fromScale(0.075, 0.5)
+		badge.Size = UDim2.fromScale(1.15, 1.15)
+		badge.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		badge.ScaleType = Enum.ScaleType.Fit
+		badge.ZIndex = row.ZIndex + 2
+		badge.Visible = false
+		badge.Parent = row
+		table.insert(rows, { Frame = row, Cells = cells, Face = face, Badge = badge })
+	end
+	teamTables[team] = { Team = team, Summary = summary, SummaryCells = summaryCells, Rows = rows }
+end
+
+-- ============================================================
+-- 오른쪽: 재화 · 별풍선 목표 · 큰손 · 실시간 알림/채팅
 -- ============================================================
 
 local function buildRight()
@@ -353,83 +449,50 @@ local function buildRight()
 	gacha.Activated:Connect(function()
 		ClientState.Do("OpenGacha")
 	end)
-	local profile = UIKit.Button(root, { Text = "", Pos = UDim2.fromScale(x + 0.04, 0.012), Size = UDim2.fromScale(0.035, 0.055), Style = "Ghost", Icon = "Trophy" })
-	profile.Activated:Connect(function()
-		ClientState.Do("OpenProfile")
+	local vip = UIKit.Button(root, { Text = "", Pos = UDim2.fromScale(x + 0.04, 0.012), Size = UDim2.fromScale(0.035, 0.055), Style = "Gold", Skin = "Premium", Icon = "Crown" })
+	vip.Activated:Connect(function()
+		ClientState.Do("OpenShop", "Robux")
 	end)
-	coinsLabel = UIKit.Chip(root, { Pos = UDim2.fromScale(x + 0.08, 0.012), Size = UDim2.fromScale(0.095, 0.055), Icon = "Coin" })
+	viewersLabel = UIKit.Chip(root, { Pos = UDim2.fromScale(x + 0.08, 0.012), Size = UDim2.fromScale(0.095, 0.055), Icon = "IconHeart" })
 	ticketsLabel = UIKit.Chip(root, { Pos = UDim2.fromScale(x + 0.18, 0.012), Size = UDim2.fromScale(w - 0.18, 0.055), Icon = "Ticket", IconColor = UI.Gold })
-	UIKit.Script(coinsLabel)
 	UIKit.Script(ticketsLabel)
 
-	-- 큰손 후원 TOP + 시청자 수
-	local donors = panel(root, "Donors", UDim2.fromScale(x, 0.075), UDim2.fromScale(w, 0.185), UI.Gold)
-	UIKit.Label(donors, { Text = "이번 회차 큰손", Pos = UDim2.fromScale(0.04, 0.03), Size = UDim2.fromScale(0.55, 0.16), Align = Enum.TextXAlignment.Left, Font = UI.FontBlack, Color = UI.Gold })
-	viewersLabel = UIKit.Label(donors, { Text = "0", Pos = UDim2.fromScale(0.55, 0.03), Size = UDim2.fromScale(0.41, 0.16), Align = Enum.TextXAlignment.Right, Color = UI.Lavender, Font = UI.FontBlack })
+	-- 회차 별풍선 목표 바
+	local goal = panel(root, "Goal", UDim2.fromScale(x, 0.075), UDim2.fromScale(w, 0.05), UI.Gold)
+	local goalIcon = UIKit.Image(goal, { Image = "Balloon", Pos = UDim2.fromScale(0.01, 0.05), Size = UDim2.fromScale(0.12, 0.9), Scale = Enum.ScaleType.Fit, Fallback = { UI.Gold } })
+	UIKit.Aspect(goalIcon, 1)
+	local goalTrack = Instance.new("Frame")
+	goalTrack.Position = UDim2.fromScale(0.13, 0.2)
+	goalTrack.Size = UDim2.fromScale(0.85, 0.6)
+	goalTrack.BackgroundColor3 = UI.DeepPurple
+	goalTrack.BorderSizePixel = 0
+	goalTrack.Parent = goal
+	UIKit.Corner(goalTrack, 1)
+	goalFill = Instance.new("Frame")
+	goalFill.Size = UDim2.fromScale(0, 1)
+	goalFill.BackgroundColor3 = UI.Gold
+	goalFill.BorderSizePixel = 0
+	goalFill.Parent = goalTrack
+	UIKit.Corner(goalFill, 1)
+	UIKit.SkinGauge(goalTrack, goalFill, "Growth")
+	goalText = UIKit.Label(goalTrack, { Text = "별풍선 0 / 0개", Anchor = Vector2.new(0.5, 0.5), Pos = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.94, 0.9), Font = UI.FontBlack, Z = 6 })
+	goalReward = UIKit.Label(root, { Text = "", Pos = UDim2.fromScale(x, 0.128), Size = UDim2.fromScale(w, 0.026), Align = Enum.TextXAlignment.Left, Font = UI.FontBlack, Color = UI.Gold, Rich = true })
+
+	-- 큰손 후원 TOP (방송 화면 위에 글자만, 진한 외곽선)
+	UIKit.Label(root, { Text = "이번 회차 큰손", Pos = UDim2.fromScale(x, 0.158), Size = UDim2.fromScale(w, 0.026), Align = Enum.TextXAlignment.Left, Font = UI.FontBlack, Color = UI.Lavender })
 	for i = 1, B.TopDonorCount do
-		local row = UIKit.Label(donors, { Text = "", Pos = UDim2.fromScale(0.04, 0.2 + (i - 1) * 0.158), Size = UDim2.fromScale(0.92, 0.145), Align = Enum.TextXAlignment.Left, Rich = true, Font = UI.Font })
+		local row = UIKit.Label(root, { Text = "", Pos = UDim2.fromScale(x, 0.186 + (i - 1) * 0.029), Size = UDim2.fromScale(w, 0.027), Align = Enum.TextXAlignment.Left, Rich = true, Font = UI.FontBlack })
+		local st = row:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke")
+		st.Color = Color3.fromRGB(20, 8, 36)
+		st.Thickness = 2
+		st.Transparency = 0
+		st.Parent = row
 		table.insert(donorRows, row)
 	end
 
-	-- 채팅
-	local chat = panel(root, "Chat", UDim2.fromScale(x, 0.27), UDim2.fromScale(w, 0.36))
+	-- 실시간 알림 · 채팅
+	local chat = panel(root, "Chat", UDim2.fromScale(x, 0.335), UDim2.fromScale(w, 0.31))
 	BroadcastChat.Mount(chat)
-
-	-- 개인 순위표
-	local rank = panel(root, "Rank", UDim2.fromScale(x, 0.64), UDim2.fromScale(w, 0.35), UI.Lavender)
-	local cols = { { "순위", 0.02, 0.12 }, { "직급", 0.14, 0.17 }, { "닉네임", 0.31, 0.3 }, { "별풍선", 0.61, 0.2 }, { "기여도", 0.81, 0.17 } }
-	local header = Instance.new("Frame")
-	header.Position = UDim2.fromScale(0.02, 0.02)
-	header.Size = UDim2.fromScale(0.96, 0.08)
-	header.BackgroundColor3 = UI.Plum
-	header.Parent = rank
-	UIKit.Corner(header, 0.3)
-	for _, c in cols do
-		UIKit.Label(header, { Text = c[1] :: string, Pos = UDim2.fromScale(c[2] :: number, 0.1), Size = UDim2.fromScale(c[3] :: number, 0.8), Font = UI.FontBlack, Color = UI.Gold })
-	end
-	for i = 1, RANK_ROWS do
-		local row = Instance.new("Frame")
-		row.Position = UDim2.fromScale(0.02, 0.11 + (i - 1) * 0.088)
-		row.Size = UDim2.fromScale(0.96, 0.082)
-		row.BackgroundColor3 = UI.Card
-		row.BackgroundTransparency = 0.4
-		row.Visible = false
-		row.Parent = rank
-		UIKit.Corner(row, 0.25)
-		local cells = {}
-		for _, c in cols do
-			table.insert(cells, UIKit.Label(row, { Text = "", Pos = UDim2.fromScale(c[2] :: number, 0.08), Size = UDim2.fromScale(c[3] :: number, 0.84), Font = UI.Font }))
-		end
-		cells[3].TextXAlignment = Enum.TextXAlignment.Left
-		-- 닉네임 왼쪽 아바타 얼굴 썸네일 (원형, 금빛 테두리)
-		cells[3].Position = UDim2.fromScale(0.375, 0.08)
-		cells[3].Size = UDim2.fromScale(0.235, 0.84)
-		local face = Instance.new("ImageLabel")
-		face.Name = "Face"
-		face.BackgroundColor3 = UI.Plum
-		face.BorderSizePixel = 0
-		face.AnchorPoint = Vector2.new(0, 0.5)
-		face.Position = UDim2.fromScale(0.31, 0.5)
-		face.Size = UDim2.fromScale(0.9, 0.9)
-		face.SizeConstraint = Enum.SizeConstraint.RelativeYY
-		face.ScaleType = Enum.ScaleType.Crop
-		face.Parent = row
-		UIKit.Corner(face, 1)
-		UIKit.Stroke(face, UI.Gold, 1.2, 0.2)
-		-- 순위 휘장 (1위 왕관+날개, 2~3위 왕관+월계수, 4~5위 블랙골드 방패). 6위부터는 숫자
-		local badge = Instance.new("ImageLabel")
-		badge.Name = "RankBadge"
-		badge.BackgroundTransparency = 1
-		badge.AnchorPoint = Vector2.new(0.5, 0.5)
-		badge.Position = UDim2.fromScale((cols[1][2] :: number) + (cols[1][3] :: number) / 2, 0.5)
-		badge.Size = UDim2.fromScale(1.15, 1.15)
-		badge.SizeConstraint = Enum.SizeConstraint.RelativeYY
-		badge.ScaleType = Enum.ScaleType.Fit
-		badge.ZIndex = row.ZIndex + 2
-		badge.Visible = false
-		badge.Parent = row
-		table.insert(rankRows, { Frame = row, Cells = cells, Face = face, Badge = badge })
-	end
 end
 
 local function statValue(p: Player, name: string): number
@@ -443,17 +506,28 @@ local function refreshWallet()
 	local t = player:GetAttribute(Gacha.TicketAttribute)
 	ticketsLabel.Text = tostring(if typeof(t) == "number" then t else 0)
 	local viewers = ReplicatedStorage:GetAttribute(BA.Viewers)
-	viewersLabel.Text = ("시청자 %s"):format(UIKit.Comma(if typeof(viewers) == "number" then viewers else 0))
+	viewersLabel.Text = UIKit.Comma(if typeof(viewers) == "number" then viewers else 0)
+end
+
+local function refreshGoal()
+	local cur = ReplicatedStorage:GetAttribute(BA.GoalCurrent)
+	local target = ReplicatedStorage:GetAttribute(BA.GoalTarget)
+	local done = ReplicatedStorage:GetAttribute(BA.GoalDone) == true
+	local c = if typeof(cur) == "number" then cur else 0
+	local tgt = if typeof(target) == "number" and target > 0 then target else 1
+	goalFill.Size = UDim2.fromScale(math.clamp(c / tgt, 0, 1), 1)
+	goalText.Text = ("별풍선 %s / %s개"):format(UIKit.Comma(c), UIKit.Comma(tgt))
+	goalReward.Text = if done
+		then '<font color="#9cffc4">목표 달성! 보상 지급 완료</font>'
+		else ('보상  <font color="#ffffff">%s</font>'):format(B.Goal.RewardText:format(B.Goal.RewardCoins))
 end
 
 local function refreshDonors()
 	local top = decode(BA.TopDonors)
-	local medals = { "1", "2", "3", "4", "5", "6", "7", "8" }
 	for i, row in donorRows do
 		local entry = if typeof(top) == "table" then top[i] else nil
 		if typeof(entry) == "table" then
-			row.Text = ('%s <font color="#ffc850">[%s]</font> %s님 <b><font color="#ffe08a">%s개</font></b>'):format(
-				medals[i] or tostring(i),
+			row.Text = ('<font color="#ffc850">[%s]</font> %s님 <font color="#ffe08a">%s개</font>'):format(
 				UIKit.Escape(tostring(entry.Club or "")),
 				UIKit.Escape(tostring(entry.Name or "")),
 				UIKit.Comma(tonumber(entry.Amount) or 0)
@@ -464,68 +538,93 @@ local function refreshDonors()
 	end
 end
 
-local function refreshRank()
-	local throneValue = nil
-	local board = ReplicatedStorage:FindFirstChild(Config.Seats.BoardFolderName)
-	local throne = board and board:FindFirstChild("00")
-	if throne and throne:IsA("ObjectValue") then
-		throneValue = throne.Value
-	end
-	local list = {}
-	for _, p in Players:GetPlayers() do
-		table.insert(list, { Player = p, Balloons = statValue(p, Config.Leaderboard.StatName) })
-	end
-	table.sort(list, function(a, b)
-		if a.Balloons ~= b.Balloons then
-			return a.Balloons > b.Balloons
+-- 팀 순위표 + 팀 점수 바 + 무대 태그 (좌석 배치판의 착석자 기준)
+local function refreshTeams()
+	local seated = ClientState.SeatedBJs()
+	local members: { [string]: { { Player: Player, Number: number, Balloons: number, Contribution: number } } } = { Blue = {}, Red = {} }
+	local throneOwner: Player? = nil
+	for _, s in seated do
+		if s.Team == "Throne" then
+			throneOwner = s.Player
+		elseif members[s.Team] then
+			local contrib = s.Player:GetAttribute(Config.Contribution.Attribute)
+			table.insert(members[s.Team], {
+				Player = s.Player,
+				Number = s.Number,
+				Balloons = statValue(s.Player, Config.Leaderboard.StatName),
+				Contribution = if typeof(contrib) == "number" then contrib else 0,
+			})
 		end
-		return a.Player.UserId < b.Player.UserId
-	end)
-	local mine = ClientState.GetChannel()
-	for i, row in rankRows do
-		local entry = list[i]
-		if not entry then
-			row.Frame.Visible = false
-			continue
+	end
+	local totals: { [string]: { Balloons: number, Contribution: number } } = {}
+	for team, list in members do
+		table.sort(list, function(a, b)
+			if a.Balloons ~= b.Balloons then
+				return a.Balloons > b.Balloons
+			end
+			return a.Number < b.Number
+		end)
+		local tb, tc = 0, 0
+		for _, m in list do
+			tb += m.Balloons
+			tc += m.Contribution
 		end
-		local p: Player = entry.Player
-		row.Frame.Visible = true
-		local isMe = p == player
-		local isCeo = throneValue == p
-		-- 순위 슬롯마다 고정 직급 (1위 부대표, 2위 이사 ... 표 밖은 인턴). 대표석 주인은 "대표"
-		local tierText = if isCeo then "대표" else (TierTable.ByRank[i] or TierTable.DefaultTier)
-		local contrib = p:GetAttribute(Config.Contribution.Attribute)
-		local otherChannel = ClientState.GetChannel(p) ~= mine
-		local dim = otherChannel and ClientState.CastFilter == "Mine"
-		row.Frame.BackgroundColor3 = if isMe then UI.Violet elseif isCeo then UI.GoldDeep:Lerp(UI.Plum, 0.4) else UI.Card
-		row.Frame.BackgroundTransparency = if dim then 0.8 else 0.4
-		local spec = ClientState.ChannelSpec(ClientState.GetChannel(p))
-		local cells = row.Cells
-		cells[1].Text = tostring(i)
-		UIKit.Script(cells[1])
-		cells[1].TextColor3 = if i <= 3 then UI.Gold else UI.Text
-		local badgeName = UIKit.PlaceRank(i)
-		local badgeId = UIKit.Asset(badgeName)
-		local badge = row.Badge
-		if badge then
-			badge.Image = badgeId
-			badge.Visible = badgeId ~= ""
+		totals[team] = { Balloons = tb, Contribution = tc }
+	end
+	local blue, red = totals.Blue.Balloons, totals.Red.Balloons
+	for team, tt in teamTables do
+		local spec = Config.Seats.Teams[team]
+		local mineTotal = totals[team].Balloons
+		local other = if team == "Blue" then red else blue
+		local status = if mineTotal == other then "동점" elseif mineTotal > other then "승리중" else "패배중 · 벌칙 위험"
+		local statusColor = if mineTotal > other then "#ffe08a" elseif mineTotal < other then "#ffb0c0" else "#e8e0ff"
+		tt.SummaryCells[1].Text = ('%s  <font color="%s">%s</font>'):format(spec.Label, statusColor, status)
+		tt.SummaryCells[2].Text = UIKit.Comma(mineTotal)
+		tt.SummaryCells[3].Text = UIKit.Comma(totals[team].Contribution)
+		for i, row in tt.Rows do
+			local m = members[team][i]
+			local cells = row.Cells
+			if not m then
+				row.Frame.BackgroundTransparency = 0.7
+				cells[1].Text = tostring(i)
+				cells[1].TextTransparency = 0.5
+				cells[2].Text = "공석"
+				cells[2].TextColor3 = UI.SubText
+				cells[3].Text, cells[4].Text, cells[5].Text = "", "", ""
+				row.Face.Image = ""
+				row.Badge.Visible = false
+				continue
+			end
+			local p = m.Player
+			local isMe = p == player
+			row.Frame.BackgroundColor3 = if isMe then UI.Violet else UI.Card
+			row.Frame.BackgroundTransparency = 0.35
+			cells[1].Text = tostring(i)
+			local badgeId = UIKit.Asset(UIKit.PlaceRank(i))
+			row.Badge.Image = badgeId
+			row.Badge.Visible = badgeId ~= ""
 			cells[1].TextTransparency = if badgeId ~= "" then 1 else 0
-		end
-		cells[2].Text = tierText
-		cells[2].TextColor3 = if isCeo then UI.Gold else UI.Gold:Lerp(UI.Lavender, 0.45)
-		cells[3].Text = p.DisplayName
-		local face = row.Face
-		if face then
-			face.Image = ("rbxthumb://type=AvatarHeadShot&id=%d&w=48&h=48"):format(p.UserId)
-		end
-		cells[3].TextColor3 = spec.Color:Lerp(Color3.new(1, 1, 1), 0.4)
-		cells[4].Text = UIKit.Comma(entry.Balloons)
-		cells[5].Text = UIKit.Comma(if typeof(contrib) == "number" then contrib else 0)
-		for _, c in cells do
-			c.TextTransparency = if dim then 0.6 else 0
+			cells[2].Text = p.DisplayName
+			cells[2].TextColor3 = if isMe then UI.Gold else Color3.new(1, 1, 1)
+			row.Face.Image = ("rbxthumb://type=AvatarHeadShot&id=%d&w=48&h=48"):format(p.UserId)
+			local slot = Config.Seats.SlotTitles[m.Number]
+			cells[3].Text = slot or TierTable.DefaultTier
+			cells[3].TextColor3 = UI.Gold:Lerp(UI.Lavender, 0.4)
+			cells[4].Text = UIKit.Comma(m.Balloons)
+			cells[5].Text = UIKit.Comma(m.Contribution)
 		end
 	end
+	-- 팀 점수 바
+	local sum = blue + red
+	scoreBlueFill.Size = UDim2.fromScale(if sum > 0 then blue / sum else 0.5, 1)
+	scoreBlueText.Text = UIKit.Comma(blue)
+	scoreRedText.Text = UIKit.Comma(red)
+	scoreDiffText.Text = if blue == red then "동점" else ("%s 차이"):format(UIKit.Comma(math.abs(blue - red)))
+	-- 무대 태그: 지금 무대 주인공 + 대표석 주인
+	local host = ReplicatedStorage:GetAttribute(BA.Host)
+	local hostText = if typeof(host) == "string" and host ~= "" then host else "대기 중"
+	local throneText = if throneOwner then throneOwner.DisplayName else "공석"
+	hostLabel.Text = ('무대 <font color="#ffe08a">%s</font>   ·   대표석 <font color="#ffe08a">%s</font>'):format(UIKit.Escape(hostText), UIKit.Escape(throneText))
 end
 
 -- ============================================================
@@ -538,7 +637,8 @@ function BroadcastHUD.SetVisible(visible: boolean)
 		refreshTop()
 		refreshWallet()
 		refreshDonors()
-		refreshRank()
+		refreshGoal()
+		refreshTeams()
 		refreshSigCard()
 		refreshQueue()
 	end
@@ -614,10 +714,12 @@ function BroadcastHUD.Init()
 	buildTop()
 	buildSigCard()
 	buildBottom()
+	buildTeamTable("Blue", 0.005)
+	buildTeamTable("Red", 0.695)
 	buildRight()
 	local gaugeAttrs = Config.UIKitMap.Gauges
-	local updateSigGauge = buildCountdownGauge("SigTimeGauge", "GradeEpic", "시그 남은 시간", 0.085, gaugeAttrs.SigEndsAt, gaugeAttrs.SigDuration)
-	local updateFeverGauge = buildCountdownGauge("FeverGauge", "IconFire", "피버 타임", 0.13, gaugeAttrs.FeverEndsAt, gaugeAttrs.FeverDuration)
+	local updateSigGauge = buildCountdownGauge("SigTimeGauge", "GradeEpic", "시그 남은 시간", 0.138, gaugeAttrs.SigEndsAt, gaugeAttrs.SigDuration)
+	local updateFeverGauge = buildCountdownGauge("FeverGauge", "IconFire", "피버 타임", 0.183, gaugeAttrs.FeverEndsAt, gaugeAttrs.FeverDuration)
 	RunService.Heartbeat:Connect(function()
 		if root.Visible then
 			updateSigGauge()
@@ -628,17 +730,20 @@ function BroadcastHUD.Init()
 	ClientState.Changed:Connect(function(screen: string)
 		BroadcastHUD.SetVisible(screen == "Broadcast")
 	end)
-	ClientState.Register("RefreshCastFilter", refreshRank)
+	ClientState.Register("RefreshCastFilter", refreshTeams)
 
 	for _, attr in { BA.Episode, BA.State, BA.Host } do
 		ReplicatedStorage:GetAttributeChangedSignal(attr):Connect(refreshTop)
+	end
+	for _, attr in { BA.GoalCurrent, BA.GoalTarget, BA.GoalDone } do
+		ReplicatedStorage:GetAttributeChangedSignal(attr):Connect(refreshGoal)
 	end
 	ReplicatedStorage:GetAttributeChangedSignal(BA.Viewers):Connect(refreshWallet)
 	ReplicatedStorage:GetAttributeChangedSignal(BA.TopDonors):Connect(refreshDonors)
 	ReplicatedStorage:GetAttributeChangedSignal(BA.Sig):Connect(refreshSigCard)
 	player:GetAttributeChangedSignal(Config.Channels.Attribute):Connect(function()
 		refreshTop()
-		refreshRank()
+		refreshTeams()
 	end)
 	player:GetAttributeChangedSignal(Gacha.TicketAttribute):Connect(refreshWallet)
 	player:GetAttributeChangedSignal(Config.Role.QueueAttribute):Connect(refreshQueue)
@@ -653,8 +758,9 @@ function BroadcastHUD.Init()
 					local left = endsAt - Workspace:GetServerTimeNow()
 					timerLabel.Text = UIKit.Clock(left)
 					timerLabel.TextColor3 = if left <= 30 then UI.Pink else UI.Text
+					roundFill.Size = UDim2.fromScale(math.clamp(left / B.RoundSeconds, 0, 1), 1)
 				end
-				refreshRank()
+				refreshTeams()
 				refreshWallet()
 			end
 			task.wait(0.5)

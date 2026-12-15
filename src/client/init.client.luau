@@ -154,17 +154,8 @@ local donationRemote = Remotes.GetEvent(Remotes.Names.DonationFx)
 local sigTurnRemote = Remotes.GetEvent(Remotes.Names.SigTurn)
 
 notifyRemote.OnClientEvent:Connect(function(text: string)
-	-- SetCore는 CoreScript 로딩 전에 실패할 수 있으므로 pcall로 감싼다.
-	local ok = pcall(function()
-		StarterGui:SetCore("SendNotification", {
-			Title = Config.Game.Title,
-			Text = text,
-			Duration = 3,
-		})
-	end)
-	if not ok then
-		print("[Notify] " .. text)
-	end
+	-- 우리 알림 배너(UIKit.Toast)로 표시: Roblox 기본 알림은 오른쪽 아래 팀 순위표를 가린다
+	UIKit.Toast(tostring(text), Config.UI.Gold)
 end)
 
 -- 시청자 AI 후원 연출

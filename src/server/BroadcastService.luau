@@ -41,6 +41,15 @@ local throneOwner: Player? = nil
 local throneSince = 0
 local stageActive = false
 local attendanceProvider: ((Player) -> any)? = nil
+local goalCurrent = 0
+local goalTarget = 0
+local goalDone = false
+
+local function publishGoal()
+	ReplicatedStorage:SetAttribute(Attrs.GoalCurrent, goalCurrent)
+	ReplicatedStorage:SetAttribute(Attrs.GoalTarget, goalTarget)
+	ReplicatedStorage:SetAttribute(Attrs.GoalDone, goalDone)
+end
 
 local function pick<T>(list: { T }): T
 	return list[rng:NextInteger(1, #list)]
@@ -68,6 +77,10 @@ end
 local function startEpisode()
 	endsAt = Workspace:GetServerTimeNow() + B.RoundSeconds
 	table.clear(donorTotals)
+	goalCurrent = 0
+	goalDone = false
+	goalTarget = B.Goal.Base + B.Goal.PerPlayer * math.max(1, #Players:GetPlayers())
+	publishGoal()
 	ReplicatedStorage:SetAttribute(Attrs.Episode, episode)
 	ReplicatedStorage:SetAttribute(Attrs.EndsAt, endsAt)
 	publishTopDonors()
@@ -214,6 +227,18 @@ function BroadcastService.RecordDonation(viewer: Viewer, amount: number)
 	end
 	entry.Amount += math.floor(amount)
 	publishTopDonors()
+	-- 회차 별풍선 목표: 다 채우면 접속한 모두에게 코인 보상 (회차당 1회)
+	goalCurrent += math.floor(amount)
+	if not goalDone and goalTarget > 0 and goalCurrent >= goalTarget then
+		goalDone = true
+		for _, p in Players:GetPlayers() do
+			EconomyService.AddCoins(p, B.Goal.RewardCoins)
+		end
+		if notifyRemote then
+			notifyRemote:FireAllClients(B.Goal.DoneNotice:format(episode, B.Goal.RewardCoins))
+		end
+	end
+	publishGoal()
 end
 
 -- 공연 시작: 무대 주인공·안내 문구·시그 카드
