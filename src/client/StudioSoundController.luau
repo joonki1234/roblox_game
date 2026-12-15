@@ -1,16 +1,15 @@
 --!strict
 -- src/client/StudioSoundController.luau
--- 스튜디오 사운드 파이프라인 (클라이언트 전용, 로컬 재생).
---  - 평소: 기본 클럽/하우스 BGM 루프 (Config.Audio.Bgm)
---  - 후원: BGM(과 시그 곡) 덕킹 -> 에어혼 + 빵빠레 -> 전자음성(AudioTextToSpeech)
---  - 시그: 등급별 댄스 곡으로 크로스페이드, 끝나면 기본 BGM으로 부드럽게 복귀
--- 볼륨은 믹서 값(Bgm/Sig/Duck) 3개를 Tween해서 계산한다: 실제 볼륨 = 트랙 볼륨 x Master x 믹서 x 덕킹
--- SoundId가 빈 문자열이면 그 사운드는 건너뛴다.
--- 재생 보장:
---  - 곡마다 Fallback(SoundId)을 두고, LoadTimeout 초 안에 불러와지지 않으면 경고 후 Fallback으로 바꿔 다시 튼다.
---  - 워치독이 3초마다 "지금 나와야 하는 곡"(로비 BGM / 스튜디오 BGM / 시그 곡)이 멈춰 있으면 다시 재생한다.
---  - 로딩 화면 동안 로비 BGM을 먼저 틀어 첫 화면부터 음악이 나온다.
+-- 스튜디오 사운드 파이프라인 (클라이언트 전용, 로컬 2D 재생).
+--  - 모든 음악·효과음은 SoundService 직속 Sound (3D 위치·거리 제한 없음)
+--  - 로비: Config.Audio.LobbyPlaylist / 방송: Config.Audio.StudioPlaylist 를 순서대로 이어 튼다 (곡이 끝나면 다음 곡)
+--  - 시그: Config.Audio.SigMusic[등급] 후보 중 1곡으로 크로스페이드, 끝나면 플레이리스트로 복귀
+--  - 후원: 음악 덕킹 -> 에어혼 + 빵빠레 -> 전자음성(AudioTextToSpeech)
+--  - 재생 전 검증: Sound.IsLoaded 와 Sound.TimeLength > 0. LOAD_TIMEOUT 안에 못 불러오면 경고를 남기고 즉시 다음 곡으로 넘어간다.
+--  - 곡이 바뀔 때마다 Output 창에 "[StudioSound] Now playing: 제목 | SoundId" 를 출력한다.
+-- 실제 볼륨 = 곡 볼륨 x Master x 채널 믹서 x 덕킹
 
+local ContentProvider = game:GetService("ContentProvider")
 local SoundService = game:GetService("SoundService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -22,64 +21,43 @@ local StudioSoundController = {}
 local Audio = Config.Audio
 
 type TrackSpec = { SoundId: string, Title: string, Volume: number, StartTime: number?, Fallback: string? }
+type Channel = {
+	Name: string,
+	Sound: Sound,
+	Mix: NumberValue,
+	List: { TrackSpec },
+	Index: number,
+	Track: TrackSpec?,
+	Token: number,
+	Loop: boolean, -- true = 한 곡 반복(시그), false = 끝나면 다음 곡(플레이리스트)
+	Active: boolean,
+	Loading: boolean,
+}
 
-local LOAD_TIMEOUT = 7
+local LOAD_TIMEOUT = 6
+local rng = Random.new()
 
 local started = false
-local folder: Folder
-local bgm: Sound
-local sigSound: Sound
-local sigTrackVolume = 0.4
-local mixBgm: NumberValue
-local mixSig: NumberValue
 local mixDuck: NumberValue
-local lobbySound: Sound? = nil
-local mixLobby: NumberValue? = nil
+local lobbyCh: Channel
+local studioCh: Channel
+local sigCh: Channel
 local lobbyMode = false
 local duckToken = 0
-local sigToken = 0
 local lastHornAt = -math.huge
 
-local sigActive = false
+local function volumeOf(ch: Channel): number
+	local track = ch.Track
+	local base = if track then track.Volume else 0.5
+	return base * Audio.MasterVolume * ch.Mix.Value * mixDuck.Value
+end
 
-local function apply()
-	local master = Audio.MasterVolume
-	bgm.Volume = Audio.Bgm.Volume * master * mixBgm.Value * mixDuck.Value
-	sigSound.Volume = sigTrackVolume * master * mixSig.Value * mixDuck.Value
-	local lobby = lobbySound
-	local lobbyMix = mixLobby
-	if lobby and lobbyMix then
-		lobby.Volume = Audio.LobbyBgm.Volume * master * lobbyMix.Value * mixDuck.Value
+local function applyAll()
+	for _, ch in { lobbyCh, studioCh, sigCh } do
+		if ch then
+			ch.Sound.Volume = volumeOf(ch)
+		end
 	end
-end
-
--- 곡이 LOAD_TIMEOUT 초 안에 안 불러와지면 Fallback으로 바꾼다 (재생 중이었다면 이어서 튼다)
-local function guardLoad(sound: Sound, fallback: string?, title: string)
-	local id = sound.SoundId
-	task.delay(LOAD_TIMEOUT, function()
-		if sound.Parent == nil or sound.SoundId ~= id or sound.IsLoaded then
-			return
-		end
-		if fallback and fallback ~= "" and fallback ~= id then
-			warn(("[StudioSoundController] '%s'(%s)를 불러오지 못해 대체 곡(%s)으로 바꿉니다."):format(title, id, fallback))
-			local wasPlaying = sound.Playing
-			sound.SoundId = fallback
-			if wasPlaying then
-				sound:Play()
-			end
-		else
-			warn(("[StudioSoundController] '%s'(%s)를 불러오지 못했습니다. Config.Audio의 SoundId를 확인하세요."):format(title, id))
-		end
-	end)
-end
-
-local function newMix(name: string, value: number): NumberValue
-	local v = Instance.new("NumberValue")
-	v.Name = name
-	v.Value = value
-	v.Parent = folder
-	v.Changed:Connect(apply)
-	return v
 end
 
 local function tweenTo(value: NumberValue, target: number, time: number): Tween
@@ -88,28 +66,159 @@ local function tweenTo(value: NumberValue, target: number, time: number): Tween
 	return tween
 end
 
-local function newSound(name: string, soundId: string, looped: boolean): Sound
+-- SoundService 직속 2D Sound
+local function newSound(name: string, looped: boolean): Sound
 	local sound = Instance.new("Sound")
 	sound.Name = name
-	sound.SoundId = soundId
 	sound.Looped = looped
 	sound.Volume = 0
-	sound.Parent = folder
+	sound.RollOffMaxDistance = 100000
+	sound.Parent = SoundService
 	return sound
 end
 
--- 한 번 재생하고 사라지는 효과음
+-- 불러오기 대기 후 검증: IsLoaded 그리고 TimeLength > 0
+local function waitLoaded(sound: Sound, id: string): boolean
+	local deadline = os.clock() + LOAD_TIMEOUT
+	task.wait() -- SoundId 교체 직후 이전 곡의 IsLoaded 값이 남아 있지 않게 한 프레임 기다린다
+	-- 다운로드를 바로 요청 (실패해도 아래 폴링이 시간 초과로 판정)
+	task.spawn(function()
+		pcall(function()
+			ContentProvider:PreloadAsync({ sound })
+		end)
+	end)
+	while os.clock() < deadline do
+		if sound.SoundId ~= id then
+			return false
+		end
+		if sound.IsLoaded and sound.TimeLength > 0 then
+			return true
+		end
+		task.wait(0.1)
+	end
+	return sound.IsLoaded and sound.TimeLength > 0
+end
+
+local playIndex: (ch: Channel, index: number, attempts: number) -> ()
+
+-- 채널에서 index번 곡을 검증 후 재생. 실패하면 다음 곡 (목록 전체가 실패하면 10초 뒤 다시 시도)
+playIndex = function(ch: Channel, index: number, attempts: number)
+	local count = #ch.List
+	if count == 0 then
+		return
+	end
+	if attempts >= count then
+		warn(("[StudioSound] %s: 재생 가능한 곡이 없습니다 (모든 곡 로드 실패). 10초 뒤 다시 시도합니다."):format(ch.Name))
+		ch.Loading = false
+		local token = ch.Token
+		task.delay(10, function()
+			if ch.Token == token and ch.Active then
+				playIndex(ch, ch.Index % count + 1, 0)
+			end
+		end)
+		return
+	end
+	ch.Token += 1
+	local token = ch.Token
+	local i = (index - 1) % count + 1
+	local track = ch.List[i]
+	ch.Index = i
+	ch.Track = track
+	ch.Loading = true
+	local sound = ch.Sound
+	sound:Stop()
+	sound.SoundId = track.SoundId
+	task.spawn(function()
+		local ok = waitLoaded(sound, track.SoundId)
+		if ch.Token ~= token then
+			return
+		end
+		if not ok then
+			warn(("[StudioSound] 로드 실패, 다음 곡으로 넘어갑니다: %s | %s"):format(track.Title, track.SoundId))
+			playIndex(ch, i + 1, attempts + 1)
+			return
+		end
+		ch.Loading = false
+		if not ch.Active then
+			return
+		end
+		sound.TimePosition = track.StartTime or 0
+		sound.Volume = volumeOf(ch)
+		sound:Play()
+		print(("[StudioSound] Now playing (%s): %s | %s | %.0fs"):format(ch.Name, track.Title, track.SoundId, sound.TimeLength))
+	end)
+end
+
+local function newChannel(name: string, list: { TrackSpec }, loop: boolean): Channel
+	local mix = Instance.new("NumberValue")
+	mix.Name = "Mix" .. name
+	mix.Value = 0
+	mix.Changed:Connect(applyAll)
+	local ch: Channel = {
+		Name = name,
+		Sound = newSound(name, loop),
+		Mix = mix,
+		List = list,
+		Index = 1,
+		Track = nil,
+		Token = 0,
+		Loop = loop,
+		Active = false,
+		Loading = false,
+	}
+	ch.Sound.Ended:Connect(function()
+		if ch.Active and not ch.Loop then
+			playIndex(ch, ch.Index + 1, 0)
+		end
+	end)
+	return ch
+end
+
+-- 채널 켜기: 멈춰 있으면 지금 곡을 이어서(없으면 처음 곡부터) 튼다
+local function activate(ch: Channel, fade: number)
+	ch.Active = true
+	if ch.Track and not ch.Loading and ch.Sound.IsLoaded and ch.Sound.TimeLength > 0 then
+		if not ch.Sound.IsPlaying then
+			ch.Sound:Resume()
+		end
+	elseif not ch.Loading then
+		playIndex(ch, ch.Index, 0)
+	end
+	tweenTo(ch.Mix, 1, fade)
+end
+
+local function deactivate(ch: Channel, fade: number, stop: boolean)
+	ch.Active = false
+	local tween = tweenTo(ch.Mix, 0, fade)
+	local token = ch.Token
+	tween.Completed:Once(function()
+		if not ch.Active and ch.Token == token then
+			if stop then
+				ch.Sound:Stop()
+			else
+				ch.Sound:Pause()
+			end
+		end
+	end)
+end
+
+-- 한 번 재생하고 사라지는 효과음 (SoundService 직속 2D)
 local function playOneShot(track: TrackSpec)
 	if track.SoundId == "" then
 		return
 	end
-	local sound = newSound("OneShot", track.SoundId, false)
+	local sound = newSound("OneShot", false)
+	sound.SoundId = track.SoundId
 	sound.Volume = track.Volume * Audio.MasterVolume
-	guardLoad(sound, track.Fallback, track.Title)
 	sound.Ended:Once(function()
 		sound:Destroy()
 	end)
 	sound:Play()
+	task.delay(4, function()
+		if sound.Parent and not sound.IsLoaded then
+			warn(("[StudioSound] 효과음 로드 실패: %s | %s"):format(track.Title, track.SoundId))
+		end
+	end)
 	task.delay(15, function()
 		if sound.Parent then
 			sound:Destroy()
@@ -127,75 +236,48 @@ function StudioSoundController.Init()
 	end
 	started = true
 
-	folder = Instance.new("Folder")
-	folder.Name = "StudioAudio"
-	folder.Parent = SoundService
+	mixDuck = Instance.new("NumberValue")
+	mixDuck.Name = "MixDuck"
+	mixDuck.Value = 1
+	mixDuck.Changed:Connect(applyAll)
+	lobbyCh = newChannel("LobbyBGM", Audio.LobbyPlaylist, false)
+	studioCh = newChannel("StudioBGM", Audio.StudioPlaylist, false)
+	sigCh = newChannel("SigMusic", {}, true)
+	applyAll()
 
-	bgm = newSound("StudioBGM", Audio.Bgm.SoundId, true)
-	guardLoad(bgm, Audio.Bgm.Fallback, Audio.Bgm.Title)
-	sigSound = newSound("SigMusic", "", true)
-	mixBgm = newMix("MixBgm", 1)
-	mixSig = newMix("MixSig", 0)
-	mixDuck = newMix("MixDuck", 1)
-	local lobbyId = Audio.LobbyBgm.SoundId
-	if lobbyId ~= "" then
-		lobbySound = newSound("LobbyBGM", lobbyId, true)
-		guardLoad(lobbySound :: Sound, Audio.LobbyBgm.Fallback, Audio.LobbyBgm.Title)
-		mixLobby = newMix("MixLobby", 0)
-	end
-	apply()
-	if Audio.Bgm.SoundId ~= "" then
-		bgm:Play()
-	end
-
-	-- 워치독: 나와야 하는 곡이 멈춰 있으면 다시 튼다 (로딩 지연·재생 실패 복구)
+	-- 워치독: 켜진 채널이 로딩 중도 아닌데 멈춰 있으면 다음 곡으로 넘긴다
 	task.spawn(function()
 		while true do
 			task.wait(3)
-			local lobby = lobbySound
-			if lobbyMode and not sigActive then
-				if lobby and not lobby.IsPlaying then
-					lobby:Play()
+			for _, ch in { lobbyCh, studioCh, sigCh } do
+				if ch.Active and not ch.Loading and #ch.List > 0 and not ch.Sound.IsPlaying then
+					playIndex(ch, if ch.Loop then ch.Index else ch.Index + 1, 0)
 				end
-			elseif not sigActive then
-				if Audio.Bgm.SoundId ~= "" and not bgm.IsPlaying then
-					bgm:Play()
-				end
-			elseif sigSound.SoundId ~= "" and not sigSound.IsPlaying then
-				sigSound:Play()
 			end
 		end
 	end)
 end
 
--- 로비 화면: 스튜디오 클럽 BGM을 내리고 로비 BGM으로 크로스페이드 (방송 입장 시 반대로)
+-- 로비 화면이면 로비 플레이리스트, 방송이면 스튜디오 플레이리스트로 크로스페이드
 function StudioSoundController.SetLobbyMode(on: boolean)
-	if not started or lobbyMode == on then
+	if not started or (lobbyMode == on and (if on then lobbyCh.Active else studioCh.Active)) then
 		return
 	end
 	lobbyMode = on
 	local fade = 1.2
-	tweenTo(mixBgm, if on then 0 else 1, fade)
-	local lobby = lobbySound
-	local lobbyMix = mixLobby
-	if lobby and lobbyMix then
-		if on then
-			if not lobby.IsPlaying then
-				lobby:Play()
-			end
-			tweenTo(lobbyMix, 1, fade)
-		else
-			local tween = tweenTo(lobbyMix, 0, fade)
-			tween.Completed:Once(function()
-				if not lobbyMode then
-					lobby:Pause()
-				end
-			end)
-		end
+	if sigCh.Active then
+		return -- 시그 곡이 끝나면 StopSigMusic이 맞는 채널을 켠다
+	end
+	if on then
+		deactivate(studioCh, fade, false)
+		activate(lobbyCh, fade)
+	else
+		deactivate(lobbyCh, fade, false)
+		activate(studioCh, fade)
 	end
 end
 
--- BGM·시그 곡을 잠깐 낮췄다가(덕킹) hold초 뒤 부드럽게 되돌린다. 겹쳐 불리면 마지막 요청 기준으로 연장된다.
+-- 음악을 잠깐 낮췄다가(덕킹) hold초 뒤 부드럽게 되돌린다. 겹쳐 불리면 마지막 요청 기준으로 연장된다.
 function StudioSoundController.Duck(hold: number?)
 	duckToken += 1
 	local token = duckToken
@@ -249,9 +331,9 @@ function StudioSoundController.Speak(text: string)
 		local wire: any = Instance.new("Wire" :: any)
 		wire.SourceInstance = speech
 		wire.TargetInstance = output
-		speech.Parent = folder
-		output.Parent = folder
-		wire.Parent = folder
+		speech.Parent = SoundService
+		output.Parent = SoundService
+		wire.Parent = SoundService
 		local function cleanup()
 			for _, inst in { speech, output, wire } do
 				if inst.Parent then
@@ -268,40 +350,31 @@ function StudioSoundController.Speak(text: string)
 	end
 end
 
--- 시그 시작: 등급별 댄스 곡으로 크로스페이드
+-- 시그 시작: 등급별 후보 중 무작위 1곡으로 크로스페이드 (못 불러오면 다음 후보)
 function StudioSoundController.StartSigMusic(grade: string)
-	local track: TrackSpec? = Audio.SigMusic[grade] or Audio.SigMusic.Common
-	sigToken += 1
-	if not track or track.SoundId == "" then
+	if not started then
 		return
 	end
-	sigTrackVolume = track.Volume
-	sigActive = true
-	sigSound:Stop()
-	sigSound.SoundId = track.SoundId
-	guardLoad(sigSound, track.Fallback, track.Title)
-	sigSound.TimePosition = track.StartTime or 0
-	mixSig.Value = 0
-	sigSound:Play()
-	tweenTo(mixSig, 1, Audio.SigFadeIn)
-	tweenTo(mixBgm, 0, Audio.SigFadeIn)
+	local list = Audio.SigMusic[grade] or Audio.SigMusic.Common
+	if not list or #list == 0 then
+		return
+	end
+	sigCh.List = list
+	sigCh.Index = rng:NextInteger(1, #list)
+	sigCh.Track = nil
+	sigCh.Mix.Value = 0
+	activate(sigCh, Audio.SigFadeIn)
+	deactivate(lobbyCh, Audio.SigFadeIn, false)
+	deactivate(studioCh, Audio.SigFadeIn, false)
 end
 
--- 시그 끝: 시그 곡을 줄이고 기본 BGM으로 복귀
+-- 시그 끝: 시그 곡을 줄이고 지금 화면의 플레이리스트로 복귀
 function StudioSoundController.StopSigMusic()
-	sigActive = false
-	sigToken += 1
-	local token = sigToken
-	tweenTo(mixBgm, if lobbyMode then 0 else 1, Audio.SigFadeOut)
-	local tween = tweenTo(mixSig, 0, Audio.SigFadeOut)
-	tween.Completed:Once(function()
-		if token == sigToken then
-			sigSound:Stop()
-		end
-	end)
-	if not bgm.IsPlaying and Audio.Bgm.SoundId ~= "" then
-		bgm:Play()
+	if not started or not sigCh.Active then
+		return
 	end
+	deactivate(sigCh, Audio.SigFadeOut, true)
+	activate(if lobbyMode then lobbyCh else studioCh, Audio.SigFadeOut)
 end
 
 return StudioSoundController

@@ -127,6 +127,11 @@ local function intensity(pattern: string, phase: number, u: number): number
 		return flash * (0.55 + 0.45 * math.sin(TAU * (phase - u)))
 	elseif pattern == "Rainbow" then
 		return 0.6 + 0.4 * math.sin(TAU * (phase * 1.5 - u))
+	elseif pattern == "Royal" then
+		-- 프리미엄(로벅스) 전용: 5면 전체를 빠르게 훑는 황금 광택 + 박자마다 번쩍이는 하이라이트
+		local sweep = 0.5 + 0.5 * math.sin(TAU * (phase * 1.3 - u * 3))
+		local flash = if frac(phase) < 0.12 then 1 else 0
+		return math.max(0.35 + 0.65 * sweep * sweep, flash)
 	end
 	-- Wave (기본)
 	return 0.5 + 0.5 * math.sin(TAU * (phase - u))
@@ -349,10 +354,41 @@ end
 -- 프레임 업데이트
 -- ============================================================
 
+-- 로벅스 연출(대표석 즉시 착석 등): 서버 StageThemeService.Flash가 알린 색·패턴으로 잠깐 5면 전체를 덮는다
+local FlashAttrs = Config.Monetization.FlashAttributes
+local flashUntil = 0
+local flashPrimary = Color3.fromRGB(255, 200, 50)
+local flashSecondary = Color3.fromRGB(255, 245, 210)
+local flashPattern = "Royal"
+
+local function readFlash()
+	local seconds = ReplicatedStorage:GetAttribute(FlashAttrs.Until)
+	local p1 = ReplicatedStorage:GetAttribute(FlashAttrs.Primary)
+	local p2 = ReplicatedStorage:GetAttribute(FlashAttrs.Secondary)
+	local pattern = ReplicatedStorage:GetAttribute(FlashAttrs.Pattern)
+	if typeof(p1) == "Color3" then
+		flashPrimary = p1
+	end
+	if typeof(p2) == "Color3" then
+		flashSecondary = p2
+	end
+	flashPattern = if typeof(pattern) == "string" and pattern ~= "" then pattern else "Royal"
+	flashUntil = os.clock() + (if typeof(seconds) == "number" then seconds else 6)
+	burstReactions(12, true)
+end
+
 local function update(dt: number)
 	local now = os.clock()
 	local palette = currentPalette(now)
 	local pattern = currentPattern
+	if now < flashUntil then
+		palette.Primary = flashPrimary
+		palette.Secondary = flashSecondary
+		palette.Accent = flashPrimary:Lerp(Color3.new(1, 1, 1), 0.4)
+		palette.EqEnergy = 1
+		palette.Bloom = math.max(palette.Bloom, 0.8)
+		pattern = flashPattern
+	end
 	local fx = if themeName ~= Themes.DefaultTheme then boost else 1
 	if fx > 1 then
 		-- 희귀 시그 ThemeBoost: 이퀄라이저·Bloom·스포트라이트를 조금 더 키운다 (Bloom은 눈부심 완화 상한 1 안에서)
@@ -501,6 +537,7 @@ function StudioLEDController.Init()
 
 	-- Seq는 서버가 테마 값을 모두 쓴 뒤 마지막에 올린다.
 	ReplicatedStorage:GetAttributeChangedSignal(Attrs.Seq):Connect(readTheme)
+	ReplicatedStorage:GetAttributeChangedSignal(FlashAttrs.Seq):Connect(readFlash)
 	ReplicatedStorage:GetAttributeChangedSignal(Attrs.Hype):Connect(function()
 		local hype = ReplicatedStorage:GetAttribute(Attrs.Hype)
 		if typeof(hype) ~= "number" then

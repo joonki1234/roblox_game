@@ -140,10 +140,21 @@ end
 
 -- 시그 출격 요청 후원: 턴 시작 직전 시청자가 "시그 가자!" 멘트와 함께 먼저 쏜다(등급별 멘트 그룹 + 장착 시그 멘트).
 -- 시그 출격 후원: 장착 시그의 개수(Balloons)가 기준이다.
+-- 로벅스 전용 프리미엄 시그 보너스 (별풍선 배율, 기여도 배율). 일반 시그는 (1, 1)
+local function premiumBonus(performer: Player): (number, number)
+	local sig = SigGachaService.GetEquippedSig(performer)
+	if sig.Premium then
+		local p = Config.Monetization.PremiumSig
+		return p.BalloonMultiplier, p.ContributionBonus
+	end
+	return 1, 1
+end
+
 function DonationService.GrantSigCallDonation(performer: Player, grade: string, burst: boolean): number
 	local sig = SigGachaService.GetEquippedSig(performer)
 	local base = if sig.Balloons and sig.Balloons > 0 then sig.Balloons else Config.SigTurn.CallBalloons
-	local balloons = base * personalMultiplier(performer, true)
+	local balloonBonus, contributionBonus = premiumBonus(performer)
+	local balloons = base * personalMultiplier(performer, true) * balloonBonus
 	if burst then
 		balloons *= Config.SigTurn.TensionBurstMultiplier
 	end
@@ -155,7 +166,7 @@ function DonationService.GrantSigCallDonation(performer: Player, grade: string, 
 		grade,
 		true,
 		sig.ChatLines,
-		DonationService.GetContributionMultiplier(sig.Rarity)
+		DonationService.GetContributionMultiplier(sig.Rarity) * contributionBonus
 	)
 end
 
@@ -168,7 +179,7 @@ end
 function DonationService.PreviewSigCall(performer: Player, burst: boolean): number
 	local sig = SigGachaService.GetEquippedSig(performer)
 	local base = if sig.Balloons and sig.Balloons > 0 then sig.Balloons else Config.SigTurn.CallBalloons
-	local balloons = base * personalMultiplier(performer, true)
+	local balloons = base * personalMultiplier(performer, true) * (premiumBonus(performer))
 	if burst then
 		balloons *= Config.SigTurn.TensionBurstMultiplier
 	end
@@ -181,7 +192,8 @@ function DonationService.GrantSigDonation(performer: Player, hype: number, burst
 	local cfg = Config.SigTurn
 	local clampedHype = math.clamp(hype, 0, cfg.MaxHype)
 	local balloons = cfg.BaseBalloons + clampedHype * cfg.BalloonsPerHype
-	balloons *= personalMultiplier(performer, true)
+	local balloonBonus, contributionBonus = premiumBonus(performer)
+	balloons *= personalMultiplier(performer, true) * balloonBonus
 	if burst then
 		balloons *= cfg.TensionBurstMultiplier
 	end
@@ -195,7 +207,7 @@ function DonationService.GrantSigDonation(performer: Player, hype: number, burst
 		grade,
 		jackpot,
 		nil,
-		DonationService.GetContributionMultiplier(grade)
+		DonationService.GetContributionMultiplier(grade) * contributionBonus
 	)
 end
 

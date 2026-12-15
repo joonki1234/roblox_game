@@ -118,6 +118,30 @@ local function play(sigId: string)
 				if track then
 					currentTrack = track
 					if waitLoaded(track, token) then
+						-- 로벅스 전용 프리미엄 시그: ComboSeconds마다 다음 댄스 동작으로 이어 추는 콤보 댄스
+						local combo = def and def.Combo
+						if combo and #combo > 1 then
+							local step = def and def.ComboSeconds or 3
+							local index = 1
+							while token == playToken do
+								task.wait(step)
+								if token ~= playToken then
+									return
+								end
+								index = index % #combo + 1
+								local nextTrack = tryPlay(animator, combo[index], speed)
+								if nextTrack then
+									local previous = currentTrack
+									currentTrack = nextTrack
+									if previous and previous ~= nextTrack then
+										previous:Stop(0.25)
+										task.delay(0.4, function()
+											previous:Destroy()
+										end)
+									end
+								end
+							end
+						end
 						return
 					end
 					warn(("[SigDanceController] %s 재생 실패 -> 기본 댄스로 폴백"):format(id))

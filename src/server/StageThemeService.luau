@@ -120,6 +120,18 @@ function StageThemeService.BeginSig(
 	publish(grade, performerName, currentSigName)
 end
 
+-- 로벅스 연출: seconds 동안 5면 LED 전체를 지정 색·패턴(기본 황금 Royal)으로 덮는다. 시그 테마 위에 잠깐 겹친다.
+local flashSeq = 0
+function StageThemeService.Flash(primary: Color3, secondary: Color3, pattern: string, seconds: number)
+	local A = Config.Monetization.FlashAttributes
+	ReplicatedStorage:SetAttribute(A.Primary, primary)
+	ReplicatedStorage:SetAttribute(A.Secondary, secondary)
+	ReplicatedStorage:SetAttribute(A.Pattern, pattern)
+	ReplicatedStorage:SetAttribute(A.Until, seconds)
+	flashSeq += 1
+	ReplicatedStorage:SetAttribute(A.Seq, flashSeq)
+end
+
 -- 시그 도중 등급 테마를 바꾼다 (호응으로 달아오를 때). 같은 등급이면 무시.
 function StageThemeService.SetGrade(grade: string)
 	if not active or grade == currentGrade or not isGrade(grade) then

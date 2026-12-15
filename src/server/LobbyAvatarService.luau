@@ -68,44 +68,55 @@ local function normalize(model: Model)
 	end
 end
 
--- 치장 머리띠(ItemService "CosmeticHead")를 새 모델 머리에 같은 상대 위치로 옮겨 붙인다
-local function copyCosmeticHead(character: Model, model: Model)
-	local src = character:FindFirstChild("CosmeticHead")
-	local oldHead = character:FindFirstChild("Head")
-	local newHead = model:FindFirstChild("Head")
-	if not (src and oldHead and oldHead:IsA("BasePart") and newHead and newHead:IsA("BasePart")) then
-		return
-	end
-	local copy = src:Clone()
-	for _, d in copy:GetDescendants() do
-		if d:IsA("WeldConstraint") or d:IsA("Weld") then
-			d:Destroy()
-		end
-	end
-	local srcParts: { BasePart } = {}
-	for _, d in src:GetChildren() do
-		if d:IsA("BasePart") then
-			table.insert(srcParts, d)
-		end
-	end
-	local i = 0
-	for _, d in copy:GetChildren() do
-		if d:IsA("BasePart") then
-			i += 1
-			local from = srcParts[i]
-			if from then
-				d.CFrame = newHead.CFrame * oldHead.CFrame:ToObjectSpace(from.CFrame)
+-- 치장 모델(ItemService: CosmeticHead/Back/Prop/Fx)을 새 모델의 같은 이름 부위(Head/UpperTorso/HumanoidRootPart)에
+-- 같은 상대 위치로 옮겨 붙인다. 오라 파티클(HumanoidRootPart의 CosmeticAura Attachment)도 복사한다.
+local function copyCosmetics(character: Model, model: Model)
+	for _, name in Config.Items.ModelNames do
+		local src = character:FindFirstChild(name)
+		if src then
+			local copy = src:Clone()
+			local srcParts: { BasePart } = {}
+			for _, d in src:GetChildren() do
+				if d:IsA("BasePart") then
+					table.insert(srcParts, d)
+				end
 			end
-			d.Anchored = false
-			d.CanCollide = false
-			d.Massless = true
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0 = newHead
-			weld.Part1 = d
-			weld.Parent = d
+			local i = 0
+			for _, d in copy:GetChildren() do
+				if d:IsA("BasePart") then
+					i += 1
+					local from = srcParts[i]
+					local weld = from and from:FindFirstChildOfClass("WeldConstraint")
+					local oldAnchor = weld and weld.Part0
+					local newAnchor = oldAnchor and model:FindFirstChild(oldAnchor.Name)
+					for _, w in d:GetChildren() do
+						if w:IsA("WeldConstraint") or w:IsA("Weld") then
+							w:Destroy()
+						end
+					end
+					if from and oldAnchor and newAnchor and newAnchor:IsA("BasePart") then
+						d.CFrame = newAnchor.CFrame * oldAnchor.CFrame:ToObjectSpace(from.CFrame)
+						d.Anchored = false
+						d.CanCollide = false
+						d.Massless = true
+						local nw = Instance.new("WeldConstraint")
+						nw.Part0 = newAnchor
+						nw.Part1 = d
+						nw.Parent = d
+					else
+						d:Destroy()
+					end
+				end
+			end
+			copy.Parent = model
 		end
 	end
-	copy.Parent = model
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local aura = root and root:FindFirstChild("CosmeticAura")
+	local newRoot = model:FindFirstChild("HumanoidRootPart")
+	if aura and newRoot then
+		aura:Clone().Parent = newRoot
+	end
 end
 
 local function build(player: Player)
@@ -143,7 +154,7 @@ local function build(player: Player)
 		local model = result :: Model
 		model.Name = nameOf(player)
 		if character then
-			pcall(copyCosmeticHead, character, model)
+			pcall(copyCosmetics, character, model)
 		end
 		normalize(model)
 		local stamp = player:GetAttribute(P.StampAttribute)
@@ -157,14 +168,26 @@ local function build(player: Player)
 	end)
 end
 
+-- 실제 캐릭터도 루트를 뺀 모든 몸 파트·악세서리를 보이게 맞춘다 (숨김 로직이 없더라도 외형 로딩 뒤 한 번 정상화)
+local function showCharacter(character: Model)
+	for _, d in character:GetDescendants() do
+		if d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" then
+			d.Transparency = 0
+		elseif d:IsA("Decal") and d.Name == "face" then
+			d.Transparency = 0
+		end
+	end
+end
+
 local function onPlayer(player: Player)
-	player.CharacterAppearanceLoaded:Connect(function()
+	player.CharacterAppearanceLoaded:Connect(function(character)
+		showCharacter(character)
 		build(player)
 	end)
-	-- 치장(머리띠) 장착·해제도 쇼케이스에 반영
+	-- 치장(머리·등·소품·오라) 장착·해제도 쇼케이스에 반영
 	player.CharacterAdded:Connect(function(character)
 		local function onCosmetic(child: Instance)
-			if child.Name == "CosmeticHead" then
+			if table.find(Config.Items.ModelNames, child.Name) then
 				build(player)
 			end
 		end

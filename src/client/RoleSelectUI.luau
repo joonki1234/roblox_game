@@ -163,7 +163,7 @@ local function makeSeatButton(parent: Instance, number: number, pos: Vector2, si
 		Style = if isThrone then "Gold" else "Ghost",
 		Z = 56,
 	})
-	local stroke = b:FindFirstChildOfClass("UIStroke") :: UIStroke
+	local stroke = UIKit.FillOf(b):FindFirstChildOfClass("UIStroke") :: UIStroke
 	local num = UIKit.Label(b, { Name = "Num", Text = ("%02d  %s"):format(number, slotTitle(number)), Pos = UDim2.fromScale(0.08, 0.1), Size = UDim2.fromScale(0.84, 0.38), Font = UI.FontBlack, Color = UI.Gold, Z = 58 })
 	local name = UIKit.Label(b, { Name = "Who", Text = "공석", Pos = UDim2.fromScale(0.06, 0.54), Size = UDim2.fromScale(0.88, 0.34), Font = UI.FontBody, Z = 58 })
 	local dot = Instance.new("Frame")

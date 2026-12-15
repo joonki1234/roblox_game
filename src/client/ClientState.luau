@@ -83,6 +83,10 @@ function ClientState.Physique(action: string, arg: any?): any
 	return invoke(Remotes.Functions.Physique, action, arg)
 end
 
+function ClientState.Monetization(action: string, arg: any?): any
+	return invoke(Remotes.Functions.Monetization, action, arg)
+end
+
 function ClientState.Profile(): any
 	return invoke(Remotes.Functions.Profile, "Get")
 end

@@ -520,58 +520,94 @@ end
 -- 화면 구성
 -- ============================================================
 
-local function buildEntryModal()
-	entryModal = UIKit.Modal(gui, { Name = "Entry", Title = "방송 입장", Size = UDim2.fromScale(0.6, 0.66), Aspect = 1.65 })
-	local body = entryModal.Body
-	UIKit.Label(body, { Text = "채널", Pos = UDim2.fromScale(0, 0), Size = UDim2.fromScale(0.3, 0.06), Align = Enum.TextXAlignment.Left, Font = UI.FontBlack, Color = UI.Gold })
-	for i, ch in Config.Channels.List do
-		local b = UIKit.Button(body, {
-			Name = "Channel_" .. ch.Id,
-			Text = ch.Label,
-			Pos = UDim2.fromScale((i - 1) * 0.34, 0.08),
-			Size = UDim2.fromScale(0.32, 0.14),
-			Style = "Ghost",
-		})
-		local text = b:FindFirstChild("Text")
-		if text and text:IsA("TextLabel") then
-			text.Position = UDim2.fromScale(0.16, 0.1)
-			text.Size = UDim2.fromScale(0.74, 0.5)
+-- 방송 입장 2단계: [1] 방송 채널 선택 (혼성 / 남자엑셀 / 여자엑셀) -> 클릭 즉시 [2] 역할 선택 (시청자 / 플레이어(BJ))
+local entryChannelPage: Frame
+local entryRolePage: Frame
+local entryChannelLabel: TextLabel
+
+local function showEntryStep(step: number)
+	entryChannelPage.Visible = step == 1
+	entryRolePage.Visible = step == 2
+	entryModal.Title.Text = if step == 1 then "방송 채널 선택" else "역할 선택"
+	if step == 2 then
+		local mine = ClientState.GetChannel()
+		for _, ch in Config.Channels.List do
+			if ch.Id == mine then
+				entryChannelLabel.Text = ch.Label .. " 채널"
+			end
 		end
-		-- 채널 색은 작은 점으로만 (버튼 몸통은 보라 통일)
+	end
+end
+
+local function openEntry()
+	entryModal.Open()
+	showEntryStep(1)
+	refreshChannelCounts()
+end
+
+local function buildEntryModal()
+	entryModal = UIKit.Modal(gui, { Name = "Entry", Title = "방송 채널 선택", Size = UDim2.fromScale(0.6, 0.66), Aspect = 1.65 })
+	local body = entryModal.Body
+
+	-- [1] 채널 선택
+	entryChannelPage = Instance.new("Frame")
+	entryChannelPage.Name = "ChannelPage"
+	entryChannelPage.BackgroundTransparency = 1
+	entryChannelPage.Size = UDim2.fromScale(1, 1)
+	entryChannelPage.Parent = body
+	for i, ch in Config.Channels.List do
+		local card = UIKit.Panel(entryChannelPage, { Name = "Card_" .. ch.Id, Pos = UDim2.fromScale((i - 1) * 0.34, 0.04), Size = UDim2.fromScale(0.32, 0.92), Stroke = ch.Color })
 		local dot = Instance.new("Frame")
-		dot.AnchorPoint = Vector2.new(0, 0.5)
-		dot.Position = UDim2.fromScale(0.07, 0.35)
-		dot.Size = UDim2.fromScale(0.06, 0.2)
+		dot.AnchorPoint = Vector2.new(0.5, 0.5)
+		dot.Position = UDim2.fromScale(0.5, 0.22)
+		dot.Size = UDim2.fromScale(0.26, 0.26)
 		dot.BackgroundColor3 = ch.Color
-		dot.ZIndex = b.ZIndex + 2
-		dot.Parent = b
+		dot.BorderSizePixel = 0
+		dot.Parent = card
 		UIKit.Corner(dot, 1)
 		UIKit.Aspect(dot, 1)
-		local count = UIKit.Label(b, { Text = "0명", Pos = UDim2.fromScale(0.1, 0.62), Size = UDim2.fromScale(0.8, 0.26), Font = UI.FontBody, Color = UI.SubText, Z = b.ZIndex + 2 })
+		UIKit.Stroke(dot, UI.Gold, 2, 0.1)
+		UIKit.Label(card, { Text = ch.Label, Anchor = Vector2.new(0.5, 0.5), Pos = UDim2.fromScale(0.5, 0.47), Size = UDim2.fromScale(0.82, 0.14), Font = UI.FontBlack })
+		local count = UIKit.Label(card, { Text = "0명", Anchor = Vector2.new(0.5, 0.5), Pos = UDim2.fromScale(0.5, 0.6), Size = UDim2.fromScale(0.7, 0.08), Font = UI.FontBody, Color = UI.SubText })
+		local b = UIKit.Button(card, { Name = "Channel_" .. ch.Id, Text = "입장", Pos = UDim2.fromScale(0.5, 0.82), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.7, 0.16), Style = "Ghost" })
 		channelCards[ch.Id] = { Button = b, Count = count }
 		b.Activated:Connect(function()
 			local result = ClientState.Seat("SetChannel", ch.Id)
 			if typeof(result) == "table" and result.Message and not result.Ok then
 				UIKit.Toast(tostring(result.Message), UI.Pink)
+				return
 			end
 			refreshChannelCounts()
 			refreshChips()
+			showEntryStep(2)
 		end)
 	end
 
-	UIKit.Label(body, { Text = "역할", Pos = UDim2.fromScale(0, 0.27), Size = UDim2.fromScale(0.3, 0.06), Align = Enum.TextXAlignment.Left, Font = UI.FontBlack, Color = UI.Gold })
+	-- [2] 역할 선택
+	entryRolePage = Instance.new("Frame")
+	entryRolePage.Name = "RolePage"
+	entryRolePage.BackgroundTransparency = 1
+	entryRolePage.Size = UDim2.fromScale(1, 1)
+	entryRolePage.Visible = false
+	entryRolePage.Parent = body
+	local back = UIKit.Button(entryRolePage, { Text = "채널 다시 선택", Pos = UDim2.fromScale(0, 0.02), Size = UDim2.fromScale(0.26, 0.11), Style = "Ghost" })
+	back.Activated:Connect(function()
+		showEntryStep(1)
+		refreshChannelCounts()
+	end)
+	entryChannelLabel = UIKit.Label(entryRolePage, { Text = "", Anchor = Vector2.new(0.5, 0), Pos = UDim2.fromScale(0.5, 0.03), Size = UDim2.fromScale(0.4, 0.09), Font = UI.FontBlack, Color = UI.Gold })
 
 	local function roleCard(x: number, title: string, desc: string, image: string, style: string, onPick: () -> ())
-		local card = UIKit.Panel(body, { Pos = UDim2.fromScale(x, 0.35), Size = UDim2.fromScale(0.485, 0.63), Image = "StageBackdrop", Stroke = if style == "Gold" then UI.Gold else UI.Lavender })
+		local card = UIKit.Panel(entryRolePage, { Pos = UDim2.fromScale(x, 0.17), Size = UDim2.fromScale(0.485, 0.81), Image = "StageBackdrop", Stroke = if style == "Gold" then UI.Gold else UI.Lavender })
 		local icon = UIKit.Image(card, { Image = image, Pos = UDim2.fromScale(0.5, 0.27), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.3, 0.34), Scale = Enum.ScaleType.Fit, Color = UI.Gold:Lerp(Color3.new(1, 1, 1), 0.3), Fallback = { UI.Violet } })
 		UIKit.Aspect(icon, 1)
-		UIKit.Label(card, { Text = title, Pos = UDim2.fromScale(0.05, 0.48), Size = UDim2.fromScale(0.9, 0.14), Font = UI.FontBlack })
-		UIKit.Label(card, { Text = desc, Pos = UDim2.fromScale(0.08, 0.63), Size = UDim2.fromScale(0.84, 0.09), Font = UI.FontBody, Color = UI.SubText })
+		UIKit.Label(card, { Text = title, Anchor = Vector2.new(0.5, 0.5), Pos = UDim2.fromScale(0.5, 0.55), Size = UDim2.fromScale(0.88, 0.13), Font = UI.FontBlack })
+		UIKit.Label(card, { Text = desc, Anchor = Vector2.new(0.5, 0.5), Pos = UDim2.fromScale(0.5, 0.67), Size = UDim2.fromScale(0.84, 0.08), Font = UI.FontBody, Color = UI.SubText })
 		local b = UIKit.Button(card, { Text = "선택", Pos = UDim2.fromScale(0.5, 0.86), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.6, 0.15), Style = style })
 		b.Activated:Connect(onPick)
 	end
 
-	roleCard(0, "시청자", "관전 · 채팅 · 선물", "Camera", "Primary", function()
+	roleCard(0, "시청자 입장", "관전 · 채팅 · 선물", "Camera", "Primary", function()
 		entryModal.Close()
 		local result = ClientState.Seat("Viewer", nil)
 		if typeof(result) == "table" and result.Message and not result.Ok then
@@ -579,7 +615,7 @@ local function buildEntryModal()
 		end
 		ClientState.Do("EnterBroadcast")
 	end)
-	roleCard(0.515, "플레이어 (BJ)", "좌석 착석 · 시그 댄스 · 직급전", "Mic", "Gold", function()
+	roleCard(0.515, "플레이어 (BJ)", "좌석 선택 · 시그 댄스 · 직급전", "Mic", "Gold", function()
 		entryModal.Close()
 		ClientState.Do("OpenRoleSelect")
 	end)
@@ -684,7 +720,7 @@ local function renderCosmetics(snapshot: any)
 		return
 	end
 	for i, item in Config.Items.Cosmetics do
-		local equipped = snapshot.Head == item.Id or snapshot.Aura == item.Id
+		local equipped = snapshot.Head == item.Id or snapshot.Aura == item.Id or snapshot.Back == item.Id or snapshot.Prop == item.Id
 		local unlocked = snapshot.Unlocked[item.Id] == true
 		local row = Instance.new("Frame")
 		row.LayoutOrder = i
@@ -707,12 +743,14 @@ local function renderCosmetics(snapshot: any)
 			local img = UIKit.Image(swatch, { Image = item.Texture, Pos = UDim2.fromScale(0.1, 0.1), Size = UDim2.fromScale(0.8, 0.8), Scale = Enum.ScaleType.Fit, Fallback = { item.Color } })
 			UIKit.Aspect(img, 1)
 		end
-		local slotLabel = if item.Slot == "Head" then "머리띠" else "오라"
+		local slotLabel = Config.Items.SlotLabels[item.Slot] or item.Slot
 		UIKit.Label(row, { Text = ("[%s] %s"):format(slotLabel, item.Name), Pos = UDim2.fromScale(0.11, 0.08), Size = UDim2.fromScale(0.6, 0.5), Align = Enum.TextXAlignment.Left })
 		local unlock = item.Unlock
 		local need = if unlock.Kind == "Free"
 			then "기본"
 			elseif unlock.Kind == "DanceLevel" then ("댄스 Lv.%d"):format(unlock.Value)
+			elseif unlock.Kind == "Coins" then ("FD 상점 · %s코인"):format(UIKit.Comma(unlock.Value))
+			elseif unlock.Kind == "Robux" then "FD 상점 · 로벅스 한정"
 			else ("출석 %d일"):format(unlock.Value)
 		UIKit.Label(row, { Text = need, Pos = UDim2.fromScale(0.11, 0.58), Size = UDim2.fromScale(0.6, 0.34), Align = Enum.TextXAlignment.Left, Color = UI.SubText, Font = UI.FontBody })
 		if equipped then
@@ -730,6 +768,26 @@ local function renderCosmetics(snapshot: any)
 					end
 				end
 			end)
+		elseif unlock.Kind == "Coins" then
+			local b = UIKit.Button(row, { Text = "구매", Pos = UDim2.fromScale(0.76, 0.18), Size = UDim2.fromScale(0.21, 0.64), Style = "Gold" })
+			local id = item.Id
+			b.Activated:Connect(function()
+				local result = ClientState.Item("Buy", id)
+				if typeof(result) == "table" then
+					cosmeticMessage.Text = tostring(result.Message or "")
+					renderCosmetics(result)
+					if result.Ok then
+						UIKit.PlaySound("Reward")
+						task.delay(1.2, rebuildShowcase)
+					end
+				end
+			end)
+		elseif unlock.Kind == "Robux" then
+			local b = UIKit.Button(row, { Text = "VIP 상점", Pos = UDim2.fromScale(0.76, 0.18), Size = UDim2.fromScale(0.21, 0.64), Style = "Gold" })
+			b.Activated:Connect(function()
+				cosmeticModal.Close()
+				ClientState.Do("OpenShop", "Robux")
+			end)
 		else
 			UIKit.Label(row, { Text = "잠김", Pos = UDim2.fromScale(0.75, 0.2), Size = UDim2.fromScale(0.22, 0.6), Color = UI.SubText })
 		end
@@ -737,7 +795,7 @@ local function renderCosmetics(snapshot: any)
 end
 
 local function buildCosmeticModal()
-	cosmeticModal = UIKit.Modal(gui, { Name = "Cosmetic", Title = "치장", Size = UDim2.fromScale(0.5, 0.72), Aspect = 1.15 })
+	cosmeticModal = UIKit.Modal(gui, { Name = "Cosmetic", Title = "치장 · FD 상점", Size = UDim2.fromScale(0.5, 0.72), Aspect = 1.15 })
 	local body = cosmeticModal.Body
 	cosmeticMessage = UIKit.Label(body, { Text = "", Size = UDim2.fromScale(1, 0.06), Color = UI.SubText, Font = UI.FontBody })
 	cosmeticList = Instance.new("ScrollingFrame")
@@ -803,8 +861,7 @@ local function build()
 	menu.Parent = root
 	local entries = {
 		{ Text = "방송 입장", Style = "Gold", Icon = "Mic", Action = function()
-			entryModal.Open()
-			refreshChannelCounts()
+			openEntry()
 		end },
 		{ Text = "피지컬 강화", Icon = "StarBurst", Action = function()
 			ClientState.Do("OpenPhysique")
@@ -816,6 +873,9 @@ local function build()
 			cosmeticModal.Open()
 			renderCosmetics(ClientState.Item("Get", nil))
 		end },
+		{ Text = "VIP 상점", Icon = "Crown", Action = function()
+			ClientState.Do("OpenShop", "Robux")
+		end },
 		{ Text = "접속 보상", Icon = "Gift", Action = function()
 			ClientState.Do("OpenAttendance")
 		end },
@@ -826,14 +886,14 @@ local function build()
 		local b = UIKit.Button(menu, {
 			Name = "Menu" .. i,
 			Text = e.Text,
-			Pos = UDim2.fromScale(0, if first then 0 else 0.19 + (i - 2) * 0.16),
-			Size = UDim2.fromScale(1, if first then 0.16 else 0.13),
+			Pos = UDim2.fromScale(0, if first then 0 else 0.19 + (i - 2) * 0.135),
+			Size = UDim2.fromScale(1, if first then 0.16 else 0.115),
 			Style = e.Style,
 			Icon = e.Icon,
 		})
 		b.Activated:Connect(e.Action)
 		if first then
-			local glow = b:FindFirstChildOfClass("UIStroke")
+			local glow = UIKit.FillOf(b):FindFirstChildOfClass("UIStroke")
 			if glow then
 				glow.Thickness = 2.5
 				TweenService:Create(glow, TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.65 }):Play()
@@ -956,8 +1016,7 @@ local function setVisible(visible: boolean)
 			enteredOnce = true
 			task.delay(0.8, function()
 				if root.Visible then
-					entryModal.Open()
-					refreshChannelCounts()
+					openEntry()
 				end
 			end)
 		end
@@ -979,8 +1038,7 @@ function LobbyUI.Init()
 		setVisible(screen == "Lobby")
 	end)
 	ClientState.Register("OpenEntry", function()
-		entryModal.Open()
-		refreshChannelCounts()
+		openEntry()
 	end)
 	ClientState.Register("OpenProfile", openProfile)
 	ClientState.Register("OpenCosmetic", function()

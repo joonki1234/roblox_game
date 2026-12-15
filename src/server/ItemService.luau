@@ -5,7 +5,9 @@
 --  - 선물하기: 보낸 사람 코인으로 지금 무대 주인공(시그 퍼포머, 없으면 대표석 주인)에게 응원 선물을 보낸다.
 --      별풍선은 오가지 않는다(System-Only Donations). 대신 스튜디오 텐션 + 진행 중 시그 호응 점수가 오르고,
 --      보낸 사람의 기여도가 쌓이며, 모두에게 선물 연출(Remotes.GiftFx)이 뜬다.
---  - 치장: 네온 머리띠(Head) / 파티클 오라(Aura). 해금 조건 = 무료 / 댄스 레벨 / 누적 출석일. 장착은 캐릭터에 바로 붙는다.
+--  - 치장(FD 상점): 머리(Head: 네온 머리띠·네온 크라운·천사 링) / 등(Back: 홀로그램 날개) / 소품(Prop: 골든 스탠드 마이크)
+--      / 오라(Aura: 파티클 오라·VIP 골드 링·갤럭시 소용돌이·보라 불꽃·네온 번개).
+--      해금 조건 = 무료 / 댄스 레벨 / 누적 출석일 / 코인 1회 구매("Buy") / 로벅스(MonetizationService.GrantCosmetic). 장착은 캐릭터에 바로 붙는다.
 -- 무지개 머리띠 색 순환은 클라이언트(DanceFxUI)가 CollectionService 태그 "RainbowCosmetic"를 보고 로컬로 돌린다.
 
 local CollectionService = game:GetService("CollectionService")
@@ -29,6 +31,7 @@ local lastRequestAt: { [Player]: number } = {}
 local giftRemote: RemoteEvent
 
 local RAINBOW_TAG = "RainbowCosmetic"
+local owned: { [Player]: { [string]: boolean } } = {} -- 코인·로벅스로 산 치장 (로벅스 구매분은 MonetizationService가 DataStore에서 다시 넣어 준다)
 
 local function findCosmetic(id: string): any?
 	for _, c in Items.Cosmetics do
@@ -48,8 +51,15 @@ local function isUnlocked(player: Player, cosmetic: any): boolean
 		return typeof(level) == "number" and level >= unlock.Value
 	elseif unlock.Kind == "Attendance" then
 		return AttendanceService.GetInfo(player).Total >= unlock.Value
+	elseif unlock.Kind == "Coins" or unlock.Kind == "Robux" then
+		local mine = owned[player]
+		return mine ~= nil and mine[cosmetic.Id] == true
 	end
 	return false
+end
+
+local function slotAttr(slot: string): string
+	return Items.SlotAttributes[slot] or Items.EquippedAuraAttribute
 end
 
 local function snapshot(player: Player, ok: boolean, message: string?): any
@@ -64,6 +74,8 @@ local function snapshot(player: Player, ok: boolean, message: string?): any
 		Tickets = EconomyService.GetTickets(player),
 		Head = player:GetAttribute(Items.EquippedHeadAttribute) or "none_head",
 		Aura = player:GetAttribute(Items.EquippedAuraAttribute) or "none_aura",
+		Back = player:GetAttribute(slotAttr("Back")) or "none_back",
+		Prop = player:GetAttribute(slotAttr("Prop")) or "none_prop",
 		Unlocked = unlocked,
 	}
 end
@@ -163,14 +175,251 @@ local function buildAura(character: Model, cosmetic: any)
 	light.Parent = attachment
 end
 
+local function neonPart(model: Model, name: string, size: Vector3, color: Color3, cframe: CFrame, anchor: BasePart, rainbow: boolean?, offset: number?): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = size
+	p.Material = Enum.Material.Neon
+	p.Color = color
+	p.CastShadow = false
+	p.CFrame = cframe
+	p.Parent = model
+	weldTo(p, anchor)
+	if rainbow then
+		p:SetAttribute("RainbowOffset", offset or 0)
+		CollectionService:AddTag(p, RAINBOW_TAG)
+	end
+	return p
+end
+
+-- 네온 크라운: 머리 위 원형 밴드 + 뾰족한 보석 기둥 5개
+local function buildCrown(character: Model, cosmetic: any)
+	local head = character:FindFirstChild("Head")
+	if not (head and head:IsA("BasePart")) then
+		return
+	end
+	local model = Instance.new("Model")
+	model.Name = "CosmeticHead"
+	local color = cosmetic.Color or Color3.new(1, 1, 1)
+	local accent = cosmetic.Accent or Color3.new(1, 1, 1)
+	local radius = math.max(head.Size.X, head.Size.Z) * 0.42
+	local top = head.Size.Y * 0.5 + 0.12
+	local segments = 14
+	for i = 0, segments - 1 do
+		local a = math.pi * 2 * i / segments
+		local cf = head.CFrame * CFrame.new(math.cos(a) * radius, top, math.sin(a) * radius) * CFrame.Angles(0, -a, 0)
+		neonPart(model, "Band" .. i, Vector3.new(0.12, 0.22, radius * math.pi * 2 / segments * 1.1), color, cf, head, cosmetic.Rainbow, i / segments)
+	end
+	for i = 0, 4 do
+		local a = math.pi * 2 * i / 5 + math.pi / 2
+		local base = head.CFrame * CFrame.new(math.cos(a) * radius, top + 0.28, math.sin(a) * radius)
+		neonPart(model, "Spike" .. i, Vector3.new(0.12, 0.42, 0.12), color, base * CFrame.Angles(0, 0, 0), head, cosmetic.Rainbow, i / 5)
+		local gem = neonPart(model, "Gem" .. i, Vector3.new(0.2, 0.2, 0.2), accent, base * CFrame.new(0, 0.3, 0), head)
+		gem.Shape = Enum.PartType.Ball
+	end
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Range = 5
+	light.Brightness = 0.7
+	light.Parent = model:FindFirstChild("Gem0")
+	model.Parent = character
+end
+
+-- 천사 링: 머리 위에 떠 있는 빛나는 링
+local function buildHalo(character: Model, cosmetic: any)
+	local head = character:FindFirstChild("Head")
+	if not (head and head:IsA("BasePart")) then
+		return
+	end
+	local model = Instance.new("Model")
+	model.Name = "CosmeticHead"
+	local radius = math.max(head.Size.X, head.Size.Z) * 0.45
+	local segments = 16
+	for i = 0, segments - 1 do
+		local a = math.pi * 2 * i / segments
+		local cf = head.CFrame * CFrame.new(math.cos(a) * radius, head.Size.Y * 0.5 + 0.7, math.sin(a) * radius) * CFrame.Angles(0, -a, 0)
+		neonPart(model, "Ring" .. i, Vector3.new(0.1, 0.1, radius * math.pi * 2 / segments * 1.15), cosmetic.Color or Color3.new(1, 1, 1), cf, head)
+	end
+	local light = Instance.new("PointLight")
+	light.Color = cosmetic.Color or Color3.new(1, 1, 1)
+	light.Range = 6
+	light.Brightness = 0.8
+	light.Parent = model:FindFirstChild("Ring0")
+	model.Parent = character
+end
+
+-- 홀로그램 날개: 등 뒤 양쪽으로 펼친 반투명 네온 깃털 5장씩
+local function buildWings(character: Model, cosmetic: any)
+	local torso = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
+	if not (torso and torso:IsA("BasePart")) then
+		return
+	end
+	local model = Instance.new("Model")
+	model.Name = "CosmeticBack"
+	local color = cosmetic.Color or Color3.new(1, 1, 1)
+	local accent = cosmetic.Accent or color
+	local back = torso.CFrame * CFrame.new(0, torso.Size.Y * 0.2, torso.Size.Z * 0.5 + 0.15)
+	for _, side in { -1, 1 } do
+		for i = 0, 4 do
+			local length = 2.6 - i * 0.32
+			local angle = math.rad(18 + i * 16)
+			local feather = back
+				* CFrame.new(side * 0.25, 0, 0)
+				* CFrame.Angles(0, side * math.rad(-12), side * angle)
+				* CFrame.new(side * length / 2, 0, 0)
+			local p = neonPart(model, ("Feather%d_%d"):format(side, i), Vector3.new(length, 0.42 - i * 0.04, 0.06), color:Lerp(accent, i / 4), feather, torso, cosmetic.Rainbow, i / 5 + (if side > 0 then 0.5 else 0))
+			p.Transparency = 0.25
+		end
+	end
+	local glow = Instance.new("PointLight")
+	glow.Color = color
+	glow.Range = 7
+	glow.Brightness = 0.8
+	glow.Parent = model:FindFirstChildWhichIsA("BasePart")
+	model.Parent = character
+end
+
+-- 골든 스탠드 마이크: 캐릭터 앞쪽 바닥에 선 스탠드 마이크 (캐릭터를 따라다닌다)
+local function buildStandMic(character: Model, cosmetic: any)
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not (root and root:IsA("BasePart") and humanoid) then
+		return
+	end
+	local model = Instance.new("Model")
+	model.Name = "CosmeticProp"
+	local color = cosmetic.Color or Color3.new(1, 1, 1)
+	local dark = cosmetic.Accent or Color3.new(0.1, 0.1, 0.1)
+	local floorY = -(root.Size.Y / 2 + humanoid.HipHeight)
+	local base = root.CFrame * CFrame.new(0.9, floorY, -1.6)
+	local function metal(name: string, size: Vector3, cf: CFrame, c: Color3, shape: Enum.PartType?)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.Color = c
+		p.Material = Enum.Material.Metal
+		p.Reflectance = 0.3
+		p.CastShadow = false
+		p.CFrame = cf
+		if shape then
+			p.Shape = shape
+		end
+		p.Parent = model
+		weldTo(p, root)
+		return p
+	end
+	metal("Base", Vector3.new(0.12, 1.1, 1.1), base * CFrame.new(0, 0.06, 0) * CFrame.Angles(0, 0, math.rad(90)), color, Enum.PartType.Cylinder)
+	metal("Pole", Vector3.new(0.12, 4.2, 0.12), base * CFrame.new(0, 2.15, 0), color)
+	metal("Arm", Vector3.new(0.1, 0.9, 0.1), base * CFrame.new(0, 4.3, 0.3) * CFrame.Angles(math.rad(-50), 0, 0), color)
+	local head = metal("MicHead", Vector3.new(0.42, 0.42, 0.42), base * CFrame.new(0, 4.62, 0.62), dark, Enum.PartType.Ball)
+	local ring = neonPart(model, "Glow", Vector3.new(0.1, 0.5, 0.5), color, base * CFrame.new(0, 4.62, 0.62) * CFrame.Angles(0, 0, math.rad(90)), root)
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Transparency = 0.3
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Range = 5
+	light.Brightness = 0.6
+	light.Parent = head
+	model.Parent = character
+end
+
+-- 오라 스타일 (VIP 링 / 갤럭시 소용돌이 / 보라 불꽃 / 네온 번개): CosmeticFx 모델 + 파티클
+local function buildFx(character: Model, cosmetic: any)
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not (root and root:IsA("BasePart") and humanoid) then
+		return
+	end
+	local color = cosmetic.Color or Color3.new(1, 1, 1)
+	local accent = cosmetic.Accent or color
+	local feetY = -(root.Size.Y / 2 + humanoid.HipHeight) + 0.08
+	local model = Instance.new("Model")
+	model.Name = "CosmeticFx"
+	local style = cosmetic.Style
+	if style == "VipRing" then
+		-- 발밑 황금 링 2겹
+		for ringIndex, radius in { 2.0, 2.5 } do
+			local segments = 20
+			for i = 0, segments - 1 do
+				local a = math.pi * 2 * i / segments
+				local cf = root.CFrame * CFrame.new(math.cos(a) * radius, feetY, math.sin(a) * radius) * CFrame.Angles(0, -a, 0)
+				local p = neonPart(model, ("Ring%d_%d"):format(ringIndex, i), Vector3.new(0.12, 0.06, radius * math.pi * 2 / segments * 1.1), if ringIndex == 1 then color else accent, cf, root)
+				p.Transparency = 0.15
+			end
+		end
+	end
+	model.Parent = character
+
+	local attachment = Instance.new("Attachment")
+	attachment.Name = "CosmeticAura"
+	attachment.Parent = root
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Name = "AuraParticles"
+	emitter.LightEmission = 0.8
+	emitter.Color = ColorSequence.new(color, accent)
+	emitter.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
+	if style == "Flame" then
+		emitter.Texture = "rbxasset://textures/particles/fire_main.dds"
+		emitter.Rate = 28
+		emitter.Lifetime = NumberRange.new(0.6, 1)
+		emitter.Speed = NumberRange.new(2, 4)
+		emitter.SpreadAngle = Vector2.new(25, 25)
+		emitter.Acceleration = Vector3.new(0, 4, 0)
+		emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2), NumberSequenceKeypoint.new(1, 0.1) })
+		attachment.Position = Vector3.new(0, feetY + 0.3, 0)
+	elseif style == "Lightning" then
+		emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		emitter.Rate = 18
+		emitter.Lifetime = NumberRange.new(0.15, 0.3)
+		emitter.Speed = NumberRange.new(6, 10)
+		emitter.SpreadAngle = Vector2.new(180, 180)
+		emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 0) })
+		local light = Instance.new("PointLight")
+		light.Color = color
+		light.Range = 8
+		light.Brightness = 1.2
+		light.Parent = attachment
+	elseif style == "Swirl" then
+		local texture = (Config.Assets.Images :: any)[cosmetic.Texture or ""]
+		emitter.Texture = if typeof(texture) == "string" and texture ~= "" then texture else "rbxasset://textures/particles/sparkles_main.dds"
+		emitter.Rate = 20
+		emitter.Lifetime = NumberRange.new(1.5, 2.2)
+		emitter.Speed = NumberRange.new(1, 1.5)
+		emitter.SpreadAngle = Vector2.new(180, 15)
+		emitter.Acceleration = Vector3.new(0, 1.5, 0)
+		emitter.RotSpeed = NumberRange.new(120, 240)
+		emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0.05) })
+		emitter.Shape = Enum.ParticleEmitterShape.Cylinder
+		emitter.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
+		attachment.Position = Vector3.new(0, feetY + 1, 0)
+	else -- VipRing
+		local texture = (Config.Assets.Images :: any)[cosmetic.Texture or ""]
+		emitter.Texture = if typeof(texture) == "string" and texture ~= "" then texture else "rbxasset://textures/particles/sparkles_main.dds"
+		emitter.Rate = 12
+		emitter.Lifetime = NumberRange.new(1.2, 2)
+		emitter.Speed = NumberRange.new(1, 2)
+		emitter.SpreadAngle = Vector2.new(180, 180)
+		emitter.Acceleration = Vector3.new(0, 1.5, 0)
+		emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0.05) })
+		local light = Instance.new("PointLight")
+		light.Color = color
+		light.Range = 8
+		light.Brightness = 0.9
+		light.Parent = attachment
+	end
+	emitter.Parent = attachment
+end
+
 local function applyCosmetics(player: Player)
 	local character = player.Character
 	if not character then
 		return
 	end
-	local oldHead = character:FindFirstChild("CosmeticHead")
-	if oldHead then
-		oldHead:Destroy()
+	for _, name in Items.ModelNames do
+		local old = character:FindFirstChild(name)
+		if old then
+			old:Destroy()
+		end
 	end
 	local root = character:FindFirstChild("HumanoidRootPart")
 	local oldAura = root and root:FindFirstChild("CosmeticAura")
@@ -178,14 +427,32 @@ local function applyCosmetics(player: Player)
 		oldAura:Destroy()
 	end
 
-	local headId = player:GetAttribute(Items.EquippedHeadAttribute)
-	local head = if typeof(headId) == "string" then findCosmetic(headId) else nil
-	if head and head.Color then
-		buildHeadband(character, head)
+	local function equipped(slot: string): any?
+		local id = player:GetAttribute(slotAttr(slot))
+		return if typeof(id) == "string" then findCosmetic(id) else nil
 	end
-	local auraId = player:GetAttribute(Items.EquippedAuraAttribute)
-	local aura = if typeof(auraId) == "string" then findCosmetic(auraId) else nil
-	if aura and aura.Texture then
+	local head = equipped("Head")
+	if head and head.Color then
+		if head.Style == "Crown" then
+			buildCrown(character, head)
+		elseif head.Style == "Halo" then
+			buildHalo(character, head)
+		else
+			buildHeadband(character, head)
+		end
+	end
+	local back = equipped("Back")
+	if back and back.Style == "Wings" then
+		buildWings(character, back)
+	end
+	local prop = equipped("Prop")
+	if prop and prop.Style == "StandMic" then
+		buildStandMic(character, prop)
+	end
+	local aura = equipped("Aura")
+	if aura and aura.Style then
+		buildFx(character, aura)
+	elseif aura and aura.Texture then
 		buildAura(character, aura)
 	end
 end
@@ -250,15 +517,38 @@ local function equip(player: Player, id: any): any
 	end
 	if not isUnlocked(player, cosmetic) then
 		local unlock = cosmetic.Unlock
+		if unlock.Kind == "Coins" then
+			return snapshot(player, false, ("%s코인으로 먼저 구매해 주세요."):format(tostring(unlock.Value)))
+		elseif unlock.Kind == "Robux" then
+			return snapshot(player, false, "로벅스 상점 한정 아이템이에요.")
+		end
 		local need = if unlock.Kind == "DanceLevel"
 			then ("댄스 Lv.%d"):format(unlock.Value)
 			else ("누적 출석 %d일"):format(unlock.Value)
 		return snapshot(player, false, ("%s 달성 시 해금돼요."):format(need))
 	end
-	local attr = if cosmetic.Slot == "Head" then Items.EquippedHeadAttribute else Items.EquippedAuraAttribute
-	player:SetAttribute(attr, cosmetic.Id)
+	player:SetAttribute(slotAttr(cosmetic.Slot), cosmetic.Id)
 	applyCosmetics(player)
 	return snapshot(player, true, ("[%s] 장착!"):format(cosmetic.Name))
+end
+
+-- 코인으로 치장 1회 구매 (구매 즉시 장착)
+local function buy(player: Player, id: any): any
+	local cosmetic = if typeof(id) == "string" then findCosmetic(id) else nil
+	if not cosmetic or cosmetic.Unlock.Kind ~= "Coins" then
+		return snapshot(player, false, "코인으로 살 수 없는 아이템이에요.")
+	end
+	if isUnlocked(player, cosmetic) then
+		return equip(player, id)
+	end
+	if not EconomyService.TrySpendCoins(player, cosmetic.Unlock.Value) then
+		return snapshot(player, false, ("코인이 부족해요. %s코인이 필요해요."):format(tostring(cosmetic.Unlock.Value)))
+	end
+	owned[player] = owned[player] or {}
+	owned[player][cosmetic.Id] = true
+	local result = equip(player, id)
+	result.Message = ("[%s] 구매 + 장착!"):format(cosmetic.Name)
+	return result
 end
 
 local function onInvoke(player: Player, action: any, arg: any): any
@@ -276,6 +566,8 @@ local function onInvoke(player: Player, action: any, arg: any): any
 		return gift(player, arg)
 	elseif action == "Equip" then
 		return equip(player, arg)
+	elseif action == "Buy" then
+		return buy(player, arg)
 	end
 	return snapshot(player, false, "잘못된 요청이에요.")
 end
@@ -296,8 +588,11 @@ function ItemService.Init()
 		if player:GetAttribute(Items.EquippedHeadAttribute) == nil then
 			player:SetAttribute(Items.EquippedHeadAttribute, "hb_pink")
 		end
-		if player:GetAttribute(Items.EquippedAuraAttribute) == nil then
-			player:SetAttribute(Items.EquippedAuraAttribute, "none_aura")
+		for slot, default in Items.SlotDefaults do
+			local attr = slotAttr(slot)
+			if player:GetAttribute(attr) == nil then
+				player:SetAttribute(attr, default)
+			end
 		end
 		player.CharacterAppearanceLoaded:Connect(function()
 			applyCosmetics(player)
@@ -312,7 +607,23 @@ function ItemService.Init()
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		lastRequestAt[player] = nil
+		owned[player] = nil
 	end)
+end
+
+-- 로벅스 구매 치장 지급 (MonetizationService 전용). equipNow면 바로 장착
+function ItemService.GrantCosmetic(player: Player, id: string, equipNow: boolean): boolean
+	local cosmetic = findCosmetic(id)
+	if not cosmetic then
+		return false
+	end
+	owned[player] = owned[player] or {}
+	owned[player][id] = true
+	if equipNow then
+		player:SetAttribute(slotAttr(cosmetic.Slot), id)
+		applyCosmetics(player)
+	end
+	return true
 end
 
 return ItemService

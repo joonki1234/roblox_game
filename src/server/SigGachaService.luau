@@ -83,7 +83,7 @@ local function rollGradeAtLeast(minGrade: string): string
 end
 
 local function rollSigOfGrade(grade: string): SigDef
-	local list = SigCatalog.ListByRarity(grade)
+	local list = SigCatalog.ListGachaByRarity(grade) -- 로벅스 전용 프리미엄 시그는 절대 나오지 않는다
 	if #list == 0 then
 		-- 카탈로그에 그 등급이 없으면 스타터 시그로 대체 (설정 실수 방어)
 		return SigCatalog.Get(Gacha.StarterSigId) :: SigDef
@@ -249,6 +249,21 @@ end
 -- ============================================================
 -- Public API
 -- ============================================================
+
+-- 로벅스 구매로 프리미엄 시그 지급 (MonetizationService 전용). equipNow면 바로 장착
+function SigGachaService.GrantPremium(player: Player, sigId: string, equipNow: boolean): boolean
+	local state = data[player]
+	local def = SigCatalog.Get(sigId)
+	if not state or not def or not def.Premium then
+		return false
+	end
+	state.Inventory[sigId] = math.max(1, state.Inventory[sigId] or 0)
+	if equipNow then
+		state.Equipped = sigId
+		publishEquipped(player, state)
+	end
+	return true
+end
 
 function SigGachaService.Init()
 	if started then

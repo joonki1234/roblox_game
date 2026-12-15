@@ -105,7 +105,8 @@ local function runTurn(performer: Player, burst: boolean)
 
 	-- 시그 출격 시퀀스: 시청자 후원(에어혼·전자음성·멘트) -> "앞으로 나가서 춤을 추세요!" 안내 -> 시그(곡·LED 전환)
 	local callBalloons = DonationService.GrantSigCallDonation(performer, baseGrade, burst)
-	local multiplier = DonationService.GetContributionMultiplier(sig.Rarity)
+	local premium = Config.Monetization.PremiumSig
+	local multiplier = DonationService.GetContributionMultiplier(sig.Rarity) * (if sig.Premium then premium.ContributionBonus else 1)
 	StudioScreenService.SetTurnText("SIG CALL!", ("%s\n앞으로 나와 주세요!"):format(performer.DisplayName))
 	BroadcastService.SetState(("시그 요청 · %s [%s] %s개"):format(performer.DisplayName, sig.Name, tostring(callBalloons)))
 	task.wait(Config.Audio.DanceCallSeconds)
@@ -127,7 +128,9 @@ local function runTurn(performer: Player, burst: boolean)
 	end
 
 	local duration = cfg.IntroDelay + (if sig.Duration > 0 then sig.Duration else cfg.TurnDuration)
-	StageThemeService.BeginSig(performer.DisplayName, baseGrade, sig.Name, perks.ThemeBoost, {
+	-- 프리미엄 시그: 전용 Royal 5면 LED + 더 큰 ThemeBoost
+	local boost = if sig.Premium then math.max(perks.ThemeBoost, premium.ThemeBoost) else perks.ThemeBoost
+	StageThemeService.BeginSig(performer.DisplayName, baseGrade, sig.Name, boost, {
 		Primary = sig.ThemeColor,
 		Secondary = sig.ThemeColor2,
 		Pattern = sig.LedPattern,
@@ -137,6 +140,7 @@ local function runTurn(performer: Player, burst: boolean)
 		SigName = sig.Name,
 		Grade = baseGrade,
 		Rarity = sig.Rarity,
+		Premium = sig.Premium,
 		Performer = performer.DisplayName,
 		Balloons = callBalloons,
 		Multiplier = multiplier,
@@ -155,6 +159,7 @@ local function runTurn(performer: Player, burst: boolean)
 		Bpm = sig.Bpm,
 		Balloons = callBalloons,
 		Multiplier = multiplier,
+		Premium = sig.Premium,
 	})
 	DanceExpService.BeginDance(performer)
 	notifyRemote:FireAllClients(

@@ -32,6 +32,9 @@ Remotes.Names = {
 	-- Server -> Client(1명): 참가 대기 순번이 돌아와 빈 좌석을 제안 (seatNumber: number, seconds: number)
 	--   수락은 SeatRequest("AcceptOffer"), 거절은 SeatRequest("DeclineOffer")
 	QueueOffer = "QueueOffer",
+	-- Server -> Client: 로벅스 구매 연출 (fx: { Kind: "CeoSeat" | "PremiumSig" | "Cosmetic", Buyer: Player, BuyerName: string,
+	--   Title: string, Text: string, Color: Color3 }). 모두에게 전체 공지 배너 + 카메라 쉐이크 + 효과음
+	PremiumFx = "PremiumFx",
 }
 
 -- RemoteFunction 정의 (Client -> Server 요청, 서버가 결과를 돌려준다)
@@ -56,6 +59,9 @@ Remotes.Functions = {
 	-- 로비 피지컬 강화: ("Get") | ("Upgrade", trackId) | ("SetLine", "Male" | "Female")
 	--   -> { Ok, Message?, Line, Levels: { [trackId]: number }, Total, Grade, Coins, Persistent, Costs, MaxLevel }
 	Physique = "Physique",
+	-- 로벅스 상점: ("Get") -> { Ok, Owned: { [productKey]: boolean }, Studio: boolean }
+	--   | ("TestBuy", productKey) Studio 전용: ProductId가 0(자리표시)일 때 구매창 대신 서버가 테스트 지급
+	Monetization = "Monetization",
 }
 
 local function getFolder(): Folder

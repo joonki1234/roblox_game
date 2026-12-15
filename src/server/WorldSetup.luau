@@ -20,6 +20,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local FloorUtil = require(script.Parent.FloorUtil)
 
 local WorldSetup = {}
 
@@ -479,7 +480,10 @@ local function ensureSpawn()
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = Config.Studio.SpawnName
 	spawn.Size = Vector3.new(6, 0.2, 6)
-	spawn.CFrame = Config.Studio.SpawnCFrame
+	-- 실제 바닥 윗면 위에 스폰 판을 얹는다 (캐릭터 루트는 판 위 약 +3에 생긴다)
+	local spawnPos = Config.Studio.SpawnCFrame.Position
+	local top = FloorUtil.TopAt(spawnPos.X, spawnPos.Z)
+	spawn.CFrame = CFrame.new(spawnPos.X, top + spawn.Size.Y / 2, spawnPos.Z)
 	spawn.Anchored = true
 	spawn.Neutral = true
 	spawn.Duration = 0

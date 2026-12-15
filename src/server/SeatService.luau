@@ -41,6 +41,7 @@ type SeatRecord = {
 	ReservedUntil: number,
 	Owner: Player?,
 	OwnerSince: number,
+	ProtectUntil: number, -- 로벅스 즉시 착석 등 추가 보호 종료 시각 (os.clock)
 	PendingSitUntil: number, -- Seat:Sit 직후 Occupant가 잠시 비는 구간을 무시하기 위한 마감 시각
 	Away: boolean, -- 시그 턴/진행 모드로 자리를 비운 상태(좌석 예약 유지)
 	Hosting: boolean, -- 대표가 핸드 마이크를 들고 앞으로 나가 진행 중(Away의 한 종류)
@@ -368,6 +369,7 @@ local function assignSeat(record: SeatRecord, player: Player): boolean
 
 	record.Owner = player
 	record.OwnerSince = os.clock()
+	record.ProtectUntil = 0
 	record.Away = false
 	record.Hosting = false
 	seatOf[player] = record
@@ -454,7 +456,10 @@ local function tryStealThrone(record: SeatRecord, challenger: Player, current: P
 
 	-- 대표석 주인의 장착 시그 등급 방어 혜택
 	local defense = SigGachaService.GetPerks(current)
-	local protectLeft = (record.OwnerSince + Config.Seats.ThroneProtectSeconds + defense.ThroneProtectBonus) - now
+	local protectLeft = math.max(
+		(record.OwnerSince + Config.Seats.ThroneProtectSeconds + defense.ThroneProtectBonus) - now,
+		record.ProtectUntil - now
+	)
 	if protectLeft > 0 then
 		local shield = if defense.ThroneProtectBonus > 0 then " (희귀 시그 방어)" else ""
 		notify(challenger, ("%s님은 보호 중이에요%s. %.0f초 뒤 도전 가능!"):format(current.DisplayName, shield, protectLeft))
@@ -583,6 +588,7 @@ local function registerSeat(id: string, kind: SeatKind, seat: Seat, objectText: 
 		ReservedUntil = 0,
 		Owner = nil,
 		OwnerSince = 0,
+		ProtectUntil = 0,
 		PendingSitUntil = 0,
 		Away = false,
 		Hosting = false,
@@ -808,6 +814,44 @@ function SeatService.ClaimByNumber(player: Player, number: number): (boolean, st
 		return record.Owner == player, if record.Owner == player then nil else "대표석 도전 결과는 알림을 확인해 주세요."
 	end
 	return false, "이미 다른 멤버가 앉아 있는 자리예요. [참가 대기]로 순번을 잡아 두세요."
+end
+
+-- 로벅스 "대표석 즉시 착석": buyer를 중앙 대표석에 바로 앉힌다.
+--  지금 대표는 빈 멤버석(01~10)으로 옮기고, 빈 자리가 없으면 자리에서 일으켜 세운다(RoleService가 참가 대기 1순위로 넣는다).
+--  결과: ok, 밀려난 대표(없으면 nil), 옮겨 간 멤버석 번호(대기열로 갔으면 nil)
+function SeatService.ForceThrone(buyer: Player, protectSeconds: number): (boolean, Player?, number?)
+	local t = throne
+	if not t or not getHumanoid(buyer) then
+		return false, nil, nil
+	end
+	local current = t.Owner
+	if current == buyer then
+		t.ProtectUntil = os.clock() + protectSeconds
+		return true, nil, nil
+	end
+	if not assignSeat(t, buyer) then
+		return false, nil, nil
+	end
+	t.ReservedFor = nil
+	t.ReservedUntil = 0
+	t.ProtectUntil = os.clock() + protectSeconds
+	publishBoard(t)
+
+	if not current or current.Parent == nil then
+		return true, nil, nil
+	end
+	-- 밀려난 대표 -> 첫 빈 멤버석 (방금 구매자가 비운 자리 포함)
+	for n = 1, Config.Seats.WingSeatCount * 2 do
+		local record = recordByNumber(n)
+		if record and record.Owner == nil and not isReservedForOther(record, current) then
+			if getHumanoid(current) and assignSeat(record, current) then
+				publishBoard(record)
+				return true, current, n
+			end
+			break
+		end
+	end
+	return true, current, nil
 end
 
 -- 시청자로 전환: 앉아 있던 자리를 비운다.

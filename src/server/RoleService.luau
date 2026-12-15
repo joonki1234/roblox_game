@@ -342,6 +342,14 @@ function RoleService.Init()
 	end)
 end
 
+-- 대표석에서 밀려났는데 빈 멤버석이 없을 때: 참가 대기 1순위로 넣는다 (자리가 나면 가장 먼저 제안)
+function RoleService.EnqueueFront(player: Player)
+	removeFromQueue(player)
+	table.insert(queue, 1, player)
+	refreshQueueAttributes()
+	task.defer(processQueue)
+end
+
 function RoleService.GetChannel(player: Player): string
 	return getChannel(player)
 end

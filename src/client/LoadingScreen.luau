@@ -2,8 +2,8 @@
 -- src/client/LoadingScreen.luau
 -- 1단계 로딩 화면 (첫인상 기선제압):
 --  - 배경: 보라 실크 럭셔리 배경(LuxuryBackground) + 네온 무대(LoadingBackground) 겹침 + 무대 조명 빔
---  - 로고: 회전하는 보라 문장 엠블럼(Emblem) + 금빛 덩굴 액자(GoldFrame) + 공식 타이틀 "엑셀 직급전: 시그의 신"
---      (UIKit.TitleLogo, 팝인 + 금빛 광택 + 반짝이 버스트 + 주기적으로 반짝이는 별빛)
+--  - 로고: 3.2:1 비율 고정 판(보라 석재·금빛 장식 9-slice) + 양옆 보라 문장 엠블럼 + 공식 타이틀 "엑셀 직급전: 시그의 신"
+--      (금빛 광택 + 등장 반짝이 + 주변에서 반짝이는 별빛). 화면 확대/축소(UIScale) 애니메이션은 쓰지 않는다.
 --  - 프로그레스 바: 보라 석재·금테 장식 프레임 안에서 차오르는 금빛 바
 --  - 로비 BGM은 StudioSoundController가 로딩 시작과 함께 튼다.
 --  - ContentProvider:PreloadAsync로 Config.Assets의 이미지·사운드를 미리 받아 진행률로 쓴다(최소 Config.UI.LoadingMinSeconds).
@@ -35,7 +35,11 @@ local function collectAssets(): { string }
 	end
 	add(Config.Assets.Images)
 	add(Config.Assets.Sounds)
-	add(Config.Audio)
+	-- 음악은 첫 로비 곡과 후원 효과음만 미리 받는다 (나머지 곡은 StudioSoundController가 재생 직전에 받는다)
+	add(Config.Audio.LobbyPlaylist[1])
+	add(Config.Audio.AirHorn)
+	add(Config.Audio.Fanfare)
+	add(Config.Audio.Ding)
 	return list
 end
 
@@ -52,18 +56,13 @@ function LoadingScreen.Run(onDone: () -> ())
 	root.BackgroundColor3 = UI.PanelDark
 	root.Parent = gui
 
-	local lux = UIKit.Image(root, { Name = "Luxury", Image = "LuxuryBackground", Pos = UDim2.fromScale(0.5, 0.42), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(1.15, 1.3), Transparency = 0, Fallback = { UI.Plum, UI.PanelDark } })
-	local luxScale = Instance.new("UIScale")
-	luxScale.Parent = lux
-	TweenService:Create(luxScale, TweenInfo.new(12, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Scale = 1.06 }):Play()
+	-- 배경: 고정 (확대/축소 애니메이션 없음). 원본 해상도 이미지(LuxuryBackgroundHD)를 Crop으로 화면에 맞춘다.
+	local lux = UIKit.Image(root, { Name = "Luxury", Image = "LuxuryBackgroundHD", Transparency = 0, Scale = Enum.ScaleType.Crop, Fallback = { UI.Plum, UI.PanelDark } })
+	lux.ZIndex = 1
 	local bg = UIKit.Image(root, { Name = "Background", Image = "LoadingBackground", Transparency = 0.72, Color = UI.Lavender, Fallback = { UI.Plum, UI.PanelDark } })
 	if bg:IsA("Frame") then
 		bg.BackgroundTransparency = 0.7
 	end
-	local bgScale = Instance.new("UIScale")
-	bgScale.Scale = 1.08
-	bgScale.Parent = bg
-	TweenService:Create(bgScale, TweenInfo.new(8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Scale = 1.0 }):Play()
 
 	local vignette = Instance.new("Frame")
 	vignette.Size = UDim2.fromScale(1, 1)
@@ -77,7 +76,7 @@ function LoadingScreen.Run(onDone: () -> ())
 		NumberSequenceKeypoint.new(1, 0.1),
 	}))
 
-	-- 무대 조명 빔 (LightCone 에셋, 좌우로 흔들림)
+	-- 무대 조명 빔 (고정 각도)
 	for i, x in { 0.18, 0.5, 0.82 } do
 		local cone = UIKit.Image(root, {
 			Name = "Beam" .. i,
@@ -90,58 +89,42 @@ function LoadingScreen.Run(onDone: () -> ())
 			Scale = Enum.ScaleType.Stretch,
 			Fallback = { UI.NeonPurple, UI.PanelDark },
 		})
+		if cone:IsA("Frame") then
+			cone.BackgroundTransparency = 1
+		end
 		cone.Rotation = (i - 2) * 12
-		TweenService:Create(cone, TweenInfo.new(2.2 + i * 0.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Rotation = (i - 2) * 12 + (if i % 2 == 0 then 10 else -10) }):Play()
 	end
 
-	-- 로고 뒤 보라 문장 엠블럼 (천천히 회전 + 맥동) + 빛 번짐
-	local halo = UIKit.Image(root, { Name = "Halo", Image = "LogoGlow", Pos = UDim2.fromScale(0.5, 0.4), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.7, 0.7), Transparency = 0.35, Scale = Enum.ScaleType.Fit, Color = UI.NeonPurple, Fallback = { UI.Plum }, Z = 2 })
-	if halo:IsA("Frame") then
-		halo.BackgroundTransparency = 1
+	-- 로고 판: 화면 비율과 무관하게 3.2:1 고정 (UIAspectRatioConstraint) + 보라 석재·금빛 장식 테두리 9-slice
+	-- (Slice라서 가로로 길어져도 모서리 장식이 늘어나거나 뭉개지지 않는다)
+	local plaque = Instance.new("Frame")
+	plaque.Name = "LogoPlaque"
+	plaque.BackgroundTransparency = 1
+	plaque.AnchorPoint = Vector2.new(0.5, 0.5)
+	plaque.Position = UDim2.fromScale(0.5, 0.4)
+	plaque.Size = UDim2.fromScale(0.62, 0.36)
+	plaque.ZIndex = 4
+	plaque.Parent = root
+	UIKit.Aspect(plaque, 3.2)
+	local ornate, ornateFill = UIKit.Ornate(plaque, { MaxScale = 0.6, FillTransparency = 0.3 })
+	if ornate and ornateFill then
+		UIKit.Gradient(ornateFill, { UI.Plum, UI.DeepPurple }, 90)
 	end
-	UIKit.Aspect(halo, 1)
-	TweenService:Create(halo, TweenInfo.new(14, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1), { Rotation = 360 }):Play()
-	local emblem = UIKit.Image(root, { Name = "Emblem", Image = "Emblem", Pos = UDim2.fromScale(0.5, 0.4), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.42, 0.42), Transparency = 0.25, Scale = Enum.ScaleType.Fit, Fallback = { UI.Plum }, Z = 3 })
-	if emblem:IsA("Frame") then
-		emblem.BackgroundTransparency = 1
-	end
-	UIKit.Aspect(emblem, 1)
-	local emblemScale = Instance.new("UIScale")
-	emblemScale.Scale = 0.2
-	emblemScale.Parent = emblem
-	TweenService:Create(emblemScale, TweenInfo.new(1.1, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-	task.delay(1.2, function()
-		TweenService:Create(emblemScale, TweenInfo.new(1.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Scale = 1.05 }):Play()
-	end)
-	-- 금빛 덩굴 장식 액자 (로고를 감싼다)
-	local frameHolder = Instance.new("Frame")
-	frameHolder.Name = "LogoFrame"
-	frameHolder.BackgroundTransparency = 1
-	frameHolder.AnchorPoint = Vector2.new(0.5, 0.5)
-	frameHolder.Position = UDim2.fromScale(0.5, 0.4)
-	frameHolder.Size = UDim2.fromScale(0.62, 0.36)
-	frameHolder.ZIndex = 4
-	frameHolder.Parent = root
-	local goldFrame = UIKit.GoldFrame(frameHolder, 0.05)
-	if goldFrame then
-		goldFrame.ImageTransparency = 1
-		TweenService:Create(goldFrame, TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0.5), { ImageTransparency = 0.05 }):Play()
+	-- 판 왼쪽·오른쪽 보라 문장 엠블럼 (정사각 비율 고정)
+	for _, side in { -1, 1 } do
+		local emblem = UIKit.Image(plaque, { Name = "Emblem", Image = "Emblem", Pos = UDim2.fromScale(0.5 + side * 0.43, 0.5), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.5, 0.62), Transparency = 0.05, Scale = Enum.ScaleType.Fit, Fallback = { UI.Plum }, Z = 6 })
+		if emblem:IsA("Frame") then
+			emblem.BackgroundTransparency = 1
+		end
+		UIKit.Aspect(emblem, 1)
 	end
 
-	-- 공식 타이틀 로고: 작게 시작해 튀어 오르고, 등장 순간 반짝이·별빛이 터진다
-	local logo = UIKit.TitleLogo(root, { Pos = UDim2.fromScale(0.5, 0.4), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.56, 0.32), Z = 5 })
-	UIKit.Aspect(logo, 3.2)
-	local logoScale = Instance.new("UIScale")
-	logoScale.Scale = 0.4
-	logoScale.Parent = logo
-	TweenService:Create(logoScale, TweenInfo.new(0.9, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	-- 공식 타이틀 로고 (고정 크기, 등장 시 반짝이·별빛만 터진다)
+	local logo = UIKit.TitleLogo(plaque, { Pos = UDim2.fromScale(0.5, 0.5), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.68, 0.82), Z = 6 })
+	UIKit.Aspect(logo, 2.6)
 	task.delay(0.45, function()
 		UIKit.PlaySound("Magic")
 		UIKit.Burst(root, "Sparkle", 22, Vector2.new(0.5, 0.4), { UI.Gold, UI.Lavender, Color3.new(1, 1, 1) })
-		UIKit.Burst(root, "StarBurst", 8, Vector2.new(0.5, 0.4), { UI.NeonPurple, UI.Gold })
-	end)
-	task.delay(1.2, function()
-		TweenService:Create(logoScale, TweenInfo.new(1.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Scale = 1.03 }):Play()
 	end)
 	-- 로고 주변에서 계속 반짝이는 별빛 (로딩이 끝날 때까지)
 	local twinkling = true
@@ -162,13 +145,8 @@ function LoadingScreen.Run(onDone: () -> ())
 				Z = 7,
 			})
 			UIKit.Aspect(star, 1)
-			local sc = Instance.new("UIScale")
-			sc.Scale = 0.3
-			sc.Parent = star
 			local prop = if star:IsA("ImageLabel") then "ImageTransparency" else "BackgroundTransparency"
 			TweenService:Create(star, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, true), { [prop] = 0 }):Play()
-			TweenService:Create(sc, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, true), { Scale = 1.3 }):Play()
-			TweenService:Create(star, TweenInfo.new(0.7), { Rotation = 90 }):Play()
 			task.delay(0.75, function()
 				star:Destroy()
 			end)
@@ -186,9 +164,6 @@ function LoadingScreen.Run(onDone: () -> ())
 	UIKit.Gradient(liveBadge, { UI.Danger, UI.Plum }, 0)
 	UIKit.Stroke(liveBadge, UI.Gold, 1.5, 0.2)
 	UIKit.Label(liveBadge, { Text = "ON AIR", Pos = UDim2.fromScale(0.1, 0.18), Size = UDim2.fromScale(0.8, 0.64), Font = UI.FontAccent })
-	local liveScale = Instance.new("UIScale")
-	liveScale.Parent = liveBadge
-	TweenService:Create(liveScale, TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Scale = 1.08 }):Play()
 
 	-- 프로그레스 바
 	local barBack = Instance.new("Frame")

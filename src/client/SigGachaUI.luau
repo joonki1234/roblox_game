@@ -139,11 +139,19 @@ local function renderInventory(snapshot: Snapshot)
 		end
 	end
 	local order = 0
-	-- 높은 등급부터
+	-- 로벅스 전용 프리미엄 시그를 맨 위에, 그다음 높은 등급부터
+	local premium = Config.Monetization.PremiumSig
+	local groups: { { Grade: string, List: { SigCatalog.SigDef } } } = { { Grade = "Mythic", List = SigCatalog.ListPremium() } }
 	for gi = #Config.StageThemes.GradeOrder, 1, -1 do
-		local grade = Config.StageThemes.GradeOrder[gi]
-		for _, def in SigCatalog.ListByRarity(grade) do
+		local g = Config.StageThemes.GradeOrder[gi]
+		table.insert(groups, { Grade = g, List = SigCatalog.ListGachaByRarity(g) })
+	end
+	for _, group in groups do
+		local grade = group.Grade
+		for _, def in group.List do
 			local count = snapshot.Inventory[def.Id] or 0
+			local tint = if def.Premium then premium.Color else gradeColor(grade)
+			local tagText = if def.Premium then premium.Label else gradeLabel(grade)
 			order += 1
 			local row = Instance.new("Frame")
 			row.Name = def.Id
@@ -153,22 +161,22 @@ local function renderInventory(snapshot: Snapshot)
 			row.BackgroundTransparency = if count > 0 then 0 else 0.55
 			row.Parent = inventoryList
 			corner(row, 0.18)
-			stroke(row, gradeColor(grade), if def.Id == snapshot.Equipped then 2.5 else 1)
+			stroke(row, tint, if def.Id == snapshot.Equipped then 2.5 else 1)
 
 			local nameText = if count > 0 then def.Name else "??? (미보유)"
 			local title = label(
 				row,
 				"Name",
-				("[%s] %s%s"):format(gradeLabel(grade), nameText, if count > 1 then (" x%d"):format(count) else ""),
+				("[%s] %s%s"):format(tagText, nameText, if count > 1 then (" x%d"):format(count) else ""),
 				UDim2.fromScale(0.03, 0.08),
 				UDim2.fromScale(0.68, 0.5),
-				gradeColor(grade)
+				tint
 			)
 			title.TextXAlignment = Enum.TextXAlignment.Left
 			local desc = label(
 				row,
 				"Desc",
-				if count > 0 then def.Description else "뽑기로 획득할 수 있어요",
+				if count > 0 then def.Description elseif def.Premium then "로벅스 전용 · [충전/교환 > 로벅스 상점]에서 구매" else "뽑기로 획득할 수 있어요",
 				UDim2.fromScale(0.03, 0.56),
 				UDim2.fromScale(0.68, 0.36),
 				Color3.fromRGB(190, 185, 205)
@@ -177,7 +185,7 @@ local function renderInventory(snapshot: Snapshot)
 			desc.TextXAlignment = Enum.TextXAlignment.Left
 
 			if def.Id == snapshot.Equipped then
-				local tag = label(row, "Equipped", "장착 중", UDim2.fromScale(0.74, 0.2), UDim2.fromScale(0.23, 0.6), gradeColor(grade))
+				local tag = label(row, "Equipped", "장착 중", UDim2.fromScale(0.74, 0.2), UDim2.fromScale(0.23, 0.6), tint)
 				tag.Font = Config.UI.FontBlack
 			elseif count > 0 then
 				local equipButton = button(

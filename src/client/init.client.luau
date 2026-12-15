@@ -42,8 +42,38 @@ local SigGachaUI = require(script:WaitForChild("SigGachaUI"))
 local SigDanceController = require(script:WaitForChild("SigDanceController"))
 local DanceFxUI = require(script:WaitForChild("DanceFxUI"))
 local PhysiqueUI = require(script:WaitForChild("PhysiqueUI"))
+local UIKit = require(script:WaitForChild("UIKit"))
 
 local localPlayer = Players.LocalPlayer
+
+-- 클릭 시 네모난 선택(포커스) 테두리가 생기지 않게 모든 UI에 적용
+task.spawn(UIKit.InstallNoSelection)
+
+-- 캐릭터 가시성 보정: 방송 카메라(CameraDirector)는 3인칭이라 몸을 숨길 이유가 없다.
+-- 모든 플레이어 캐릭터의 몸 파트·액세서리 LocalTransparencyModifier를 0으로 유지한다 (HumanoidRootPart 제외).
+-- 내 카메라가 내 머리 1.5스터드 안(1인칭)일 때만 기본 동작에 맡긴다.
+task.spawn(function()
+	while true do
+		task.wait(0.5)
+		local camera = workspace.CurrentCamera
+		for _, p in Players:GetPlayers() do
+			local character = p.Character
+			local head = character and character:FindFirstChild("Head")
+			local firstPerson = p == localPlayer
+				and camera ~= nil
+				and head ~= nil
+				and head:IsA("BasePart")
+				and (camera.CFrame.Position - head.Position).Magnitude < 1.5
+			if character and not firstPerson then
+				for _, d in character:GetDescendants() do
+					if d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" and d.LocalTransparencyModifier ~= 0 then
+						d.LocalTransparencyModifier = 0
+					end
+				end
+			end
+		end
+	end
+end)
 
 -- 커스텀 HUD와 겹치는 Roblox 기본 HUD 끄기 (기본 순위표 -> 방송 HUD 순위표로 대체). CoreScript 준비 전이면 잠시 후 재시도
 task.spawn(function()
@@ -174,6 +204,15 @@ donationRemote.OnClientEvent:Connect(function(raw: any)
 	end
 end)
 
+-- 로벅스 구매 연출: 전체 공지 배너(ShopUI) + 카메라 쉐이크(CameraDirector) + 에어혼
+Remotes.GetEvent(Remotes.Names.PremiumFx).OnClientEvent:Connect(function(raw: any)
+	ShopUI.PlayPremiumFx(raw)
+	if typeof(raw) == "table" and raw.Kind ~= "Cosmetic" and ClientState.Get() == "Broadcast" then
+		CameraDirector.Shake(0.35, 1.2)
+		StudioSoundController.PlayHorn()
+	end
+end)
+
 -- 시그 턴: 시그 곡 + 플로어 안내 / 종료 시 기본 BGM 복귀
 sigTurnRemote.OnClientEvent:Connect(function(phase: string, performer: Player?, info: any)
 	local grade = if typeof(info) == "table" and typeof(info.Grade) == "string" then info.Grade else "Common"
@@ -181,7 +220,8 @@ sigTurnRemote.OnClientEvent:Connect(function(phase: string, performer: Player?, 
 	SigDanceController.OnSigTurn(phase, performer, info)
 	CameraDirector.OnSigTurn(phase, performer, info)
 	if phase == "Start" then
-		StudioSoundController.StartSigMusic(grade)
+		local premium = typeof(info) == "table" and info.Premium == true
+		StudioSoundController.StartSigMusic(if premium then Config.Monetization.PremiumSig.MusicGrade else grade)
 		DonationFeedUI.OnSigStart(name)
 	elseif phase == "End" then
 		StudioSoundController.StopSigMusic()

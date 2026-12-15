@@ -45,6 +45,7 @@ local stateLabel: TextLabel
 local hostLabel: TextLabel
 local roleButton: TextButton
 local viewerOnlyButtons: { TextButton } = {} -- [충전/교환] [선물하기]: 시청자 전용 (BJ(플레이어)는 숨긴다)
+local vipButton: TextButton? -- [VIP 상점] (로벅스: 대표석 즉시 착석·프리미엄 시그·한정 치장): BJ(플레이어) 전용
 local coinsLabel: TextLabel
 local ticketsLabel: TextLabel
 local viewersLabel: TextLabel
@@ -287,8 +288,13 @@ local function layoutBottom()
 	end
 	if roleButton then
 		roleButton.Position = if isPlayer
-			then UDim2.fromScale(0.5 - BOTTOM_W / 2, BOTTOM_Y)
+			then UDim2.fromScale(0.5 - BOTTOM_W - 0.005, BOTTOM_Y)
 			else UDim2.fromScale(0.315 + 2 * BOTTOM_GAP, BOTTOM_Y)
+	end
+	local vip = vipButton
+	if vip then
+		vip.Visible = isPlayer
+		vip.Position = UDim2.fromScale(0.5 + 0.005, BOTTOM_Y)
 	end
 end
 
@@ -328,6 +334,11 @@ local function buildBottom()
 			table.insert(viewerOnlyButtons, b)
 		end
 	end
+	local vip = UIKit.Button(root, { Text = "VIP 상점", Pos = UDim2.fromScale(0.5, BOTTOM_Y), Size = UDim2.fromScale(BOTTOM_W, 0.065), Style = "Gold", Icon = "Crown" })
+	vip.Activated:Connect(function()
+		ClientState.Do("OpenShop", "Robux")
+	end)
+	vipButton = vip
 	layoutBottom()
 end
 

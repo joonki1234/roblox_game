@@ -38,6 +38,9 @@ export type SigDef = {
 	Announce: string, -- 시그 발동 배너 멘트 ({name} = 퍼포머)
 	ChatLines: { string }, -- 시그 출격 시 시청자 후원 멘트에 섞어 쓰는 문구 ({name} = 퍼포머)
 	Description: string,
+	Premium: boolean, -- 로벅스 전용 프리미엄 시그 (가챠·코인으로 얻을 수 없음, Config.Monetization 상품으로만 지급)
+	Combo: { string }?, -- 프리미엄 전용 콤보 댄스: ComboSeconds마다 다음 동작으로 이어 춘다
+	ComboSeconds: number?,
 }
 
 local SigCatalog = {}
@@ -94,6 +97,9 @@ local function sig(t: any): SigDef
 		Announce = t.Announce or "{name}님 [" .. t.Name .. "] 시그 출격!",
 		ChatLines = t.Lines or {},
 		Description = t.Desc or "",
+		Premium = t.Premium == true,
+		Combo = t.Combo,
+		ComboSeconds = t.ComboSeconds,
 	}
 end
 
@@ -219,12 +225,44 @@ SigCatalog.List = {
 	sig({ Id = "sig_goddragon", Name = "갓드래곤 강림", Rarity = "Mythic", Balloons = 88888, Bpm = 138, Anim = HYPE, Speed = 1.05,
 		Color = rgb(255, 170, 20), Color2 = rgb(255, 40, 40), Pattern = "Rainbow",
 		Announce = "갓드래곤 강림 88,888개!!! 용이 내려온다!!", Lines = { "용이다!!! 갓드래곤!!", "{name}님 용의 기운" }, Desc = "황금 용이 내려오는 최상위 신화 시그" }),
+
+	-- ===================== Premium (로벅스 전용, 가챠 제외) =====================
+	-- 등급 표기는 Mythic(신화) 테이블을 그대로 쓰되 Premium = true. 전용 "Royal" 5면 LED 패턴 + 콤보 댄스 + 후원·기여도 보너스
+	-- (Config.Monetization.PremiumSig). 곡은 Config.Audio.SigMusic.Premium.
+	sig({ Id = "sig_royal_diamond", Name = "로열 다이아몬드", Rarity = "Mythic", Premium = true, Balloons = 120000, Bpm = 128, Anim = HYPE, Speed = 1.05,
+		Combo = { HYPE, FLOSS, AIR, BREAK }, ComboSeconds = 3.2, Duration = 18,
+		Color = rgb(120, 230, 255), Color2 = rgb(255, 255, 255), Pattern = "Royal", Vfx = "PremiumRoyal",
+		Announce = "로열 다이아몬드!!! 다이아가 쏟아진다!!", Lines = { "다이아 시그 실화냐!!!", "{name}님 다이아 수저 인증" }, Desc = "로벅스 전용 · 다이아 빛 5면 LED와 4단 콤보 댄스" }),
+	sig({ Id = "sig_golden_emperor", Name = "황금 황제", Rarity = "Mythic", Premium = true, Balloons = 150000, Bpm = 110, Anim = SWAN, Speed = 1,
+		Combo = { SWAN, HYPE, DOLPHIN, LINE }, ComboSeconds = 3.6, Duration = 18,
+		Color = rgb(255, 200, 50), Color2 = rgb(255, 245, 210), Pattern = "Royal", Vfx = "PremiumRoyal",
+		Announce = "황금 황제 즉위!!! 전원 무릎 꿇어!!", Lines = { "황제 폐하 납시오!!!", "{name} 황제 만세!!" }, Desc = "로벅스 전용 · 황금 5면 LED와 황제 콤보 댄스" }),
+	sig({ Id = "sig_neon_galaxy", Name = "네온 갤럭시 퀸", Rarity = "Mythic", Premium = true, Balloons = 130000, Bpm = 132, Anim = AIR, Speed = 1.1,
+		Combo = { AIR, DOLPHIN, FLOSS, HYPE }, ComboSeconds = 3.0, Duration = 18,
+		Color = rgb(170, 80, 255), Color2 = rgb(80, 220, 255), Pattern = "Royal", Vfx = "PremiumRoyal",
+		Announce = "네온 갤럭시 퀸 강림!!! 은하가 춤춘다!!", Lines = { "갤럭시 퀸 등장!!!", "{name}님 우주 최강 비주얼" }, Desc = "로벅스 전용 · 은하 5면 LED와 갤럭시 콤보 댄스" }),
+	sig({ Id = "sig_ceo_finale", Name = "대표님 그랜드 피날레", Rarity = "Mythic", Premium = true, Balloons = 200000, Bpm = 140, Anim = HYPE, Speed = 1.1,
+		Combo = { HYPE, BREAK, AIR, SWAN, FLOSS, DOLPHIN }, ComboSeconds = 2.8, Duration = 20,
+		Color = rgb(255, 120, 200), Color2 = rgb(255, 205, 60), Pattern = "Royal", Vfx = "PremiumRoyal",
+		Announce = "대표님 그랜드 피날레!!! 20만개!!! 스튜디오 폭발!!!", Lines = { "피날레다!!! 전원 기립!!!", "{name} 대표님 레전드 갱신!!" }, Desc = "로벅스 전용 최상위 · 풀 5면 LED 쇼와 6단 피날레 댄스" }),
 } :: { SigDef }
 
 local byId: { [string]: SigDef } = {}
 local byRarity: { [string]: { SigDef } } = {}
+local gachaByRarity: { [string]: { SigDef } } = {}
+local premiumList: { SigDef } = {}
 for _, def in SigCatalog.List do
 	byId[def.Id] = def
+	if def.Premium then
+		table.insert(premiumList, def)
+	else
+		local g = gachaByRarity[def.Rarity]
+		if not g then
+			g = {}
+			gachaByRarity[def.Rarity] = g
+		end
+		table.insert(g, def)
+	end
 	local list = byRarity[def.Rarity]
 	if not list then
 		list = {}
@@ -239,6 +277,16 @@ end
 
 function SigCatalog.ListByRarity(rarity: string): { SigDef }
 	return byRarity[rarity] or {}
+end
+
+-- 가챠에서 나올 수 있는 시그 (로벅스 전용 프리미엄 제외)
+function SigCatalog.ListGachaByRarity(rarity: string): { SigDef }
+	return gachaByRarity[rarity] or {}
+end
+
+-- 로벅스 전용 프리미엄 시그 목록
+function SigCatalog.ListPremium(): { SigDef }
+	return premiumList
 end
 
 return SigCatalog

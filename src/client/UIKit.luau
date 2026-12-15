@@ -320,7 +320,7 @@ end
 UIKit.FillOf = fillOf
 
 -- 얇은 금빛 덩굴 장식 액자 (Config.Assets.Images.GoldFrame). 카드 위에 겹쳐 테두리를 장식한다.
--- 원본 이미지의 액자선이 가로 73%·세로 83% 영역에 있어서, 그만큼 키워 부모 가장자리에 선을 맞춘다.
+-- 420x420 썸네일에서 액자선 영역(52,32)-(368,390)만 잘라(ImageRect) 부모 크기에 맞춘다 (여백 때문에 늘어나 보이지 않게).
 function UIKit.GoldFrame(parent: GuiObject, transparency: number?): ImageLabel?
 	local id = UIKit.Asset("GoldFrame")
 	if id == "" then
@@ -331,8 +331,10 @@ function UIKit.GoldFrame(parent: GuiObject, transparency: number?): ImageLabel?
 	img.BackgroundTransparency = 1
 	img.AnchorPoint = Vector2.new(0.5, 0.5)
 	img.Position = UDim2.fromScale(0.5, 0.5)
-	img.Size = UDim2.fromScale(1.37, 1.2)
+	img.Size = UDim2.fromScale(1.02, 1.02)
 	img.Image = id
+	img.ImageRectOffset = Vector2.new(52, 32)
+	img.ImageRectSize = Vector2.new(316, 358)
 	img.ImageTransparency = transparency or 0.1
 	img.ScaleType = Enum.ScaleType.Stretch
 	img.ZIndex = parent.ZIndex + 1
@@ -370,6 +372,8 @@ function UIKit.Button(parent: Instance, props: ButtonProps): TextButton
 	b.AnchorPoint = props.Anchor or Vector2.zero
 	b.BackgroundColor3 = WHITE
 	b.AutoButtonColor = false
+	b.Selectable = false -- 클릭 후 네모난 선택(포커스) 테두리가 생기지 않게
+	b.BorderSizePixel = 0
 	b.Text = ""
 	if props.Z then
 		b.ZIndex = props.Z
@@ -389,13 +393,14 @@ function UIKit.Button(parent: Instance, props: ButtonProps): TextButton
 		UIKit.Corner(b, 0.28)
 	end
 	local gradient = UIKit.Gradient(body, { top, bottom }, 90)
-	local restStroke = if ornate then 0.6 else 0.2
-	local stroke = UIKit.Stroke(b, props.Stroke or strokeColor, if ornate then 1.2 else 1.6, restStroke)
+	-- 테두리 선은 안쪽 채움(Fill)에만 둔다. 바깥 버튼에 UIStroke를 두면 장식 프레임 밖으로 네모난 선이 보인다.
+	local restStroke = if ornate then 0.55 else 0.2
+	local stroke = UIKit.Stroke(body, props.Stroke or strokeColor, if ornate then 1.2 else 1.6, restStroke)
 	texture(body, "ButtonTexture", 0.88, if props.Style == "Gold" then WHITE else UI.Lavender)
 	gloss(body)
 
 	local iconId = UIKit.Asset(props.Icon)
-	local textLeft = 0.06
+	local hasIcon = false
 	if iconId ~= "" then
 		local icon = Instance.new("ImageLabel")
 		icon.Name = "Icon"
@@ -409,17 +414,22 @@ function UIKit.Button(parent: Instance, props: ButtonProps): TextButton
 		UIKit.Aspect(icon, 1)
 		icon.ZIndex = b.ZIndex + 1
 		icon.Parent = b
-		textLeft = 0.2
+		hasIcon = true
 	end
+	-- 글자는 버튼 정중앙 (AnchorPoint 0.5 / Position 0.5 / 가로·세로 가운데 정렬).
+	-- 아이콘이 있으면 좌우 여백을 똑같이 넓혀(대칭) 글자가 아이콘과 겹치지 않으면서도 정확히 가운데에 온다.
 	local text = UIKit.Label(b, {
 		Name = "Text",
 		Text = props.Text or "",
-		Pos = UDim2.fromScale(textLeft, 0.2),
-		Size = UDim2.fromScale(1 - textLeft - 0.06, 0.6),
+		Anchor = Vector2.new(0.5, 0.5),
+		Pos = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(if hasIcon then 0.6 else 0.88, 0.6),
 		Color = props.TextColor or textColor,
 		Font = props.Font or UI.Font,
 		Z = b.ZIndex + 1,
 	})
+	text.TextXAlignment = Enum.TextXAlignment.Center
+	text.TextYAlignment = Enum.TextYAlignment.Center
 	local textStroke = Instance.new("UIStroke")
 	textStroke.Thickness = 1
 	textStroke.Transparency = if props.Style == "Gold" then 0.85 else 0.6
@@ -473,7 +483,7 @@ local function paint(button: GuiObject, top: Color3, bottom: Color3, strokeColor
 	if g then
 		g.Color = ColorSequence.new(top, bottom)
 	end
-	local s = button:FindFirstChildOfClass("UIStroke")
+	local s = fillOf(button):FindFirstChildOfClass("UIStroke")
 	if s then
 		s.Color = strokeColor
 		if strokeThickness then
@@ -600,7 +610,11 @@ function UIKit.Chip(parent: Instance, props: { Pos: UDim2, Size: UDim2, Icon: st
 		UIKit.Aspect(img, 1)
 		left = 0.3
 	end
-	return UIKit.Label(f, { Text = props.Text or "0", Pos = UDim2.fromScale(left, 0.18), Size = UDim2.fromScale(0.94 - left, 0.64), Align = Enum.TextXAlignment.Left, Font = UI.FontBlack, Z = f.ZIndex })
+	-- 값 글자: 아이콘 오른쪽 남은 칸의 정중앙
+	local width = 0.94 - left
+	local value = UIKit.Label(f, { Text = props.Text or "0", Anchor = Vector2.new(0.5, 0.5), Pos = UDim2.fromScale(left + width / 2, 0.5), Size = UDim2.fromScale(width, 0.62), Font = UI.FontBlack, Z = f.ZIndex })
+	value.TextYAlignment = Enum.TextYAlignment.Center
+	return value
 end
 
 -- 금빛 타이틀 로고 ("엑셀 직급전" + "시그의 신" + 영문 태그라인). GameLogo 이미지가 있으면 그 이미지를 쓴다.
@@ -770,9 +784,9 @@ function UIKit.Modal(gui: ScreenGui, props: { Name: string, Title: string, Size:
 	local title = UIKit.Label(panel, {
 		Name = "Title",
 		Text = props.Title,
-		Pos = UDim2.fromScale(0.06, 0.04),
+		Anchor = Vector2.new(0.5, 0),
+		Pos = UDim2.fromScale(0.5, 0.04),
 		Size = UDim2.fromScale(0.6, 0.07),
-		Align = Enum.TextXAlignment.Left,
 		Font = UI.FontBlack,
 		Color = Color3.new(1, 1, 1),
 		Z = 53,
@@ -1039,6 +1053,39 @@ end
 -- RichText용 이스케이프
 function UIKit.Escape(text: string): string
 	return (text:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"):gsub('"', "&quot;"))
+end
+
+-- 클릭 시 네모난 선택(포커스) 테두리 제거:
+--  - PlayerGui.SelectionImageObject를 보이지 않는 프레임으로 바꿔 선택 하이라이트 자체를 그리지 않는다
+--  - 모든 버튼: Selectable = false, AutoButtonColor = false (배경 사각형 깜빡임 방지), 모든 GuiObject: BorderSizePixel = 0
+--  - 배경이 보여야 하는 패널은 BackgroundTransparency를 건드리지 않는다 (장식 프레임 버튼·패널은 이미 1)
+local noSelectionInstalled = false
+function UIKit.InstallNoSelection()
+	if noSelectionInstalled then
+		return
+	end
+	noSelectionInstalled = true
+	local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
+	local blank = Instance.new("Frame")
+	blank.Name = "NoSelectionImage"
+	blank.BackgroundTransparency = 1
+	blank.BorderSizePixel = 0
+	blank.Size = UDim2.fromScale(1, 1)
+	playerGui.SelectionImageObject = blank
+	local function fix(d: Instance)
+		if d:IsA("GuiButton") then
+			d.Selectable = false
+			d.AutoButtonColor = false
+			d.BorderSizePixel = 0
+		elseif d:IsA("GuiObject") then
+			d.Selectable = false
+			d.BorderSizePixel = 0
+		end
+	end
+	for _, d in playerGui:GetDescendants() do
+		fix(d)
+	end
+	playerGui.DescendantAdded:Connect(fix)
 end
 
 function UIKit.Screen(name: string, displayOrder: number, ignoreInset: boolean?): ScreenGui

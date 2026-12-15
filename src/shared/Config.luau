@@ -810,13 +810,32 @@ Config.Audio = {
 	MasterVolume = 1,
 
 	-- 음악 슬롯 안내: 실제 차트·틱톡 히트곡 원곡은 저작권 때문에 Roblox 오디오로 쓸 수 없다(Roblox 라이선스 라이브러리에 없는 곡).
-	-- 그래서 Roblox 라이선스 음원(DistrokidOfficial, 무료·공개 확인 2026-12-15) 중 틱톡/릴스 챌린지 느낌의 트렌디한 곡으로 채웠다.
-	-- 원하는 곡이 Creator Store 음악 목록에 생기면 SoundId만 바꾸면 된다. Fallback = 원래 곡이 안 불러와질 때 대신 틀 곡(APM).
+	-- 그래서 Roblox 라이선스 음원(DistrokidOfficial·APMOfficial, 무료·공개 확인 2026-12-15) 중 클럽 하우스·K-Pop/댄스·틱톡 챌린지 느낌 곡으로 채웠다.
+	-- 재생: SoundService 직속 2D Sound. 재생 전 IsLoaded·TimeLength > 0을 확인하고, 못 불러오면 멈추지 않고 다음 곡으로 넘어간다.
+	-- 곡을 바꾸려면 아래 목록의 SoundId만 교체/추가하면 된다.
 
-	-- 평소 기본 BGM (방송 스튜디오)
-	Bgm = { SoundId = "rbxassetid://94990469549032", Title = "Runway Model - Fashion Walk (DistroKid)", Volume = 0.45, Fallback = "rbxassetid://1835402494" } :: TrackSpec,
-	-- 로비 BGM (Config.Assets.Sounds.LobbyBgm 슬롯과 같은 곡)
-	LobbyBgm = { SoundId = "rbxassetid://74618222508879", Title = "K-Pop Challenge - Viral Dance (DistroKid)", Volume = 0.5, Fallback = "rbxassetid://76273391360076" } :: TrackSpec,
+	-- 로비 플레이리스트 (K-Pop/챌린지 댄스)
+	LobbyPlaylist = {
+		{ SoundId = "rbxassetid://74618222508879", Title = "K-Pop Challenge - Viral Dance", Volume = 0.5 },
+		{ SoundId = "rbxassetid://118639259902265", Title = "TikTok Bounce Routine", Volume = 0.5 },
+		{ SoundId = "rbxassetid://137161652782511", Title = "K-Pop Challenge - Viral Dance Ver2", Volume = 0.5 },
+		{ SoundId = "rbxassetid://121334607584931", Title = "Funny Viral TikTok Pop", Volume = 0.5 },
+		{ SoundId = "rbxassetid://93162737730385", Title = "Dance Challenge", Volume = 0.5 },
+		{ SoundId = "rbxassetid://76273391360076", Title = "Low Cortisol Dance Trend", Volume = 0.5 },
+		{ SoundId = "rbxassetid://103520690096671", Title = "Viral Dance Challenge", Volume = 0.5 },
+	} :: { TrackSpec },
+
+	-- 방송 스튜디오 기본 플레이리스트 (클럽 하우스 비트)
+	StudioPlaylist = {
+		{ SoundId = "rbxassetid://94990469549032", Title = "Runway Model - Fashion Walk", Volume = 0.45 },
+		{ SoundId = "rbxassetid://93058172692046", Title = "Night Club Rhythm", Volume = 0.45 },
+		{ SoundId = "rbxassetid://71391729220873", Title = "House Floor Control", Volume = 0.45 },
+		{ SoundId = "rbxassetid://127244518782691", Title = "Dance House Circuit", Volume = 0.45 },
+		{ SoundId = "rbxassetid://74295251636542", Title = "Funky4you club house", Volume = 0.45 },
+		{ SoundId = "rbxassetid://114049514370445", Title = "Tech House Energy (Depth Charge)", Volume = 0.45 },
+		{ SoundId = "rbxassetid://1835402494", Title = "Night Club House (APM)", Volume = 0.45 },
+		{ SoundId = "rbxassetid://9044009497", Title = "Let's House C (APM)", Volume = 0.45 },
+	} :: { TrackSpec },
 
 	-- 후원 터질 때 BGM(과 시그 곡) 덕킹
 	Duck = {
@@ -838,12 +857,33 @@ Config.Audio = {
 	Tts = { Enabled = true, VoiceId = "1", Volume = 0.9, MaxChars = 60 },
 
 	-- 시그 전용 댄스 곡 (시그 등급별). 시그 시작 시 BGM과 크로스페이드, 끝나면 BGM으로 복귀
+	-- 시그 전용 곡 (등급별 후보 목록, 무작위 1곡. 못 불러오면 다음 후보). Premium = 로벅스 전용 시그
 	SigMusic = {
-		Common = { SoundId = "rbxassetid://135361546383974", Title = "K-Pop Party (DistroKid)", Volume = 0.6, Fallback = "rbxassetid://9042581598" },
-		Rare = { SoundId = "rbxassetid://91006855207998", Title = "TikTok Dance (DistroKid)", Volume = 0.62, Fallback = "rbxassetid://1847692770" },
-		Epic = { SoundId = "rbxassetid://126132092368935", Title = "MONTAGEM AURA (DistroKid)", Volume = 0.65, Fallback = "rbxassetid://9044011121" },
-		Mythic = { SoundId = "rbxassetid://121669897735775", Title = "Heartbeat Surge (DistroKid)", Volume = 0.68, Fallback = "rbxassetid://1847444965" },
-	} :: { [string]: TrackSpec },
+		Common = {
+			{ SoundId = "rbxassetid://135361546383974", Title = "K-Pop Party", Volume = 0.6 },
+			{ SoundId = "rbxassetid://119286926759264", Title = "TikTok Dance", Volume = 0.6 },
+			{ SoundId = "rbxassetid://9042581598", Title = "Neon Nights (APM)", Volume = 0.6 },
+		},
+		Rare = {
+			{ SoundId = "rbxassetid://91006855207998", Title = "TikTok Dance", Volume = 0.62 },
+			{ SoundId = "rbxassetid://73560263264545", Title = "Tiktok Dance challenge", Volume = 0.62 },
+			{ SoundId = "rbxassetid://1847692770", Title = "Edm Party Time (APM)", Volume = 0.62 },
+		},
+		Epic = {
+			{ SoundId = "rbxassetid://126132092368935", Title = "MONTAGEM AURA", Volume = 0.65 },
+			{ SoundId = "rbxassetid://122693320072523", Title = "Tiktok Phonk-Step", Volume = 0.65 },
+			{ SoundId = "rbxassetid://9044011121", Title = "Drop The Bass C (APM)", Volume = 0.65 },
+		},
+		Mythic = {
+			{ SoundId = "rbxassetid://121669897735775", Title = "Heartbeat Surge", Volume = 0.68 },
+			{ SoundId = "rbxassetid://73429377418982", Title = "EDM Party Pulse", Volume = 0.68 },
+			{ SoundId = "rbxassetid://1847444965", Title = "Party Hype A (APM)", Volume = 0.68 },
+		},
+		Premium = {
+			{ SoundId = "rbxassetid://102534983754242", Title = "LIGHT UP THE NIGHT", Volume = 0.72 },
+			{ SoundId = "rbxassetid://91560561545831", Title = "LIGHT THE SKY", Volume = 0.72 },
+		},
+	} :: { [string]: { TrackSpec } },
 	SigFadeIn = 0.8,
 	SigFadeOut = 1.6, -- 시그 끝 -> 기본 BGM 복귀 크로스페이드(초)
 
@@ -1115,6 +1155,7 @@ Config.Assets = {
 		CloseIcon = thumb(110622871695108), -- 닫기 X 아이콘 (GA_Cancel)
 		Emblem = thumb(17012008331), -- 보라 문장 엠블럼 (로딩 로고)
 		LuxuryBackground = thumb(10566228804), -- 보라 실크 곡선 배경 (로딩·로비)
+		LuxuryBackgroundHD = asset(10566228795), -- 같은 배경의 원본 해상도 이미지 (Decal 10566228804 안의 이미지, 전체 화면용)
 
 		-- 파티클·연출
 		Sparkle = asset(78807031729676), -- 4각 반짝임 (Decal 130507205045866)
@@ -1155,7 +1196,7 @@ Config.Assets = {
 		Reveal = asset(1843946260), -- Twentyfourseven Sting 3 (APM)
 		MythicReveal = asset(1836860398), -- Winning Spirit (APM)
 		Magic = asset(108306323478967), -- Whoosh Magic Spell (APM)
-		LobbyBgm = asset(74618222508879), -- K-Pop Challenge - Viral Dance (DistroKid, Config.Audio.LobbyBgm과 같은 곡)
+		LobbyBgm = asset(74618222508879), -- K-Pop Challenge - Viral Dance (DistroKid, Config.Audio.LobbyPlaylist 첫 곡)
 	},
 	SoundVolumes = {
 		UIClick = 0.35,
@@ -1268,7 +1309,7 @@ Config.Channels = {
 		},
 		{
 			Id = "Male",
-			Label = "남자 플레이어",
+			Label = "남자엑셀",
 			Short = "남자",
 			Color = Color3.fromRGB(80, 170, 255),
 			MoodPrimary = Color3.fromRGB(40, 120, 255),
@@ -1277,7 +1318,7 @@ Config.Channels = {
 		},
 		{
 			Id = "Female",
-			Label = "여자 플레이어",
+			Label = "여자엑셀",
 			Short = "여자",
 			Color = Color3.fromRGB(255, 110, 180),
 			MoodPrimary = Color3.fromRGB(255, 70, 170),
@@ -1346,6 +1387,7 @@ Config.Broadcast = {
 Config.Contribution = {
 	Attribute = "Contribution",
 	SigMultiplier = { Common = 1, Rare = 1.1, Epic = 1.25, Mythic = 1.5 } :: { [string]: number },
+	-- 로벅스 전용 프리미엄 시그는 위 등급 배율에 Config.Monetization.PremiumSig.ContributionBonus를 한 번 더 곱한다
 	ChatMultiplier = 1,
 }
 
@@ -1392,19 +1434,42 @@ Config.Items = {
 		{ Id = "firework", Name = "불꽃놀이", Cost = 200, Tension = 18, Hype = 4, Contribution = 250, Image = "Firework", Color = Color3.fromRGB(255, 140, 40) },
 		{ Id = "crown", Name = "황금 왕관", Cost = 600, Tension = 35, Hype = 8, Contribution = 800, Image = "Crown", Color = Color3.fromRGB(255, 230, 120) },
 	} :: { { Id: string, Name: string, Cost: number, Tension: number, Hype: number, Contribution: number, Image: string, Color: Color3 } },
-	-- 치장: Unlock.Kind = "Free" | "DanceLevel" | "Attendance"(누적 출석일)
+	-- 치장: Unlock.Kind = "Free" | "DanceLevel" | "Attendance"(누적 출석일) | "Coins"(코인으로 1회 구매) | "Robux"(Config.Monetization 상품)
+	-- Slot: Head(머리) / Back(등) / Prop(소품, 캐릭터 옆) / Aura(파티클 오라). Style은 서버 ItemService가 만드는 3D 모양.
 	Cosmetics = {
-		{ Id = "none_head", Slot = "Head", Name = "머리띠 없음", Unlock = { Kind = "Free", Value = 0 } },
+		{ Id = "none_head", Slot = "Head", Name = "머리 장식 없음", Unlock = { Kind = "Free", Value = 0 } },
 		{ Id = "hb_pink", Slot = "Head", Name = "핑크 네온 머리띠", Color = Color3.fromRGB(255, 90, 190), Unlock = { Kind = "Free", Value = 0 } },
 		{ Id = "hb_cyan", Slot = "Head", Name = "시안 네온 머리띠", Color = Color3.fromRGB(60, 230, 255), Unlock = { Kind = "DanceLevel", Value = 5 } },
 		{ Id = "hb_gold", Slot = "Head", Name = "황금 네온 머리띠", Color = Color3.fromRGB(255, 205, 60), Unlock = { Kind = "DanceLevel", Value = 15 } },
 		{ Id = "hb_rainbow", Slot = "Head", Name = "무지개 머리띠", Color = Color3.fromRGB(255, 255, 255), Rainbow = true, Unlock = { Kind = "Attendance", Value = 7 } },
+		{ Id = "crown_neon", Slot = "Head", Style = "Crown", Name = "네온 크라운", Color = Color3.fromRGB(190, 110, 255), Accent = Color3.fromRGB(255, 220, 120), Unlock = { Kind = "Coins", Value = 2500 } },
+		{ Id = "crown_royal", Slot = "Head", Style = "Crown", Name = "로열 다이아 크라운", Color = Color3.fromRGB(255, 205, 60), Accent = Color3.fromRGB(120, 230, 255), Rainbow = false, Unlock = { Kind = "Robux", Value = 0 } },
+		{ Id = "halo_angel", Slot = "Head", Style = "Halo", Name = "천사 링", Color = Color3.fromRGB(255, 245, 200), Unlock = { Kind = "Coins", Value = 1800 } },
+
+		{ Id = "none_back", Slot = "Back", Name = "등 장식 없음", Unlock = { Kind = "Free", Value = 0 } },
+		{ Id = "wings_holo", Slot = "Back", Style = "Wings", Name = "홀로그램 날개", Color = Color3.fromRGB(120, 230, 255), Accent = Color3.fromRGB(220, 120, 255), Unlock = { Kind = "Coins", Value = 4000 } },
+		{ Id = "wings_rainbow", Slot = "Back", Style = "Wings", Name = "무지개 홀로 날개", Color = Color3.fromRGB(255, 255, 255), Rainbow = true, Unlock = { Kind = "Robux", Value = 0 } },
+		{ Id = "wings_gold", Slot = "Back", Style = "Wings", Name = "황금 엔젤 날개", Color = Color3.fromRGB(255, 210, 90), Accent = Color3.fromRGB(255, 250, 220), Unlock = { Kind = "DanceLevel", Value = 25 } },
+
+		{ Id = "none_prop", Slot = "Prop", Name = "소품 없음", Unlock = { Kind = "Free", Value = 0 } },
+		{ Id = "mic_gold", Slot = "Prop", Style = "StandMic", Name = "골든 스탠드 마이크", Color = Color3.fromRGB(255, 205, 60), Accent = Color3.fromRGB(30, 20, 40), Unlock = { Kind = "Coins", Value = 3000 } },
+		{ Id = "mic_neon", Slot = "Prop", Style = "StandMic", Name = "네온 퍼플 스탠드 마이크", Color = Color3.fromRGB(190, 110, 255), Accent = Color3.fromRGB(255, 255, 255), Unlock = { Kind = "Attendance", Value = 5 } },
+
 		{ Id = "none_aura", Slot = "Aura", Name = "오라 없음", Unlock = { Kind = "Free", Value = 0 } },
 		{ Id = "aura_sparkle", Slot = "Aura", Name = "반짝 오라", Texture = "Sparkle", Color = Color3.fromRGB(200, 230, 255), Unlock = { Kind = "Free", Value = 0 } },
 		{ Id = "aura_heart", Slot = "Aura", Name = "하트 오라", Texture = "HeartRed", Color = Color3.fromRGB(255, 120, 170), Unlock = { Kind = "DanceLevel", Value = 10 } },
 		{ Id = "aura_confetti", Slot = "Aura", Name = "꽃가루 오라", Texture = "Confetti", Color = Color3.fromRGB(255, 255, 255), Unlock = { Kind = "DanceLevel", Value = 20 } },
 		{ Id = "aura_star", Slot = "Aura", Name = "황금 별 오라", Texture = "StarBurst", Color = Color3.fromRGB(255, 215, 90), Unlock = { Kind = "Attendance", Value = 3 } },
+		{ Id = "aura_vip", Slot = "Aura", Style = "VipRing", Name = "VIP 골드 오라", Texture = "StarBurst", Color = Color3.fromRGB(255, 205, 60), Accent = Color3.fromRGB(190, 110, 255), Unlock = { Kind = "Robux", Value = 0 } },
+		{ Id = "fx_galaxy", Slot = "Aura", Style = "Swirl", Name = "갤럭시 소용돌이", Texture = "Sparkle", Color = Color3.fromRGB(130, 90, 255), Accent = Color3.fromRGB(80, 220, 255), Unlock = { Kind = "Coins", Value = 3500 } },
+		{ Id = "fx_flame", Slot = "Aura", Style = "Flame", Name = "보라 불꽃", Color = Color3.fromRGB(200, 90, 255), Accent = Color3.fromRGB(255, 120, 220), Unlock = { Kind = "Coins", Value = 2800 } },
+		{ Id = "fx_lightning", Slot = "Aura", Style = "Lightning", Name = "네온 번개", Color = Color3.fromRGB(120, 220, 255), Accent = Color3.fromRGB(255, 255, 255), Unlock = { Kind = "Coins", Value = 3200 } },
 	} :: { any },
+	SlotLabels = { Head = "머리", Back = "등", Prop = "소품", Aura = "오라" } :: { [string]: string },
+	SlotAttributes = { Head = "CosmeticHead", Back = "CosmeticBack", Prop = "CosmeticProp", Aura = "CosmeticAura" } :: { [string]: string },
+	SlotDefaults = { Head = "hb_pink", Back = "none_back", Prop = "none_prop", Aura = "none_aura" } :: { [string]: string },
+	-- 캐릭터에 붙는 치장 모델 이름 (로비 쇼케이스가 이 이름들을 복사해 간다)
+	ModelNames = { "CosmeticHead", "CosmeticBack", "CosmeticProp", "CosmeticFx" } :: { string },
 	EquippedHeadAttribute = "CosmeticHead",
 	EquippedAuraAttribute = "CosmeticAura",
 }
@@ -1528,6 +1593,64 @@ Config.Physique = {
 		},
 	} :: { [string]: { Label: string, Title: string, Tracks: { PhysiqueTrack } } },
 	LineOrder = { "Male", "Female" } :: { string },
+}
+
+-- ============================================================
+-- 로벅스 상품 (MonetizationService, 서버 권위 ProcessReceipt)
+-- ProductId = 0 은 자리표시(아직 Creator Dashboard에서 Developer Product를 만들지 않음).
+-- 실제 상품을 만든 뒤 ProductId만 바꾸면 그대로 동작한다. Studio(F5)에서는 0이어도 테스트 지급으로 바로 확인할 수 있다.
+-- ============================================================
+
+export type RobuxProduct = {
+	Key: string,
+	ProductId: number,
+	Robux: number, -- 표시용 가격 (실제 가격은 Creator Dashboard 값)
+	Kind: string, -- "CeoSeat" | "PremiumSig" | "Cosmetic"
+	Grant: string?, -- PremiumSig = 시그 Id / Cosmetic = 치장 Id
+	Name: string,
+	Desc: string,
+	Image: string, -- Config.Assets.Images 키
+	Color: Color3,
+}
+
+Config.Monetization = {
+	DataStoreName = "ExcelMonetization_v1", -- 구매한 프리미엄 시그·치장 영구 보관 + 영수증 중복 방지
+	StudioTestPurchases = true, -- Studio에서 ProductId가 0이면 구매창 대신 서버가 테스트 지급
+	RequestCooldown = 1,
+	Products = {
+		{ Key = "CeoSeat", ProductId = 0, Robux = 199, Kind = "CeoSeat", Name = "대표석 즉시 착석", Desc = "지금 대표를 멤버석으로 보내고 중앙 대표석에 바로 앉아요", Image = "Crown", Color = Color3.fromRGB(255, 205, 60) },
+		{ Key = "SigRoyalDiamond", ProductId = 0, Robux = 399, Kind = "PremiumSig", Grant = "sig_royal_diamond", Name = "로열 다이아몬드 시그", Desc = "로벅스 전용 · 다이아 5면 LED + 콤보 댄스", Image = "StarBurst", Color = Color3.fromRGB(120, 230, 255) },
+		{ Key = "SigGoldenEmperor", ProductId = 0, Robux = 599, Kind = "PremiumSig", Grant = "sig_golden_emperor", Name = "황금 황제 시그", Desc = "로벅스 전용 · 황금 5면 LED + 황제 댄스", Image = "Crown", Color = Color3.fromRGB(255, 205, 60) },
+		{ Key = "SigNeonGalaxy", ProductId = 0, Robux = 499, Kind = "PremiumSig", Grant = "sig_neon_galaxy", Name = "네온 갤럭시 퀸 시그", Desc = "로벅스 전용 · 은하 5면 LED + 갤럭시 댄스", Image = "Sparkle", Color = Color3.fromRGB(190, 110, 255) },
+		{ Key = "SigCeoFinale", ProductId = 0, Robux = 999, Kind = "PremiumSig", Grant = "sig_ceo_finale", Name = "대표님 그랜드 피날레", Desc = "로벅스 전용 최상위 · 풀 5면 LED 쇼 + 피날레 댄스", Image = "Firework", Color = Color3.fromRGB(255, 120, 200) },
+		{ Key = "CosRoyalCrown", ProductId = 0, Robux = 149, Kind = "Cosmetic", Grant = "crown_royal", Name = "로열 다이아 크라운", Desc = "FD 상점 한정 머리 장식", Image = "Crown", Color = Color3.fromRGB(255, 205, 60) },
+		{ Key = "CosRainbowWings", ProductId = 0, Robux = 199, Kind = "Cosmetic", Grant = "wings_rainbow", Name = "무지개 홀로 날개", Desc = "FD 상점 한정 등 장식", Image = "Sparkle", Color = Color3.fromRGB(220, 160, 255) },
+		{ Key = "CosVipAura", ProductId = 0, Robux = 129, Kind = "Cosmetic", Grant = "aura_vip", Name = "VIP 골드 오라", Desc = "발밑 황금 링 + 별빛 오라", Image = "StarBurst", Color = Color3.fromRGB(255, 215, 90) },
+	} :: { RobuxProduct },
+	-- 대표석 즉시 착석
+	CeoSeat = {
+		ProtectSeconds = 30, -- 착석 후 도전 보호 시간(초)
+		GoldFlashSeconds = 8, -- 5면 LED 황금 연출 시간
+		Announce = "{name}님이 대표석을 즉시 차지했어요! 황금 대표 등장!!",
+		Theme = { Primary = Color3.fromRGB(255, 200, 50), Secondary = Color3.fromRGB(255, 245, 210), Pattern = "Royal" },
+	},
+	-- 로벅스 전용 프리미엄 시그 공통 혜택 (가챠·코인으로는 얻을 수 없다)
+	PremiumSig = {
+		BalloonMultiplier = 2.5, -- 시그 출격·시그 턴 후원 별풍선 배율
+		ContributionBonus = 2, -- 기여도 추가 배율
+		ThemeBoost = 1.8, -- LED 화려함 (StageThemeService Boost)
+		MusicGrade = "Premium", -- Config.Audio.SigMusic.Premium
+		Label = "프리미엄",
+		Color = Color3.fromRGB(255, 205, 60),
+	},
+	-- 전체 공지·황금 LED 연출 (ReplicatedStorage Attribute, 클라이언트 StudioLEDController가 재생)
+	FlashAttributes = {
+		Seq = "PremiumFlashSeq",
+		Primary = "PremiumFlashPrimary",
+		Secondary = "PremiumFlashSecondary",
+		Pattern = "PremiumFlashPattern",
+		Until = "PremiumFlashSeconds",
+	},
 }
 
 return Config

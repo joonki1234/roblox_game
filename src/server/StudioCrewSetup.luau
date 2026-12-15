@@ -19,6 +19,7 @@ local StudioCrewSetup = {}
 local Crew = Config.Crew
 local Room = Crew.ControlRoom
 local FLOOR_TOP = Config.Studio.Room.FloorTop
+local FloorUtil = require(script.Parent.FloorUtil)
 
 local DARK = Color3.fromRGB(28, 28, 34)
 local METAL = Color3.fromRGB(60, 62, 70)
@@ -177,7 +178,7 @@ end
 local function buildBlockNpc(spec: Config.NpcSpec, parent: Instance): Model
 	local model = Instance.new("Model")
 	model.Name = spec.Name
-	local feet = spec.Position
+	local feet = Vector3.new(spec.Position.X, FloorUtil.TopAt(spec.Position.X, spec.Position.Z), spec.Position.Z)
 	local facing = CFrame.lookAt(feet, Vector3.new(spec.LookAt.X, feet.Y, spec.LookAt.Z))
 	local skin = Color3.fromRGB(234, 196, 160)
 	part("LeftLeg", Vector3.new(0.9, 2, 0.9), facing * CFrame.new(-0.5, 1, 0), spec.Pants, Enum.Material.SmoothPlastic, model, true)
@@ -228,8 +229,16 @@ local function buildHumanNpc(spec: Config.NpcSpec, parent: Instance)
 	humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, false) -- 근처 좌석에 앉지 않게
 	root.Anchored = true
 
-	local feet = spec.Position
+	-- 발 높이 = 그 자리의 실제 바닥 윗면 (레이캐스트). 루트 = 발 + HipHeight + 루트 높이 절반 (R15 기준 약 +3)
+	local feet = Vector3.new(spec.Position.X, FloorUtil.TopAt(spec.Position.X, spec.Position.Z, { model }), spec.Position.Z)
 	local rootY = feet.Y + humanoid.HipHeight + root.Size.Y / 2
+	-- 모든 몸 파트·악세서리를 보이게 (루트만 숨김)
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Transparency = if d == root then 1 else 0
+			d.LocalTransparencyModifier = 0
+		end
+	end
 	local rootPos = Vector3.new(feet.X, rootY, feet.Z)
 	model:PivotTo(CFrame.lookAt(rootPos, Vector3.new(spec.LookAt.X, rootY, spec.LookAt.Z)))
 	model.Parent = parent

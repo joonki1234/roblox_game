@@ -1,11 +1,15 @@
 --!strict
 -- src/client/ShopUI.luau
 -- 방송 HUD 하단 [충전/교환 하기] · [선물하기] 패널 + 선물 연출.
---  - 충전/교환: 코인 -> 시그 뽑기권 교환 (Robux 충전·FD 상점은 다음 단계)
+--  - 충전/교환: 코인 -> 시그 뽑기권 교환
+--  - VIP 상점(로벅스): 대표석 즉시 착석 · 로벅스 전용 프리미엄 시그 · FD 한정 치장 (Config.Monetization.Products)
+--      MarketplaceService:PromptProductPurchase로 Roblox 구매창을 띄우고, 지급은 서버 MonetizationService.ProcessReceipt.
+--      ProductId가 0(자리표시)이면 Studio에서만 "테스트 지급" 버튼으로 같은 서버 지급 경로를 실행한다.
 --  - 선물하기: 지금 무대 주인공(시그 퍼포머, 없으면 대표석 주인)에게 하트·풍선 다발·불꽃놀이·왕관
 --      코인을 쓰고 스튜디오 텐션·시그 하이프·내 기여도가 오른다. 별풍선은 옮기지 않는다 (별풍선은 시스템 후원만)
 --  - 판정은 서버 ItemService (Remotes.Functions.ItemRequest), 연출은 GiftFx 이벤트로 모두에게
 
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -31,6 +35,7 @@ local walletLabel: TextLabel
 local targetLabel: TextLabel
 local messageLabel: TextLabel
 local fxLayer: Frame
+local robuxCards: { [string]: { Button: TextButton, Product: Config.RobuxProduct } } = {}
 
 local function wallet(): (number, number)
 	local stats = player:FindFirstChild("leaderstats")
@@ -85,12 +90,77 @@ local function buildExchange(page: Frame)
 		end)
 	end
 	UIKit.Label(page, {
-		Text = "코인은 채팅 참여·시그 턴·접속 보상으로 모여요. 뽑기권은 [시그 가챠]에서 코인보다 먼저 사용돼요.\nRobux 충전은 다음 업데이트에서 열려요.",
+		Text = "코인은 채팅 참여·시그 턴·접속 보상으로 모여요. 뽑기권은 [시그 가챠]에서 코인보다 먼저 사용돼요.\n대표석 즉시 착석·프리미엄 시그·한정 치장은 [VIP 상점(로벅스)] 탭에 있어요.",
 		Pos = UDim2.fromScale(0.02, 0.76),
 		Size = UDim2.fromScale(0.96, 0.2),
 		Color = UI.SubText,
 		Font = UI.FontBody,
 	})
+end
+
+-- 로벅스 상품 카드 상태 (영구 상품은 보유 시 "보유 중")
+local function refreshRobux(result: any)
+	local owned = if typeof(result) == "table" and typeof(result.Owned) == "table" then result.Owned else {}
+	local studio = typeof(result) == "table" and result.Studio == true
+	for key, card in robuxCards do
+		local product = card.Product
+		if product.Kind ~= "CeoSeat" and owned[key] then
+			UIKit.SetText(card.Button, "보유 중")
+			UIKit.SetStyle(card.Button, "Ghost")
+		elseif product.ProductId == 0 then
+			UIKit.SetText(card.Button, if studio then ("테스트 R$%d"):format(product.Robux) else "준비 중")
+			UIKit.SetStyle(card.Button, if studio then "Gold" else "Ghost")
+		else
+			UIKit.SetText(card.Button, ("R$ %d"):format(product.Robux))
+			UIKit.SetStyle(card.Button, "Gold")
+		end
+	end
+end
+
+local function buyRobux(product: Config.RobuxProduct)
+	if product.ProductId ~= 0 then
+		local ok, err = pcall(function()
+			MarketplaceService:PromptProductPurchase(player, product.ProductId)
+		end)
+		if not ok then
+			handle({ Ok = false, Message = "구매창을 열지 못했어요: " .. tostring(err) })
+		end
+		return
+	end
+	local result = ClientState.Monetization("TestBuy", product.Key)
+	handle(result)
+	refreshRobux(result)
+end
+
+local function buildRobux(page: Frame)
+	-- 4열 x 2줄 (상품 8개). 상품이 늘면 Config.Monetization.Products 순서대로 이어 붙는다
+	local list = Instance.new("Frame")
+	list.Name = "List"
+	list.BackgroundTransparency = 1
+	list.BorderSizePixel = 0
+	list.Size = UDim2.fromScale(1, 1)
+	list.Parent = page
+	local rows = math.max(2, math.ceil(#Config.Monetization.Products / 4))
+	local grid = Instance.new("UIGridLayout")
+	grid.CellSize = UDim2.fromScale(0.24, 1 / rows - 0.02)
+	grid.CellPadding = UDim2.fromScale(0.0133, 0.02)
+	grid.SortOrder = Enum.SortOrder.LayoutOrder
+	grid.Parent = list
+	local kindLabel = { CeoSeat = "대표석 특권", PremiumSig = "프리미엄 시그", Cosmetic = "FD 한정 치장" }
+	for i, product in Config.Monetization.Products do
+		local card = UIKit.Panel(list, { Name = product.Key, Size = UDim2.fromScale(0.2, 0.6), Stroke = product.Color, Dim = 0.2 })
+		card.LayoutOrder = i
+		local icon = UIKit.Image(card, { Image = product.Image, Pos = UDim2.fromScale(0.5, 0.24), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.5, 0.3), Scale = Enum.ScaleType.Fit, Color = product.Color:Lerp(Color3.new(1, 1, 1), 0.35), Fallback = { product.Color } })
+		UIKit.Aspect(icon, 1)
+		UIKit.Label(card, { Text = (kindLabel :: any)[product.Kind] or "", Anchor = Vector2.new(0.5, 0.5), Pos = UDim2.fromScale(0.5, 0.44), Size = UDim2.fromScale(0.86, 0.07), Font = UI.FontBody, Color = product.Color })
+		UIKit.Label(card, { Text = product.Name, Anchor = Vector2.new(0.5, 0.5), Pos = UDim2.fromScale(0.5, 0.54), Size = UDim2.fromScale(0.88, 0.1), Font = UI.FontBlack })
+		UIKit.Label(card, { Text = product.Desc, Anchor = Vector2.new(0.5, 0.5), Pos = UDim2.fromScale(0.5, 0.67), Size = UDim2.fromScale(0.86, 0.12), Font = UI.FontBody, Color = UI.SubText })
+		local b = UIKit.Button(card, { Text = ("R$ %d"):format(product.Robux), Pos = UDim2.fromScale(0.5, 0.86), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.8, 0.14), Style = "Gold" })
+		robuxCards[product.Key] = { Button = b, Product = product }
+		b.Activated:Connect(function()
+			buyRobux(product)
+		end)
+	end
 end
 
 local function buildGift(page: Frame)
@@ -185,10 +255,10 @@ local function build()
 	fxLayer.Size = UDim2.fromScale(1, 1)
 	fxLayer.Parent = gui
 
-	modal = UIKit.Modal(gui, { Name = "Shop", Title = "충전 / 교환 · 선물하기", Size = UDim2.fromScale(0.6, 0.66), Aspect = 1.65 })
+	modal = UIKit.Modal(gui, { Name = "Shop", Title = "상점", Size = UDim2.fromScale(0.62, 0.7), Aspect = 1.6 })
 	local body = modal.Body
 	walletLabel = UIKit.Label(body, { Text = "", Pos = UDim2.fromScale(0.5, 0), Size = UDim2.fromScale(0.5, 0.07), Align = Enum.TextXAlignment.Right, Color = UI.Gold })
-	local tabDefs = { { Id = "Exchange", Text = "충전 / 교환" }, { Id = "Gift", Text = "선물하기" } }
+	local tabDefs = { { Id = "Exchange", Text = "충전 / 교환" }, { Id = "Gift", Text = "선물하기" }, { Id = "Robux", Text = "VIP 상점" } }
 	for i, t in tabDefs do
 		local b = UIKit.Button(body, { Text = t.Text, Pos = UDim2.fromScale((i - 1) * 0.22, 0), Size = UDim2.fromScale(0.2, 0.08), Style = "Ghost" })
 		local page = Instance.new("Frame")
@@ -207,6 +277,7 @@ local function build()
 	targetLabel = UIKit.Label(tabs.Gift.Page, { Text = "", Pos = UDim2.fromScale(0.02, 0), Size = UDim2.fromScale(0.96, 0.08), Align = Enum.TextXAlignment.Left, Color = Color3.fromRGB(255, 170, 220) })
 	buildExchange(tabs.Exchange.Page)
 	buildGift(tabs.Gift.Page)
+	buildRobux(tabs.Robux.Page)
 	messageLabel = UIKit.Label(body, { Text = "", Pos = UDim2.fromScale(0, 0.92), Size = UDim2.fromScale(1, 0.07), Font = UI.FontBody })
 end
 
@@ -216,7 +287,37 @@ function ShopUI.Open(tab: string?)
 	end
 	messageLabel.Text = ""
 	modal.Open()
-	showTab(if tab == "Gift" then "Gift" else (if tab == "Exchange" then "Exchange" else currentTab))
+	local pick = if tab == "Gift" or tab == "Exchange" or tab == "Robux" then tab else currentTab
+	showTab(pick)
+	if pick == "Robux" then
+		task.spawn(function()
+			refreshRobux(ClientState.Monetization("Get", nil))
+		end)
+	end
+end
+
+-- 로벅스 구매 연출 (전체 공지 배너): 화면 위쪽 황금 띠 + 반짝이. 카메라 쉐이크는 init.client가 CameraDirector로 따로 건다.
+function ShopUI.PlayPremiumFx(raw: any)
+	if typeof(raw) ~= "table" or not fxLayer then
+		return
+	end
+	local color = if typeof(raw.Color) == "Color3" then raw.Color else UI.Gold
+	local band = UIKit.Panel(fxLayer, { Name = "PremiumBanner", Pos = UDim2.fromScale(0.5, 0.2), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.56, 0.12), Stroke = color, Dim = 0.15 })
+	UIKit.Label(band, { Text = tostring(raw.Title or ""), Anchor = Vector2.new(0.5, 0.5), Pos = UDim2.fromScale(0.5, 0.3), Size = UDim2.fromScale(0.88, 0.32), Font = UI.FontBlack, Color = color })
+	UIKit.Label(band, { Text = tostring(raw.Text or ""), Anchor = Vector2.new(0.5, 0.5), Pos = UDim2.fromScale(0.5, 0.68), Size = UDim2.fromScale(0.88, 0.34), Font = UI.FontBlack })
+	UIKit.PlaySound("Magic")
+	UIKit.Burst(fxLayer, "Sparkle", 24, Vector2.new(0.5, 0.2), { color, Color3.new(1, 1, 1), UI.Lavender })
+	UIKit.Burst(fxLayer, "Crown", 6, Vector2.new(0.5, 0.2), { color })
+	task.delay(4.5, function()
+		band:Destroy()
+	end)
+	if raw.Buyer == player then
+		task.spawn(function()
+			if modal.IsOpen() and currentTab == "Robux" then
+				refreshRobux(ClientState.Monetization("Get", nil))
+			end
+		end)
+	end
 end
 
 function ShopUI.Init()
