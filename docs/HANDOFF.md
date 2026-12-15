@@ -23,4 +23,19 @@
 - 아이콘: 코인/별풍선 = 금별, 트로피, 하트, 피지컬 = 파란 월계수 방패, 등급 방패 4종(시그 카드), 출석 체크, 부스터 불꽃, 마이크 난입 사이렌
 - 랭크: 순위표 1위·2~3위·4~5위 휘장, 피지컬 창 티어 휘장(`Config.PhysiqueTierImage`)
 - 확인 필요: buttons_2(핑크·퍼플 글로우)와 buttons_4(마젠타 테두리)는 썸네일이 작아 색으로 구분함. 뒤바뀌었으면 Config의 BtnMain/BtnAggro 번호만 맞바꾸면 됨
-- 아직 안 붙인 곳: 시그 남은 시간·피버 카운트다운 게이지(현재 해당 바 UI가 없음, `GaugeFillTimer` 준비됨), 피지컬 단계 표시는 칸(pip) 방식이라 게이지 이미지 미적용
+- (6차에서 처리) 시그 남은 시간·피버 게이지 구현 완료. 피지컬 단계 표시는 칸(pip) 방식 그대로
+
+## 6차: 플레이 피드백 반영
+- 타이틀: 로딩(스타트) 화면에 왕관+날개 엠블럼(`UIKit.Emblem`: 빛 번짐·숨쉬기·광택 스윕)
+- 입장 채널 카드: 혼성 ranks_1 / 남성 icons_a_1 / 여성 ranks_4 (`Config.UIKitMap.ChannelEmblems`)
+- 로비 버튼 위계: LobbyUI ScreenGui Attribute `DefaultSkin = "Lobby"` → 모든 로비 버튼 실버(buttons_6), [방송 입장]만 Main + 맥박 연출. 선택된 탭은 Main
+- 아이콘 자동 채움: `Config.UIKitMap.AutoIcons`(글자 키워드 → 아이콘). Icon이 없는 모든 버튼·탭, 모달 제목 양옆, 알림(Toast)에 적용. 키워드 추가만으로 확장
+- 게이지: 서버 SigTurnService가 `SigTurnEndsAt`/`FeverEndsAt` Attribute → BroadcastHUD 상단 [시그 남은 시간]·[피버 타임](텐션 폭발 턴) 카운트다운 바
+- 9-slice: KitFrame 원본 해상도를 EditableImage로 읽어 SliceCenter 계산(실패 시 1024 가정), 모서리는 카드 짧은 변의 20%로 고정
+- 필기체: Parisienne/Dancing Script는 글자에 한글 등 ASCII 밖 문자가 있으면 자동으로 한글 폰트로 분기(Text 변경 시 재판정)
+- 로비 쇼케이스에 피지컬 VFX 오라 복사, 피지컬 강화 성공 시 Anime/Charge-01 이펙트
+- 설정 모달(SettingsUI, 로비 메뉴 [설정]): 배경 음악·효과음·카메라 흔들림 켜기/끄기
+
+## 남은 일
+- 리더보드 모델 2종을 무대 옆에 실제로 세울지 사용자 결정 필요 (세우면 Name1~10/Score1~10/Photo1~10만 우리 순위 데이터로 채움)
+- F5로 확인: 채널 카드 엠블럼 크기, 로비 실버 버튼 위 흰 글자 가독성, EditableImage 권한이 없으면 프레임은 1024 가정값 사용

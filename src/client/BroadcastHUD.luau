@@ -544,6 +544,59 @@ function BroadcastHUD.SetVisible(visible: boolean)
 	end
 end
 
+-- 카운트다운 게이지 (네이비 트랙 + 청록·골드 채움). 반환: 갱신 함수
+local function buildCountdownGauge(name: string, icon: string, title: string, y: number, endsAttr: string, durAttr: string): () -> ()
+	local holder = Instance.new("Frame")
+	holder.Name = name
+	holder.BackgroundTransparency = 1
+	holder.AnchorPoint = Vector2.new(0.5, 0)
+	holder.Position = UDim2.fromScale(0.5, y)
+	holder.Size = UDim2.fromScale(0.3, 0.038)
+	holder.Visible = false
+	holder.Parent = root
+	local iconImg = Instance.new("ImageLabel")
+	iconImg.BackgroundTransparency = 1
+	iconImg.Size = UDim2.fromScale(1.4, 1.4)
+	iconImg.AnchorPoint = Vector2.new(0, 0.5)
+	iconImg.Position = UDim2.fromScale(0, 0.5)
+	iconImg.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	iconImg.ScaleType = Enum.ScaleType.Fit
+	iconImg.Image = UIKit.Asset(icon)
+	iconImg.ZIndex = 4
+	iconImg.Parent = holder
+	local track = Instance.new("Frame")
+	track.Name = "Track"
+	track.Position = UDim2.fromScale(0.09, 0.1)
+	track.Size = UDim2.fromScale(0.91, 0.8)
+	track.BackgroundColor3 = UI.DeepPurple
+	track.BorderSizePixel = 0
+	track.ZIndex = 2
+	track.Parent = holder
+	UIKit.Corner(track, 1)
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.Size = UDim2.fromScale(1, 1)
+	fill.BackgroundColor3 = Color3.fromRGB(60, 230, 210)
+	fill.BorderSizePixel = 0
+	fill.ZIndex = 3
+	fill.Parent = track
+	UIKit.Corner(fill, 1)
+	UIKit.SkinGauge(track, fill, "Timer")
+	local text = UIKit.Label(track, { Text = title, Anchor = Vector2.new(0.5, 0.5), Pos = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.9, 0.9), Font = UI.FontBlack, Z = 6 })
+	return function()
+		local endsAt = ReplicatedStorage:GetAttribute(endsAttr)
+		local duration = ReplicatedStorage:GetAttribute(durAttr)
+		if typeof(endsAt) ~= "number" or typeof(duration) ~= "number" or duration <= 0 then
+			holder.Visible = false
+			return
+		end
+		local left = math.max(0, endsAt - Workspace:GetServerTimeNow())
+		holder.Visible = left > 0
+		fill.Size = UDim2.fromScale(math.clamp(left / duration, 0, 1), 1)
+		text.Text = ("%s  %.1f"):format(title, left)
+	end
+end
+
 function BroadcastHUD.Init()
 	if started then
 		return
@@ -562,6 +615,15 @@ function BroadcastHUD.Init()
 	buildSigCard()
 	buildBottom()
 	buildRight()
+	local gaugeAttrs = Config.UIKitMap.Gauges
+	local updateSigGauge = buildCountdownGauge("SigTimeGauge", "GradeEpic", "시그 남은 시간", 0.085, gaugeAttrs.SigEndsAt, gaugeAttrs.SigDuration)
+	local updateFeverGauge = buildCountdownGauge("FeverGauge", "IconFire", "피버 타임", 0.13, gaugeAttrs.FeverEndsAt, gaugeAttrs.FeverDuration)
+	RunService.Heartbeat:Connect(function()
+		if root.Visible then
+			updateSigGauge()
+			updateFeverGauge()
+		end
+	end)
 
 	ClientState.Changed:Connect(function(screen: string)
 		BroadcastHUD.SetVisible(screen == "Broadcast")

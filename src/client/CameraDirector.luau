@@ -287,6 +287,9 @@ end
 
 -- 카메라 쉐이크 (amount: 스터드 단위 흔들림, duration: 초)
 function CameraDirector.Shake(amount: number, duration: number)
+	if game:GetService("Players").LocalPlayer:GetAttribute("SettingShake") == false then
+		return -- 설정에서 카메라 흔들림 끔
+	end
 	local now = os.clock()
 	if now < shakeUntil and amount < shakeAmount then
 		shakeUntil = math.max(shakeUntil, now + duration)

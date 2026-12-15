@@ -1779,6 +1779,7 @@ Config.UserAssets = {
 		Mythic = "Big/Explosion-01",
 	} :: { [string]: string },
 	PremiumBurst = "Big/Tornado-01",
+	LevelUpBurst = "Anime/Charge-01", -- 피지컬 강화 성공 순간
 	BurstSeconds = 2.5,
 	BurstEmitCount = 40,
 }
@@ -1796,6 +1797,7 @@ Config.UIKitMap = {
 		Aggro = "BtnAggro",
 		Premium = "BtnPremium",
 		Disabled = "BtnDisabled",
+		Lobby = "BtnDisabled", -- 로비 메뉴·탭·패널 버튼 (방송 입장만 Main으로 강조)
 	} :: { [string]: string },
 	GradeIcons = { Common = "GradeCommon", Rare = "GradeRare", Epic = "GradeEpic", Mythic = "GradeMythic", Premium = "GradeMythic" } :: { [string]: string },
 	-- 순위(1위부터) -> 랭크 휘장
@@ -1808,7 +1810,90 @@ Config.UIKitMap = {
 		{ MinLevel = 2, Image = "TierJunior" },
 		{ MinLevel = 0, Image = "TierIntern" },
 	} :: { { MinLevel: number, Image: string } },
-	KitFrameSlice = Rect.new(64, 64, 192, 192), -- KitFrame 9-slice 중앙 영역 (이미지가 256px 기준; 다르면 여기만 조정)
+	-- KitFrame 9-slice: 원본 해상도를 런타임에 읽어(EditableImage, 실패 시 AssumedSize) 모서리 장식 비율(Margin)만큼 잘라
+	-- 어느 카드 비율에서도 모서리 장식이 찌그러지거나 늘어나지 않게 한다. CornerScreen = 카드 짧은 변 대비 모서리 크기
+	KitFrame = { Margin = 0.22, AssumedSize = Vector2.new(1024, 1024), CornerScreen = 0.2 },
+	-- 아이콘이 지정되지 않은 버튼·탭·모달 제목·알림에 글자 키워드로 자동으로 채우는 UI 키트 아이콘 (위에서부터 먼저 맞는 것)
+	AutoIcons = {
+		{ "방송 입장", "IconStar" },
+		{ "난입", "IconSiren" },
+		{ "방해", "IconSiren" },
+		{ "폭죽", "IconSiren" },
+		{ "마이크", "IconSiren" },
+		{ "음소거", "IconSiren" },
+		{ "부스터", "IconFire" },
+		{ "피버", "IconFire" },
+		{ "텐션", "IconFire" },
+		{ "콤보", "IconFire" },
+		{ "강화", "IconPhysique" },
+		{ "피지컬", "IconPhysique" },
+		{ "충전", "IconStar" },
+		{ "교환", "IconStar" },
+		{ "코인", "IconStar" },
+		{ "별풍선", "IconStar" },
+		{ "후원", "IconStar" },
+		{ "선물", "IconHeart" },
+		{ "응원", "IconHeart" },
+		{ "시청자", "IconHeart" },
+		{ "팬", "IconHeart" },
+		{ "VIP", "RankThrone" },
+		{ "상점", "RankThrone" },
+		{ "대표", "RankThrone" },
+		{ "왕관", "RankThrone" },
+		{ "로비", "RankThrone" },
+		{ "신화", "GradeMythic" },
+		{ "영웅", "GradeEpic" },
+		{ "희귀", "GradeRare" },
+		{ "일반", "GradeCommon" },
+		{ "뽑기", "GradeMythic" },
+		{ "가챠", "GradeMythic" },
+		{ "시그", "GradeEpic" },
+		{ "치장", "RankWing" },
+		{ "세트", "RankWing" },
+		{ "의상", "RankWing" },
+		{ "좌석", "TierSenior" },
+		{ "역할", "TierSenior" },
+		{ "BJ", "TierJunior" },
+		{ "플레이어", "TierJunior" },
+		{ "멤버", "TierJunior" },
+		{ "채널", "GradeEpic" },
+		{ "혼성", "RankThrone" },
+		{ "순위", "IconTrophy" },
+		{ "랭킹", "IconTrophy" },
+		{ "정보", "IconTrophy" },
+		{ "명예", "IconTrophy" },
+		{ "출석", "IconCheck" },
+		{ "보상", "IconCheck" },
+		{ "수령", "IconCheck" },
+		{ "받기", "IconCheck" },
+		{ "장착", "IconCheck" },
+		{ "보유", "IconCheck" },
+		{ "완료", "IconCheck" },
+		{ "확인", "IconCheck" },
+		{ "선택", "IconCheck" },
+		{ "착석", "TierSenior" },
+		{ "구매", "IconStar" },
+		{ "카메라", "Camera" },
+		{ "CAM", "Camera" },
+		{ "시점", "Camera" },
+		{ "설정", "IconPhysique" },
+		{ "소리", "IconSiren" },
+		{ "아이템", "IconFire" },
+		{ "방패", "RankTop" },
+		{ "큐시트", "IconCheck" },
+		{ "R$", "RankThrone" },
+		{ "입장", "IconStar" },
+		{ "다시", "IconCheck" },
+	} :: { { string } },
+	-- HUD 카운트다운 게이지 (서버가 ReplicatedStorage Attribute로 시각을 알림, workspace:GetServerTimeNow 기준)
+	Gauges = {
+		SigEndsAt = "SigTurnEndsAt",
+		SigDuration = "SigTurnDuration",
+		FeverEndsAt = "FeverEndsAt", -- 텐션 폭발(피버) 시그 턴 동안만 값이 있음
+		FeverDuration = "FeverDuration",
+	},
+	-- 입장 채널 카드 엠블럼 (혼성 / 남성 / 여성)
+	ChannelEmblems = { Mixed = "RankThrone", Male = "IconPhysique", Female = "RankTop" } :: { [string]: string },
 }
 
 function Config.PhysiqueTierImage(total: number): string
@@ -1819,5 +1904,14 @@ function Config.PhysiqueTierImage(total: number): string
 	end
 	return "TierIntern"
 end
+
+-- 설정 모달 (클라이언트 전용, LocalPlayer Attribute)
+Config.Settings = {
+	Rows = {
+		{ Attribute = "SettingMusic", Label = "배경 음악", Icon = "IconStar" },
+		{ Attribute = "SettingSfx", Label = "효과음", Icon = "IconSiren" },
+		{ Attribute = "SettingShake", Label = "카메라 흔들림", Icon = "Camera" },
+	} :: { { Attribute: string, Label: string, Icon: string } },
+}
 
 return Config

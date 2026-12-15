@@ -396,6 +396,12 @@ local function upgrade(player: Player, state: State, trackId: any): any
 	end
 	levels[track.Id] = current + 1
 	applyToCharacter(player)
+	-- 레벨업 순간 이펙트 (사용자 VFX 팩, 없으면 건너뜀)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		UserAssetService.Burst(Config.UserAssets.LevelUpBurst, root.CFrame)
+	end
 	scheduleSave(player)
 	return snapshot(player, state, true, ("%s %d단계 달성!"):format(track.Name, current + 1))
 end

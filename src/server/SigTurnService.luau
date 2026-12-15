@@ -201,6 +201,15 @@ local function runTurn(performer: Player, burst: boolean)
 
 	local label = if burst then "텐션 폭발" else "채팅 호응"
 	local deadline = os.clock() + duration
+	-- HUD 게이지: 시그 남은 시간 / 피버(텐션 폭발) 카운트다운
+	local gaugeAttrs = Config.UIKitMap.Gauges
+	local endsAt = workspace:GetServerTimeNow() + duration
+	ReplicatedStorage:SetAttribute(gaugeAttrs.SigEndsAt, endsAt)
+	ReplicatedStorage:SetAttribute(gaugeAttrs.SigDuration, duration)
+	if burst then
+		ReplicatedStorage:SetAttribute(gaugeAttrs.FeverEndsAt, endsAt)
+		ReplicatedStorage:SetAttribute(gaugeAttrs.FeverDuration, duration)
+	end
 	while os.clock() < deadline and isAlive(performer) do
 		StageThemeService.SetStatus(("%s %d점 · %d초 남음"):format(label, hype, math.ceil(deadline - os.clock())))
 		BroadcastService.SetState(("공연 중 %s · %s (%s %d점)"):format(sig.Name, performer.DisplayName, label, hype))
@@ -208,6 +217,8 @@ local function runTurn(performer: Player, burst: boolean)
 	end
 	conn:Disconnect()
 	addHype = nil
+	ReplicatedStorage:SetAttribute(gaugeAttrs.SigEndsAt, nil)
+	ReplicatedStorage:SetAttribute(gaugeAttrs.FeverEndsAt, nil)
 	DanceExpService.EndDance(performer)
 
 	local completed = isAlive(performer)

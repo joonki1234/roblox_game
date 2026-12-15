@@ -568,6 +568,11 @@ local function buildEntryModal()
 		UIKit.Corner(dot, 1)
 		UIKit.Aspect(dot, 1)
 		UIKit.Stroke(dot, UI.Gold, 2, 0.1)
+		-- 채널 엠블럼 (UI 키트): 있으면 색 점 대신 크게
+		local emblemName = Config.UIKitMap.ChannelEmblems[ch.Id]
+		if emblemName and UIKit.Emblem(card, { Image = emblemName, Pos = UDim2.fromScale(0.5, 0.22), Size = UDim2.fromScale(0.62, 0.36), Z = card.ZIndex + 2, GlowColor = ch.Color }) then
+			dot.Visible = false
+		end
 		UIKit.Label(card, { Text = ch.Label, Anchor = Vector2.new(0.5, 0.5), Pos = UDim2.fromScale(0.5, 0.47), Size = UDim2.fromScale(0.82, 0.14), Font = UI.FontBlack })
 		local count = UIKit.Label(card, { Text = "0명", Anchor = Vector2.new(0.5, 0.5), Pos = UDim2.fromScale(0.5, 0.6), Size = UDim2.fromScale(0.7, 0.08), Font = UI.FontBody, Color = UI.SubText })
 		local b = UIKit.Button(card, { Name = "Channel_" .. ch.Id, Text = "입장", Pos = UDim2.fromScale(0.5, 0.82), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.7, 0.16), Style = "Ghost" })
@@ -843,6 +848,7 @@ end
 
 local function build()
 	gui = UIKit.Screen("LobbyUI", 40, true)
+	gui:SetAttribute("DefaultSkin", "Lobby") -- 로비 버튼은 실버(buttons_6), 방송 입장만 메인 스킨
 	root = Instance.new("Frame")
 	root.Name = "Root"
 	root.Size = UDim2.fromScale(1, 1)
@@ -909,18 +915,26 @@ local function build()
 			ClientState.Do("OpenAttendance")
 		end },
 		{ Text = "내 정보", Icon = "Trophy", Action = openProfile },
+		{ Text = "설정", Icon = "IconPhysique", Action = function()
+			ClientState.Do("OpenSettings")
+		end },
 	}
 	for i, e in entries do
 		local first = i == 1
 		local b = UIKit.Button(menu, {
 			Name = "Menu" .. i,
 			Text = e.Text,
-			Pos = UDim2.fromScale(0, if first then 0 else 0.19 + (i - 2) * 0.135),
-			Size = UDim2.fromScale(1, if first then 0.16 else 0.115),
+			Pos = UDim2.fromScale(0, if first then 0 else 0.19 + (i - 2) * 0.118),
+			Size = UDim2.fromScale(1, if first then 0.16 else 0.1),
 			Style = e.Style,
+			Skin = if first then "Main" else nil,
 			Icon = e.Icon,
 		})
 		b.Activated:Connect(e.Action)
+		local skinImg = b:FindFirstChild("Skin")
+		if first and skinImg and skinImg:IsA("ImageLabel") then
+			TweenService:Create(skinImg, TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { ImageColor3 = Color3.fromRGB(255, 215, 245) }):Play()
+		end
 		if first then
 			local glow = UIKit.FillOf(b):FindFirstChildOfClass("UIStroke")
 			if glow then

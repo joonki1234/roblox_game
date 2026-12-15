@@ -119,6 +119,8 @@ function LoadingScreen.Run(onDone: () -> ())
 		UIKit.Aspect(emblem, 1)
 	end
 
+	-- 메인 로고 심볼: 왕관+날개 핑크보석 엠블럼 (UI 키트 ranks_1), 판 위쪽에 크게 + 빛·광택
+	UIKit.Emblem(root, { Image = "RankThrone", Pos = UDim2.fromScale(0.5, 0.155), Size = UDim2.fromScale(0.2, 0.2), Z = 7, GlowColor = Color3.fromRGB(255, 120, 220) })
 	-- 공식 타이틀 로고 (고정 크기, 등장 시 반짝이·별빛만 터진다)
 	local logo = UIKit.TitleLogo(plaque, { Pos = UDim2.fromScale(0.5, 0.5), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.68, 0.82), Z = 6 })
 	UIKit.Aspect(logo, 2.6)

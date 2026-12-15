@@ -71,6 +71,15 @@ end
 -- 치장 모델(ItemService: CosmeticHead/Back/Prop/Fx)을 새 모델의 같은 이름 부위(Head/UpperTorso/HumanoidRootPart)에
 -- 같은 상대 위치로 옮겨 붙인다. 오라 파티클(HumanoidRootPart의 CosmeticAura Attachment)도 복사한다.
 local function copyCosmetics(character: Model, model: Model)
+	-- 피지컬 등급 VFX 오라(UserAssetService, Attribute UserVfx)도 같은 부위에 복사
+	for _, d in character:GetDescendants() do
+		if d:GetAttribute("UserVfx") == true and d.Parent then
+			local target = model:FindFirstChild(d.Parent.Name, true)
+			if target and target:IsA("BasePart") and not target:FindFirstChild(d.Name) then
+				d:Clone().Parent = target
+			end
+		end
+	end
 	for _, name in Config.Items.ModelNames do
 		local src = character:FindFirstChild(name)
 		if src then

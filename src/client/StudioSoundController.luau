@@ -49,7 +49,8 @@ local lastHornAt = -math.huge
 local function volumeOf(ch: Channel): number
 	local track = ch.Track
 	local base = if track then track.Volume else 0.5
-	return base * Audio.MasterVolume * ch.Mix.Value * mixDuck.Value
+	local musicOn = game:GetService("Players").LocalPlayer:GetAttribute("SettingMusic") ~= false -- 설정에서 배경 음악 끔
+	return base * Audio.MasterVolume * ch.Mix.Value * mixDuck.Value * (if musicOn then 1 else 0)
 end
 
 local function applyAll()
@@ -231,6 +232,9 @@ end
 -- ============================================================
 
 function StudioSoundController.Init()
+	game:GetService("Players").LocalPlayer:GetAttributeChangedSignal("SettingMusic"):Connect(function()
+		applyAll()
+	end)
 	if started then
 		return
 	end

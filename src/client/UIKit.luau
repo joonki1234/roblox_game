@@ -111,8 +111,30 @@ export type LabelProps = {
 }
 
 -- 필기체 적용 (영문·숫자 전용). bold = Dancing Script Bold, 아니면 Parisienne
+-- 필기체(Parisienne·Dancing Script)에는 한글 글리프가 없어 □로 깨진다.
+-- 글자에 ASCII 밖 문자(한글 등)가 하나라도 있으면 한글 지원 폰트(원래 Font)로, 영문·숫자만이면 필기체로 자동 분기한다.
+-- 글자가 나중에 바뀌어도(Text 변경) 다시 판정한다.
+local function isAscii(text: string): boolean
+	return string.find(text, "[\128-\255]") == nil
+end
+
+local function bindScriptFace(label: TextLabel | TextButton, face: Font, fallback: Enum.Font)
+	local function apply()
+		if isAscii(label.Text) then
+			label.FontFace = face
+		else
+			label.Font = fallback
+		end
+	end
+	apply()
+	if not label:GetAttribute("ScriptFaceBound") then
+		label:SetAttribute("ScriptFaceBound", true)
+		label:GetPropertyChangedSignal("Text"):Connect(apply)
+	end
+end
+
 function UIKit.Script(label: TextLabel | TextButton, bold: boolean?)
-	label.FontFace = if bold == false then UI.FaceScript else UI.FaceScriptBold
+	bindScriptFace(label, if bold == false then UI.FaceScript else UI.FaceScriptBold, UI.FontBlack)
 end
 
 function UIKit.Label(parent: Instance, props: LabelProps): TextLabel
@@ -123,10 +145,11 @@ function UIKit.Label(parent: Instance, props: LabelProps): TextLabel
 	l.Size = props.Size or UDim2.fromScale(1, 1)
 	l.AnchorPoint = props.Anchor or Vector2.zero
 	l.Font = props.Font or UI.Font
+	l.Text = props.Text or ""
 	if props.Face == "Script" then
-		l.FontFace = UI.FaceScript
+		bindScriptFace(l, UI.FaceScript, UI.FontBlack)
 	elseif props.Face == "ScriptBold" or props.Font == UI.FontAccent then
-		l.FontFace = UI.FaceScriptBold
+		bindScriptFace(l, UI.FaceScriptBold, UI.FontBlack)
 	end
 	l.TextScaled = true
 	l.TextWrapped = props.Wrap ~= false
@@ -375,6 +398,19 @@ local function gloss(parent: GuiObject)
 	}))
 end
 
+-- 글자 키워드로 UI 키트 아이콘 이름 찾기 (Config.UIKitMap.AutoIcons). 없으면 nil
+function UIKit.AutoIcon(text: string?): string?
+	if not text or text == "" then
+		return nil
+	end
+	for _, pair in Config.UIKitMap.AutoIcons do
+		if string.find(text, pair[1], 1, true) then
+			return pair[2]
+		end
+	end
+	return nil
+end
+
 -- UI 키트 버튼 이미지 (Config.UIKitMap.ButtonSkins). 없으면 ""
 local function skinImage(skin: string?): string
 	local map = Config.UIKitMap.ButtonSkins
@@ -397,7 +433,11 @@ end
 
 function UIKit.Button(parent: Instance, props: ButtonProps): TextButton
 	local top, bottom, strokeColor, textColor = palette(props.Style, props.Color)
-	local skinId = skinImage(props.Skin or props.Style)
+	-- 화면(ScreenGui)에 DefaultSkin Attribute가 있으면 Style 대신 그 스킨 (로비 = 실버 buttons_6)
+	local screen = if parent:IsA("LayerCollector") then parent else parent:FindFirstAncestorWhichIsA("LayerCollector")
+	local screenSkin = screen and screen:GetAttribute("DefaultSkin")
+	local baseSkin: string? = props.Skin or (if typeof(screenSkin) == "string" then screenSkin else nil)
+	local skinId = skinImage(baseSkin or props.Style)
 	if skinId ~= "" then
 		textColor = WHITE
 	end
@@ -415,8 +455,8 @@ function UIKit.Button(parent: Instance, props: ButtonProps): TextButton
 		b.ZIndex = props.Z
 	end
 	b:SetAttribute("UIStyle", props.Style or "Primary")
-	if props.Skin then
-		b:SetAttribute("UISkin", props.Skin)
+	if baseSkin then
+		b:SetAttribute("UISkin", baseSkin)
 	end
 	b.Parent = parent
 	local skin: ImageLabel? = nil
@@ -448,7 +488,8 @@ function UIKit.Button(parent: Instance, props: ButtonProps): TextButton
 		gloss(body)
 	end
 
-	local iconId = UIKit.Asset(props.Icon)
+	local iconName = props.Icon or UIKit.AutoIcon(props.Text)
+	local iconId = UIKit.Asset(iconName)
 	local hasIcon = false
 	if iconId ~= "" then
 		local icon = Instance.new("ImageLabel")
@@ -459,7 +500,7 @@ function UIKit.Button(parent: Instance, props: ButtonProps): TextButton
 		icon.Size = UDim2.fromScale(0.66, 0.66)
 		icon.Image = iconId
 		-- UI 키트 컬러 아이콘(Icon*/Grade*/Rank*/Tier*)은 원래 색 그대로
-		local kitIcon = typeof(props.Icon) == "string" and (string.match(props.Icon, "^Icon") or string.match(props.Icon, "^Grade") or string.match(props.Icon, "^Rank") or string.match(props.Icon, "^Tier")) ~= nil
+		local kitIcon = typeof(iconName) == "string" and (string.match(iconName, "^Icon") or string.match(iconName, "^Grade") or string.match(iconName, "^Rank") or string.match(iconName, "^Tier")) ~= nil
 		icon.ImageColor3 = props.IconColor or (if kitIcon or skinId ~= "" or props.Style == "Gold" then WHITE else UI.Gold:Lerp(WHITE, 0.35))
 		icon.ScaleType = Enum.ScaleType.Fit
 		UIKit.Aspect(icon, 1)
@@ -590,7 +631,8 @@ end
 function UIKit.SetSelected(button: GuiObject, selected: boolean)
 	local skin = button:FindFirstChild("Skin")
 	if skin and skin:IsA("ImageLabel") then
-		skin.Image = skinImage(if selected then "Main" else "Secondary")
+		local base = button:GetAttribute("UISkin")
+		skin.Image = skinImage(if selected then "Main" elseif typeof(base) == "string" then base else "Secondary")
 		skin.ImageColor3 = if selected then WHITE else Color3.fromRGB(200, 195, 215)
 		return
 	end
@@ -776,6 +818,66 @@ function UIKit.TitleLogo(parent: Instance, props: { Pos: UDim2, Size: UDim2, Anc
 	return holder
 end
 
+-- 럭셔리 엠블럼: 이미지 + 뒤쪽 빛 번짐 + 숨쉬는 크기 + 대각선 광택이 주기적으로 훑고 지나감
+function UIKit.Emblem(parent: Instance, props: { Image: string, Pos: UDim2, Size: UDim2, Anchor: Vector2?, Z: number?, GlowColor: Color3? }): ImageLabel?
+	local id = UIKit.Asset(props.Image)
+	if id == "" then
+		return nil
+	end
+	local z = props.Z or 1
+	local holder = Instance.new("Frame")
+	holder.Name = "Emblem_" .. props.Image
+	holder.BackgroundTransparency = 1
+	holder.AnchorPoint = props.Anchor or Vector2.new(0.5, 0.5)
+	holder.Position = props.Pos
+	holder.Size = props.Size
+	holder.ZIndex = z
+	holder.Parent = parent
+	UIKit.Aspect(holder, 1)
+	local glow = UIKit.Image(holder, { Name = "Glow", Image = "LogoGlow", Pos = UDim2.fromScale(0.5, 0.5), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(1.9, 1.9), Color = props.GlowColor or UI.NeonPurple, Transparency = 0.35, Scale = Enum.ScaleType.Fit, Fallback = { UI.Plum }, Z = z })
+	if glow:IsA("Frame") then
+		glow.BackgroundTransparency = 1
+	end
+	local img = Instance.new("ImageLabel")
+	img.Name = "Image"
+	img.BackgroundTransparency = 1
+	img.AnchorPoint = Vector2.new(0.5, 0.5)
+	img.Position = UDim2.fromScale(0.5, 0.5)
+	img.Size = UDim2.fromScale(1, 1)
+	img.Image = id
+	img.ScaleType = Enum.ScaleType.Fit
+	img.ZIndex = z + 1
+	img.Parent = holder
+	-- 광택: 흰 대각선 그라데이션이 이미지 위를 지나간다 (같은 이미지를 한 장 더 겹쳐 마스크처럼 사용)
+	local shine = img:Clone()
+	shine.Name = "Shine"
+	shine.ZIndex = z + 2
+	shine.ImageColor3 = WHITE
+	shine.Parent = holder
+	local sg = UIKit.Gradient(shine, { WHITE, WHITE, WHITE }, 30, NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.45, 1),
+		NumberSequenceKeypoint.new(0.5, 0.35),
+		NumberSequenceKeypoint.new(0.55, 1),
+		NumberSequenceKeypoint.new(1, 1),
+	}))
+	sg.Offset = Vector2.new(-1, 0)
+	task.spawn(function()
+		while holder.Parent do
+			sg.Offset = Vector2.new(-1, 0)
+			TweenService:Create(sg, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), { Offset = Vector2.new(1, 0) }):Play()
+			task.wait(3)
+		end
+	end)
+	local scale = Instance.new("UIScale")
+	scale.Parent = holder
+	TweenService:Create(scale, TweenInfo.new(1.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Scale = 1.05 }):Play()
+	if glow:IsA("ImageLabel") then
+		TweenService:Create(glow, TweenInfo.new(1.3, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { ImageTransparency = 0.6 }):Play()
+	end
+	return img
+end
+
 -- Roblox 기본 상단 바 높이(px). IgnoreGuiInset 화면에서 상단 UI를 이만큼 내려 메뉴 버튼과 겹치지 않게 한다.
 function UIKit.TopInset(): number
 	local ok, inset = pcall(function()
@@ -828,6 +930,28 @@ function UIKit.CloseIcon(button: GuiObject)
 	icon.Parent = button
 end
 
+-- 이미지 원본 해상도 (EditableImage로 한 번 읽고 캐시, 실패하면 Config 가정값)
+local imageSizes: { [string]: Vector2 } = {}
+local function kitFrameSize(id: string): Vector2
+	local cached = imageSizes[id]
+	if cached then
+		return cached
+	end
+	local size = Config.UIKitMap.KitFrame.AssumedSize
+	local ok, result = pcall(function()
+		local AssetService = game:GetService("AssetService")
+		local editable = (AssetService :: any):CreateEditableImageAsync(Content.fromUri(id))
+		local s = editable.Size
+		editable:Destroy()
+		return s
+	end)
+	if ok and typeof(result) == "Vector2" and result.X > 0 then
+		size = result
+	end
+	imageSizes[id] = size
+	return size
+end
+
 -- UI 키트 보라 네온 + 금빛 코너 프레임 (후원 배너·시그 카드·채널/역할 카드 배경). 9-slice
 function UIKit.KitFrame(parent: GuiObject, transparency: number?): ImageLabel?
 	local id = UIKit.Asset("KitFrame")
@@ -841,13 +965,17 @@ function UIKit.KitFrame(parent: GuiObject, transparency: number?): ImageLabel?
 	img.Image = id
 	img.ImageTransparency = transparency or 0
 	img.ScaleType = Enum.ScaleType.Slice
-	img.SliceCenter = Config.UIKitMap.KitFrameSlice
 	img.ZIndex = parent.ZIndex
 	img.Parent = parent
+	local cfg = Config.UIKitMap.KitFrame
+	local size = kitFrameSize(id)
+	local margin = cfg.Margin
+	img.SliceCenter = Rect.new(size.X * margin, size.Y * margin, size.X * (1 - margin), size.Y * (1 - margin))
 	local function fit()
 		local minSide = math.min(parent.AbsoluteSize.X, parent.AbsoluteSize.Y)
 		if minSide > 1 then
-			img.SliceScale = math.clamp(minSide / 256 * 0.6, 0.05, 1)
+			-- 화면에 보이는 모서리 크기 = 짧은 변 x CornerScreen (원본 모서리 픽셀 대비 배율)
+			img.SliceScale = math.clamp(minSide * cfg.CornerScreen / (math.min(size.X, size.Y) * margin), 0.01, 4)
 		end
 	end
 	parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
@@ -951,6 +1079,23 @@ function UIKit.Modal(gui: ScreenGui, props: { Name: string, Title: string, Size:
 		Z = 53,
 	})
 	UIKit.Gradient(title, { Color3.fromRGB(255, 246, 220), UI.Gold }, 90)
+	-- 모달 제목 양옆 UI 키트 아이콘 (제목 키워드로 고름)
+	local titleIcon = UIKit.Asset(UIKit.AutoIcon(props.Title) or "RankThrone")
+	if titleIcon ~= "" then
+		for _, side in { -1, 1 } do
+			local icon = Instance.new("ImageLabel")
+			icon.Name = "TitleIcon"
+			icon.BackgroundTransparency = 1
+			icon.AnchorPoint = Vector2.new(0.5, 0.5)
+			icon.Position = UDim2.fromScale(0.5 + side * 0.33, 0.075)
+			icon.Size = UDim2.fromScale(0.09, 0.09)
+			icon.SizeConstraint = Enum.SizeConstraint.RelativeYY
+			icon.ScaleType = Enum.ScaleType.Fit
+			icon.Image = titleIcon
+			icon.ZIndex = 53
+			icon.Parent = panel
+		end
+	end
 	local line = Instance.new("Frame")
 	line.Name = "TitleLine"
 	line.BorderSizePixel = 0
@@ -1057,6 +1202,9 @@ function UIKit.GetSound(name: string): Sound?
 end
 
 function UIKit.PlaySound(name: string)
+	if Players.LocalPlayer and Players.LocalPlayer:GetAttribute("SettingSfx") == false then
+		return -- 설정에서 효과음 끔
+	end
 	local s = UIKit.GetSound(name)
 	if s then
 		s.TimePosition = 0
@@ -1110,7 +1258,22 @@ function UIKit.Toast(text: string, color: Color3?)
 		UIKit.Gradient(f, { UI.Plum, UI.DeepPurple }, 90)
 		UIKit.Stroke(f, (color or UI.Gold):Lerp(UI.Lavender, 0.3), 2)
 	end
-	UIKit.Label(f, { Text = text, Pos = UDim2.fromScale(0.04, 0.15), Size = UDim2.fromScale(0.92, 0.7), Color = color or UI.Text })
+	-- 알림 아이콘: 글자 키워드로 고르고, 없으면 사이렌
+	local toastIcon = UIKit.Asset(UIKit.AutoIcon(text) or "IconSiren")
+	if toastIcon ~= "" then
+		local icon = Instance.new("ImageLabel")
+		icon.Name = "Icon"
+		icon.BackgroundTransparency = 1
+		icon.AnchorPoint = Vector2.new(0, 0.5)
+		icon.Position = UDim2.fromScale(0.025, 0.5)
+		icon.Size = UDim2.fromScale(0.95, 0.95)
+		icon.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		icon.ScaleType = Enum.ScaleType.Fit
+		icon.Image = toastIcon
+		icon.ZIndex = f.ZIndex + 2
+		icon.Parent = f
+	end
+	UIKit.Label(f, { Text = text, Pos = UDim2.fromScale(if toastIcon ~= "" then 0.11 else 0.04, 0.15), Size = UDim2.fromScale(if toastIcon ~= "" then 0.85 else 0.92, 0.7), Color = color or UI.Text })
 	local scale = Instance.new("UIScale")
 	scale.Scale = 0.6
 	scale.Parent = f
