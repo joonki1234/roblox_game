@@ -117,3 +117,13 @@
 5. 시그 카드(우측 하단) 미니 이퀄라이저 막대 삭제.
 6. 화폐 2종: 코인(상점·뽑기) / 별풍선 ❤(후원·시그). 뽑기권 폐지(출석 보상은 1장 = 250코인으로 환산, 교환 메뉴 제거, HUD 뽑기권 칸 -> 내 별풍선).
    표기는 `Config.Currency`: `SigPrice("링링", 100)` = "링링 - ❤ x 100개", `Balloons(n)` = "❤ x n개", `Coins(n)` = "n 코인".
+
+## ㄷ자 벽 순위판 · 역할 아이콘 · 큰 선물하기 창 (2026-12-16)
+
+- 가운데 벽: 별풍선 후원 순위 = ExcelBoard를 `Config.WallBoards.ExcelSize`(60x25)로 키워 벽 가운데(y 21)에 박는다. 타이틀 "{company} 별풍선 후원 순위", 별풍선 칸 "❤ x N개".
+- 왼쪽 벽: 직급 서열표 (`WallBoardService`): 대표(대표석) > 부대표(1위) … 사원(9위) > 인턴(그 외), 지금 그 직급인 사람과 별풍선.
+- 오른쪽 벽: 방송 참여 순위 (`WallBoardService`, `LeaderboardService.Ranked("Playtime")`) 상위 10명.
+- 순위판은 서버 SurfaceGui(ZOffset 20)로 벽 그림 위에 뜨고, 벽 그림은 순위판 둘레로 보인다. 무대 양옆 스탠드 보드는 `Config.Leaderboards.ShowStands = false`.
+- 로비 역할 선택 아이콘: 시청자 = T_MCU_Ranks_mafia_ranks_10 (TierIntern), BJ = T_MCU_Ranks_mafia_ranks_4 (RankTop).
+- 선물하기: 새 `GiftUI` (화면 94% x 92%). 왼쪽 BJ 지목 목록(스크롤, 최대 3명), 오른쪽 [시그니처]/[아이템] 탭 + 3열 큰 카드 그리드(스크롤),
+  아래 후원 멘트 · 합계 · [선물하기]. ShopUI의 Gift 탭/OpenShop("Gift")은 모두 GiftUI로 연다.

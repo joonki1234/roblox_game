@@ -220,9 +220,25 @@ local function refresh(board: Board)
 	end
 end
 
+-- 별풍선("Balloons") / 접속 시간 분("Playtime") 순위 (WallBoardService 오른쪽 벽 참여 순위)
+function LeaderboardService.Ranked(kind: string): { { Player: Player, Value: number } }
+	return ranked(kind)
+end
+
 function LeaderboardService.Init()
+	-- 접속 시간은 스탠드 보드가 없어도 잰다 (벽 참여 순위)
+	for _, p in Players:GetPlayers() do
+		joinedAt[p] = joinedAt[p] or os.clock()
+	end
+	Players.PlayerAdded:Connect(function(p)
+		joinedAt[p] = os.clock()
+	end)
+	Players.PlayerRemoving:Connect(function(p)
+		joinedAt[p] = nil
+	end)
+
 	local folder = ServerStorage:FindFirstChild(Config.UserAssets.Folder)
-	for _, def in LB.Boards do
+	for _, def in (if LB.ShowStands then LB.Boards else {}) do
 		-- 사용자가 Workspace에 직접 꺼내 둔 사본은 원래 스크립트가 돌고 있으므로 지우고 새로 세운다
 		local placed = workspace:FindFirstChild(def.Model)
 		if placed then
@@ -269,17 +285,15 @@ function LeaderboardService.Init()
 		end
 	end
 	if #boards == 0 then
+		-- 스탠드를 세우지 않았으면 Workspace에 남은 예전 스탠드 사본만 치운다
+		for _, def in LB.Boards do
+			local placed = workspace:FindFirstChild(def.Model)
+			if placed then
+				placed:Destroy()
+			end
+		end
 		return
 	end
-	for _, p in Players:GetPlayers() do
-		joinedAt[p] = os.clock()
-	end
-	Players.PlayerAdded:Connect(function(p)
-		joinedAt[p] = os.clock()
-	end)
-	Players.PlayerRemoving:Connect(function(p)
-		joinedAt[p] = nil
-	end)
 	task.spawn(function()
 		while true do
 			for _, board in boards do

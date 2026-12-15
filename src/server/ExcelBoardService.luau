@@ -142,7 +142,7 @@ local function ensureGui(boothPart: BasePart): Frame
 	gui.Name = "ExcelBoardGui"
 	gui.Face = Enum.NormalId.Front
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 36
+	gui.PixelsPerStud = Config.WallBoards.ExcelPixelsPerStud
 	gui.Parent = boothPart
 
 	local body = Instance.new("Frame")
@@ -185,7 +185,7 @@ local function refresh()
 			rowState.Cells.Rank.Text = tostring(entry.Rank)
 			rowState.Cells.Tier.Text = entry.Tier
 			rowState.Cells.Name.Text = entry.Player.Name
-			rowState.Cells.Balloons.Text = tostring(entry.Balloons)
+			rowState.Cells.Balloons.Text = Config.Currency.Balloons(entry.Balloons)
 			rowState.Cells.Status.Text = status
 			rowState.Row.Visible = true
 		else
@@ -237,6 +237,11 @@ end
 -- ============================================================
 
 function ExcelBoardService.Init(excelBoardPart: BasePart)
+	-- (2026-12-16) 별풍선 후원 순위를 가운데 벽에 크게: 저장된 플레이스의 예전 크기여도 벽 크기로 키운다
+	local wb = Config.WallBoards
+	local pos = excelBoardPart.Position
+	excelBoardPart.Size = wb.ExcelSize
+	excelBoardPart.CFrame = CFrame.lookAt(Vector3.new(0, wb.ExcelCenterY, pos.Z), Vector3.new(0, wb.ExcelCenterY, pos.Z + 10))
 	ensureGui(excelBoardPart)
 
 	Players.PlayerAdded:Connect(setupLeaderstats)

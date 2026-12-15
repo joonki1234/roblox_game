@@ -22,6 +22,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local UIKit = require(script.Parent:WaitForChild("UIKit"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local SigCatalog = require(Shared:WaitForChild("SigCatalog"))
+local GiftUI = require(script.Parent:WaitForChild("GiftUI"))
 
 local ShopUI = {}
 
@@ -82,6 +83,14 @@ local function refreshHeader()
 end
 
 local function showTab(id: string)
+	-- (2026-12-16) 선물하기는 화면 거의 전체를 덮는 큰 창(GiftUI)으로 연다
+	if id == "Gift" then
+		if modal.IsOpen() then
+			modal.Close()
+		end
+		GiftUI.Open()
+		return
+	end
 	currentTab = id
 	for tabId, t in tabs do
 		t.Page.Visible = tabId == id
@@ -681,8 +690,12 @@ function ShopUI.Open(tab: string?)
 		return
 	end
 	messageLabel.Text = ""
+	if tab == "Gift" then
+		GiftUI.Open()
+		return
+	end
 	modal.Open()
-	local pick = if tab == "Gift" or tab == "Exchange" or tab == "Robux" or tab == "Items" then tab else currentTab
+	local pick = if tab == "Exchange" or tab == "Robux" or tab == "Items" then tab else currentTab
 	showTab(pick)
 	if pick == "Robux" then
 		task.spawn(function()

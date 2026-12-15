@@ -422,7 +422,7 @@ Config.Brand = {
 	ThroneSignSize = Vector3.new(16, 2.6, 0.4),
 	SignColor = Color3.fromRGB(255, 80, 200),
 	SignTextColor = Color3.fromRGB(255, 255, 255),
-	BoardTitleFormat = "{company} 직급 현황표",
+	BoardTitleFormat = "{company} 별풍선 후원 순위",
 	ThroneSignFormat = "{company}",
 	OfficeSignFormat = "{company} 방송통제실",
 }
@@ -2111,8 +2111,38 @@ Config.Settings = {
 }
 
 -- 무대 양옆 리더보드 (사용자 모델: ServerStorage/UserAssets, 원래 스크립트는 전부 제거하고 우리 데이터로 채움)
+-- ============================================================
+-- ㄷ자 3면 벽 순위판 (2026-12-16)
+--  - 가운데 벽: 별풍선 후원 순위 = ExcelBoard를 벽 크기로 키운다 (ExcelBoardService)
+--  - 왼쪽 벽: 직급 서열표 (대표 > 부대표 > … > 사원 > 인턴, 지금 그 직급인 사람) (WallBoardService)
+--  - 오른쪽 벽: 방송 참여 순위 (접속 시간) (WallBoardService)
+-- 벽 그림(SigScreens, 기본 무대 그림 / 시그 때 랜덤 배경)은 순위판 둘레로 보인다. 순위판은 서버 SurfaceGui(ZOffset 20)라 그림 위에 뜬다.
+-- ============================================================
+
+Config.WallBoards = {
+	ExcelSize = Vector3.new(60, 25, 1), -- 가운데 벽 ExcelBoard 크기 (가운데 벽 88 x 36)
+	ExcelCenterY = 21, -- 바닥 쪽은 BJ들에게 가리니 위로 올린다
+	ExcelPixelsPerStud = 16,
+	-- 좌우 벽 순위판: 벽(SigScreenLeft/Right) 안에서 차지하는 비율
+	SideWidthScale = 0.7,
+	SideHeightScale = 0.74,
+	SideCenterYScale = 0.42, -- 위에서부터 (0.5 = 정가운데)
+	SidePixelsPerStud = 14,
+	RefreshSeconds = 2,
+	TierTitle = "직급 서열표",
+	PlaytimeTitle = "방송 참여 순위",
+	PlaytimeRows = 10,
+	PanelColor = Color3.fromRGB(24, 8, 36),
+	PanelTransparency = 0.12,
+	AccentColor = Color3.fromRGB(255, 210, 90),
+	ThroneTitle = "대표", -- 직급 서열표 맨 위 (대표석 주인)
+}
+
 Config.Leaderboards = {
 	RefreshSeconds = 5,
+	-- (2026-12-16) 무대 양옆 스탠드 보드 2종은 세우지 않는다: 별풍선 후원 순위는 가운데 벽(ExcelBoard 확대),
+	-- 방송 참여 순위는 오른쪽 벽(WallBoardService)으로 옮겼다. true로 바꾸면 예전 스탠드가 다시 선다.
+	ShowStands = false,
 	FaceToward = Vector3.new(0, 6, 56), -- 보드 화면이 바라보는 지점 (관객석 쪽)
 	Boards = {
 		{ Model = "ActiveBoards", Screen = "Screen", Kind = "Balloons", Title = "별풍선 후원 순위", Position = Vector3.new(-37, 0, 22) },
