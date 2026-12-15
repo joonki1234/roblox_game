@@ -269,7 +269,7 @@ end
 
 local function render(snapshot: Snapshot, keepResults: boolean)
 	lastSnapshot = snapshot
-	coinsLabel.Text = ("%s 코인 · %d장"):format(UIKit.Comma(snapshot.Coins), snapshot.Tickets)
+	coinsLabel.Text = Config.Currency.Coins(snapshot.Coins)
 	renderEquipped(snapshot)
 	renderInventory(snapshot)
 	if not keepResults then
@@ -570,7 +570,8 @@ function SigGachaUI.Init()
 				if snap then
 					snap.Coins = value
 				end
-				coinsLabel.Text = ("%s 코인 · %d장"):format(UIKit.Comma(value), if snap then snap.Tickets else 0)
+				coinsLabel.Text = Config.Currency.Coins(value)
+				local _ = snap
 			end)
 		end
 	end)

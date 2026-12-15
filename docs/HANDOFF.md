@@ -104,3 +104,16 @@
 - 아이템 탭: 기존 하트·풍선 다발·불꽃놀이·왕관 (코인, 별풍선 이동 없음).
 - 시청자 AI 자동 후원과 자동 시그 로테이션은 그대로 있다.
 - Studio 테스트: 채팅 `!balloons 5000`으로 내 별풍선 지급 (`Config.SigGift.StudioBalloonCommand`).
+
+## 6가지 수정 (2026-12-16)
+
+1. 대표석 위 회사 간판("OO상사") 바로 아래 빈 네모 빌보드(ThroneBillboard) 제거: `Config.Seats.ShowThroneBillboard = false`.
+2. 시그 선물 후원 멘트: 선물하기 시그니처 탭에 멘트 입력칸(최대 `Config.SigGift.MessageMaxLength` = 30자).
+   서버 `ItemService`가 `TextService:FilterStringAsync` -> `GetNonChatStringForBroadcastAsync`로 거른 뒤(실패하면 멘트 없이 보냄)
+   선물 순간 후원 배너 + 시그 시작(SigTurn "Start"의 GiftSender/GiftMessage) 때 화면 위쪽 가운데 큰 배너(`DonationFeedUI.ShowGiftMessage`).
+3. AI 시청자 시그 주기 90초(`Config.SigTurn.TurnInterval`). 텐션 100%로 앞당기지 않고, 90초가 됐을 때 텐션이 꽉 차 있으면 폭발 턴.
+   Mythic 쿨타임 단축 미사용. 선물 시그는 AI 타이머를 미루지 않는다.
+4. 3분할캠 세 칸 모두 가운데 칸(정면 로어앵글)과 같은 Offset·Aim·FOV·추적 대상·흔들림.
+5. 시그 카드(우측 하단) 미니 이퀄라이저 막대 삭제.
+6. 화폐 2종: 코인(상점·뽑기) / 별풍선 ❤(후원·시그). 뽑기권 폐지(출석 보상은 1장 = 250코인으로 환산, 교환 메뉴 제거, HUD 뽑기권 칸 -> 내 별풍선).
+   표기는 `Config.Currency`: `SigPrice("링링", 100)` = "링링 - ❤ x 100개", `Balloons(n)` = "❤ x n개", `Coins(n)` = "n 코인".

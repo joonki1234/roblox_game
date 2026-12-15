@@ -107,7 +107,7 @@ function EconomyService.AddContribution(player: Player, amount: number)
 	end
 end
 
--- 시그 뽑기권 (Player Attribute, 세션 단위)
+-- 시그 뽑기권: (2026-12-16) 화폐 2종 통일로 폐지. 남은 지급 경로가 있어도 뽑기권 대신 코인(1장 = Gacha.SingleCost)을 준다.
 function EconomyService.GetTickets(player: Player): number
 	local value = player:GetAttribute(Config.Gacha.TicketAttribute)
 	return if typeof(value) == "number" then value else 0
@@ -115,7 +115,7 @@ end
 
 function EconomyService.AddTickets(player: Player, amount: number)
 	if amount > 0 then
-		player:SetAttribute(Config.Gacha.TicketAttribute, EconomyService.GetTickets(player) + math.floor(amount))
+		EconomyService.AddCoins(player, math.floor(amount) * Config.Gacha.SingleCost)
 	end
 end
 

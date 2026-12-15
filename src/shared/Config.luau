@@ -641,6 +641,7 @@ Config.Seats = {
 		[10] = "인턴",
 	} :: { [number]: string },
 
+	ShowThroneBillboard = false, -- 대표석 위 이름/직급 빌보드 (간판 아래 빈 네모로 보여 꺼 둠)
 	BillboardOffset = Vector3.new(0, 7, 0),
 	BillboardSize = Vector2.new(10, 3.6), -- 스터드 단위
 	BillboardColor = Color3.fromRGB(33, 115, 70),
@@ -655,6 +656,46 @@ Config.Seats = {
 
 -- 밸런스(4차): 코인은 천천히 모이고(분당 약 30코인 = 시간당 1,800), 쓸 곳은 많다.
 -- 피지컬 라인 하나 만렙 약 13만 코인, 신화 확정 뽑기 3만 코인 → 며칠에 걸쳐 키우는 구조. 로벅스 상품은 별도.
+-- ============================================================
+-- 화폐는 딱 2종 (2026-12-16)
+--  1. 코인 (Coin): 상점 아이템·치장·뽑기 구매
+--  2. 별풍선 (❤): 시청자 후원 · 시그 발동 (시그 가격 = 별풍선 개수)
+-- 예전 "시그 뽑기권"은 없앴다: 출석 보상의 뽑기권은 코인으로 바꿔 주고(1장 = Config.Gacha.SingleCost 코인),
+-- 코인 -> 뽑기권 교환 메뉴도 뺐다. 가챠는 코인으로 바로 뽑는다.
+-- 표기: 시그는 "링링 - ❤ x 100개", 별풍선 금액은 "❤ x 1,234개", 코인은 "1,234 코인".
+-- ============================================================
+
+local function commaNumber(n: number): string
+	local s = tostring(math.floor(n))
+	local sign, digits = string.match(s, "^(%-?)(%d+)$")
+	if not digits then
+		return s
+	end
+	local out = string.reverse((string.gsub(string.reverse(digits), "(%d%d%d)", "%1,")))
+	if string.sub(out, 1, 1) == "," then
+		out = string.sub(out, 2)
+	end
+	return (sign or "") .. out
+end
+
+Config.Currency = {
+	CoinName = "코인",
+	BalloonName = "별풍선",
+	BalloonSymbol = "❤",
+	-- "❤ x 1,234개"
+	Balloons = function(n: number): string
+		return ("❤ x %s개"):format(commaNumber(n))
+	end,
+	-- "링링 - ❤ x 100개"
+	SigPrice = function(name: string, n: number): string
+		return ("%s - ❤ x %s개"):format(name, commaNumber(n))
+	end,
+	-- "1,234 코인"
+	Coins = function(n: number): string
+		return ("%s 코인"):format(commaNumber(n))
+	end,
+}
+
 Config.Economy = {
 	CoinStatName = "Coins",
 	StartingCoins = 150,
@@ -745,13 +786,18 @@ Config.SigGift = {
 	MaxTargets = 3,
 	QueueMax = 12, -- 대기 중인 선물 시그 최대 수 (넘으면 잠시 뒤 다시 보내기)
 	CallSeconds = 1.2, -- 선물 연출 뒤 퍼포머가 플로어로 나가기까지(초)
+	-- 후원 멘트 (선택): 서버가 TextService:FilterStringAsync로 거른 뒤, 시그가 터질 때 화면 가운데 크게 띄운다
+	MessageMaxLength = 30,
+	MessageShowSeconds = 7,
 	-- Studio(F5) 테스트 전용: 채팅 "!balloons 5000" 으로 내 별풍선 지급
 	StudioBalloonCommand = "!balloons",
 	StudioBalloonMax = 100000,
 }
 
 Config.SigTurn = {
-	TurnInterval = 30, -- 텐션이 안 차도 이 간격마다 다음 착석자에게 턴(초)
+	-- (2026-12-16) AI 시청자 시그는 정확히 90초에 한 번. 텐션 100%여도 앞당기지 않고, 그때 텐션이 꽉 차 있으면 폭발 턴이 된다.
+	-- 선물 시그(Config.SigGift)는 이 타이머와 상관없이 바로 터지고, AI 타이머를 미루지 않는다.
+	TurnInterval = 90,
 	TurnDuration = 12, -- 한 턴 기본 길이(초, 시그별 Duration이 있으면 그 값)
 	-- (2026-12-15) 시그 길이는 곡 길이 기준(Config.SigAudio, 최대 20초)으로 바뀌었다. 9차의 2배 배율은 더 이상 쓰지 않는다.
 	IntroDelay = 2, -- 턴 안내 후 실제 카운트 시작까지(초)
@@ -1116,7 +1162,7 @@ Config.SigPerks = {
 		ThroneStealCostMultiplier = 2,
 		TurnIntervalScale = 0.7,
 		SettlementCoinBonus = 0.3,
-		Summary = "시그 후원 2배 · 텐션 충전 +50% · 대표석 방어 · 시그 쿨타임 -30% · 정산 코인 +30%",
+		Summary = "시그 후원 2배 · 텐션 충전 +50% · 대표석 방어 · 정산 코인 +30%",
 	},
 } :: { [string]: SigPerk }
 
@@ -1569,16 +1615,16 @@ Config.Attendance = {
 		{ Coins = 150, Tickets = 0 },
 		{ Coins = 150, Tickets = 0 },
 		{ Coins = 250, Tickets = 0 },
-		{ Coins = 250, Tickets = 1 },
+		{ Coins = 500, Tickets = 0 },
 		{ Coins = 350, Tickets = 0 },
-		{ Coins = 500, Tickets = 1 },
+		{ Coins = 750, Tickets = 0 },
 	} :: { { Coins: number, Tickets: number } },
 	-- 누적 출석 보너스 (총 출석일 -> 보상)
 	Milestones = {
 		{ Total = 3, Coins = 150, Tickets = 0 },
-		{ Total = 7, Coins = 500, Tickets = 1 },
-		{ Total = 14, Coins = 1000, Tickets = 2 },
-		{ Total = 30, Coins = 2500, Tickets = 5 },
+		{ Total = 7, Coins = 750, Tickets = 0 },
+		{ Total = 14, Coins = 1500, Tickets = 0 },
+		{ Total = 30, Coins = 3750, Tickets = 0 },
 	} :: { { Total: number, Coins: number, Tickets: number } },
 }
 
@@ -1591,8 +1637,7 @@ Config.Attendance = {
 Config.Items = {
 	RequestCooldown = 0.4,
 	Exchange = {
-		{ Id = "ticket1", Label = "시그 뽑기권 1장", Coins = 250, Tickets = 1 },
-		{ Id = "ticket10", Label = "시그 뽑기권 10장", Coins = 2250, Tickets = 10 },
+		-- (2026-12-16) 뽑기권 폐지: 코인 -> 뽑기권 교환 없음 (화폐는 코인·별풍선 2종)
 	} :: { { Id: string, Label: string, Coins: number, Tickets: number } },
 	-- 선물하기 창: 받는 BJ 최대 3명에게 나눠 보내기, 수량 +1/+10/+100 (코인으로 결제, 별풍선은 주고받지 않음)
 	GiftMaxTargets = 3,
@@ -1744,11 +1789,11 @@ Config.Camera = {
 	FovPump = { Common = 2, Rare = 3, Epic = 5, Mythic = 7 } :: { [string]: number },
 	Shake = { Common = 0, Rare = 0.04, Epic = 0.12, Mythic = 0.22 } :: { [string]: number },
 	-- 3분할 멀티캠 (ViewportFrame 3개): 퍼포머(없으면 대표석 주인 -> 나) 기준
+	-- (2026-12-16) 세 칸 모두 가운데 칸(정면 로어앵글)과 완전히 같은 카메라: 같은 Offset·Aim·FOV·추적 대상·흔들림
 	Split = {
-		-- 세 칸 모두 퍼포머 정면(관객 쪽 +Z)에서 찍는다: 클로즈업 / 로어앵글 / 전신
-		{ Label = "CAM 1 · 정면 클로즈업", Offset = Vector3.new(0, 1.8, 7), Aim = Vector3.new(0, 1.2, 0), Fov = 40 },
-		{ Label = "CAM 2 · 정면 로어앵글", Offset = Vector3.new(0, -1.2, 8), Aim = Vector3.new(0, 1.6, 0), Fov = 48 },
-		{ Label = "CAM 3 · 정면 전신", Offset = Vector3.new(0, 4, 16), Aim = Vector3.new(0, 0, 0), Fov = 48 },
+		{ Label = "CAM 1", Offset = Vector3.new(0, -1.2, 8), Aim = Vector3.new(0, 1.6, 0), Fov = 48 },
+		{ Label = "CAM 2", Offset = Vector3.new(0, -1.2, 8), Aim = Vector3.new(0, 1.6, 0), Fov = 48 },
+		{ Label = "CAM 3", Offset = Vector3.new(0, -1.2, 8), Aim = Vector3.new(0, 1.6, 0), Fov = 48 },
 	} :: { { Label: string, Offset: Vector3, Aim: Vector3, Fov: number } },
 	-- 멀티캠 뷰포트에 복제할 무대 파트 (SurfaceGui·조명은 뷰포트에 안 보이므로 형태만)
 	SplitSetParts = { "FloorLEDStage", "MainStage", "DanceFloor", "CenterThrone", "LeftWingTable", "RightWingTable", "BackLEDWall" } :: { string },

@@ -2,14 +2,14 @@
 -- src/server/SigTurnService.luau
 -- 시그 턴 로테이션 (서버 권위) — 3·4단계 시그 시스템의 기반.
 --  - 대표석/멤버석 착석자에게 순서대로(대표석 -> 왼쪽 날개 -> 오른쪽 날개) DanceFloor 시그 턴을 준다.
---  - 턴 시작 조건: TurnInterval 경과, 또는 스튜디오 텐션 100%(텐션 폭발 턴 = 후원 배율 상승)
+--  - 턴 시작 조건: TurnInterval(90초) 경과. 그때 스튜디오 텐션이 100%면 텐션 폭발 턴(후원 배율 상승). 선물 시그는 대기열로 바로.
 --  - 턴 중 "다른" 플레이어들의 채팅 호응을 집계하고, 턴이 끝나면 호응에 비례해 시청자 후원이 크게 터진다.
 --  - 턴 동안 자리는 예약(SeatService.SetAway)되고, 끝나면 원래 자리로 돌아간다.
 --  - 턴 동안 5면 LED 무대 테마(StageThemeService)를 시그 등급 테마로 바꾸고, 채팅 호응이 쌓이면 등급 테마가 한 단계씩
 --    달아오른다(Config.SigTurn.HypeGradeSteps, 연출 전용). 턴이 끝나면 기본 네온 루프로 돌아간다.
 -- (3단계) 퍼포머의 장착 시그(SigGachaService)가 기본 테마 등급·시그 이름·턴 길이·LED 화려함(ThemeBoost)을 정하고,
 --   턴 동안 DanceExpService가 EXP·텐션·콤보를 쌓는다. 클라이언트는 SigTurn "Start"의 SigId로 시그 전용 댄스 모션을 재생한다.
---   Mythic 장착 퍼포머는 턴이 끝난 뒤 다음 턴까지 대기 시간이 줄어든다(TurnIntervalScale).
+--   (2026-12-16) AI 시그는 정확히 90초 주기라 Mythic TurnIntervalScale 쿨타임 단축은 쓰지 않는다.
 -- 카메라·SigQueue 연출(4단계)은 이 턴 신호(Remotes.SigTurn) 위에 얹는다.
 -- (방송 HUD 단계) 턴 시작 정보에 시그 개수·BPM·기여도 배율·시그 전용 LED 색을 실어 보내고(CameraDirector 비트 컷, HUD 시그 카드),
 --   BroadcastService에 무대 주인공/공연·대기 안내/시그 카드를 알린다. 선물(ItemService)은 AddHype로 호응 점수에 더해진다.
@@ -44,7 +44,7 @@ local nextTurnAt = 0
 local addHype: ((number) -> ())? = nil -- 진행 중인 턴에 호응 점수를 더하는 함수 (선물용)
 
 -- 시그 선물 대기열 (플레이어가 별풍선을 지불해 예약한 시그). 자동 로테이션보다 먼저, 받은 순서대로 춘다.
-type GiftTurn = { Target: Player, Sig: SigCatalog.SigDef, Sender: string, Price: number }
+type GiftTurn = { Target: Player, Sig: SigCatalog.SigDef, Sender: string, Price: number, Message: string? }
 local giftQueue: { GiftTurn } = {}
 
 local function isAlive(player: Player): boolean
@@ -134,17 +134,21 @@ local function runTurn(performer: Player, burst: boolean, gift: GiftTurn?)
 	local premium = Config.Monetization.PremiumSig
 	local multiplier = DonationService.GetContributionMultiplier(sig.Rarity) * (if sig.Premium then premium.ContributionBonus else 1)
 	StudioScreenService.SetTurnText("SIG CALL!", ("%s\n앞으로 나와 주세요!"):format(performer.DisplayName))
-	BroadcastService.SetState(("시그 요청 · %s [%s] %s개"):format(performer.DisplayName, sig.Name, tostring(callBalloons)))
+	BroadcastService.SetState(("시그 요청 · %s  %s"):format(performer.DisplayName, Config.Currency.SigPrice(sig.Name, callBalloons)))
 	task.wait(if gift then Config.SigGift.CallSeconds else Config.Audio.DanceCallSeconds)
 	if not isAlive(performer) then
 		currentPerformer = nil
-		nextTurnAt = os.clock() + cfg.TurnInterval
+		if not gift then
+			nextTurnAt = os.clock() + cfg.TurnInterval
+		end
 		return
 	end
 
 	if not SeatService.SetAway(performer) then
 		currentPerformer = nil
-		nextTurnAt = os.clock() + cfg.TurnInterval
+		if not gift then
+			nextTurnAt = os.clock() + cfg.TurnInterval
+		end
 		return
 	end
 	task.wait(0.2) -- SeatWeld가 풀린 뒤 이동
@@ -191,6 +195,9 @@ local function runTurn(performer: Player, burst: boolean, gift: GiftTurn?)
 		Balloons = callBalloons,
 		Multiplier = multiplier,
 		Premium = sig.Premium,
+		-- 선물 시그: 보낸 사람과 필터를 거친 후원 멘트 (시그 시작과 함께 화면 가운데 크게)
+		GiftSender = if gift then gift.Sender else nil,
+		GiftMessage = if gift then gift.Message else nil,
 	})
 	DanceExpService.BeginDance(performer)
 	notifyRemote:FireAllClients(
@@ -252,7 +259,10 @@ local function runTurn(performer: Player, burst: boolean, gift: GiftTurn?)
 
 	lastPerformer = performer
 	currentPerformer = nil
-	nextTurnAt = os.clock() + cfg.TurnInterval * perks.TurnIntervalScale
+	-- AI 시그 타이머는 AI 턴이 끝날 때만 다시 건다 (선물 시그는 AI 주기를 미루지 않는다)
+	if not gift then
+		nextTurnAt = os.clock() + cfg.TurnInterval
+	end
 end
 
 local function updateIdleScreen()
@@ -263,7 +273,7 @@ local function updateIdleScreen()
 		return
 	end
 	local left = math.max(0, math.ceil(nextTurnAt - os.clock()))
-	StudioScreenService.SetTurnText("NEXT SIG", ("%s\n%d초 뒤 (텐션 MAX면 즉시)"):format(nextPlayer.DisplayName, left))
+	StudioScreenService.SetTurnText("NEXT SIG", ("%s\n%d초 뒤"):format(nextPlayer.DisplayName, left))
 	local nextSig = SigGachaService.GetEquippedSig(nextPlayer)
 	BroadcastService.SetState(("대기 중 · 다음 %s [%s] %d초"):format(nextPlayer.DisplayName, nextSig.Name, left))
 end
@@ -301,8 +311,8 @@ function SigTurnService.Init(danceFloor: BasePart)
 				end
 			end
 			if currentPerformer == nil then
-				local burst = ChatHypeService.IsTensionFull()
-				if burst or os.clock() >= nextTurnAt then
+				if os.clock() >= nextTurnAt then
+					local burst = ChatHypeService.IsTensionFull()
 					local performer = pickNext()
 					if performer then
 						runTurn(performer, burst)
@@ -352,11 +362,12 @@ function SigTurnService.Prioritize(player: Player): boolean
 end
 
 -- 시그 선물 예약 (ItemService "SigGift"). 대기열이 꽉 찼으면 false
-function SigTurnService.QueueGiftSig(target: Player, sig: SigCatalog.SigDef, senderName: string): boolean
+-- message: ItemService가 TextService로 이미 거른 후원 멘트 (선택)
+function SigTurnService.QueueGiftSig(target: Player, sig: SigCatalog.SigDef, senderName: string, message: string?): boolean
 	if #giftQueue >= Config.SigGift.QueueMax then
 		return false
 	end
-	table.insert(giftQueue, { Target = target, Sig = sig, Sender = senderName, Price = sig.Balloons })
+	table.insert(giftQueue, { Target = target, Sig = sig, Sender = senderName, Price = sig.Balloons, Message = message })
 	return true
 end
 

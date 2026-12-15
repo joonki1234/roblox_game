@@ -72,7 +72,6 @@ local sigName: TextLabel
 local sigBalloons: TextLabel
 local sigPerformer: TextLabel
 local sigMultiplier: TextLabel
-local eqBars: { Frame } = {}
 local sigColor = UI.Gold
 local sigShown = false
 
@@ -233,18 +232,7 @@ local function buildSigCard()
 	sigPerformer = UIKit.Label(sigCard, { Text = "", Pos = UDim2.fromScale(0.05, 0.63), Size = UDim2.fromScale(0.9, 0.12), Align = Enum.TextXAlignment.Left, Z = 3 })
 	sigMultiplier = UIKit.Label(sigCard, { Text = "", Pos = UDim2.fromScale(0.05, 0.76), Size = UDim2.fromScale(0.9, 0.1), Align = Enum.TextXAlignment.Left, Color = UI.Lavender, Font = UI.FontBody, Z = 3 })
 
-	-- 미니 이퀄라이저 (시그 테마색)
-	for i = 1, 14 do
-		local bar = Instance.new("Frame")
-		bar.AnchorPoint = Vector2.new(0, 1)
-		bar.Position = UDim2.fromScale(0.05 + (i - 1) * 0.065, 0.98)
-		bar.Size = UDim2.fromScale(0.05, 0.05)
-		bar.BorderSizePixel = 0
-		bar.ZIndex = 3
-		bar.Parent = sigCard
-		UIKit.Corner(bar, 0.3)
-		table.insert(eqBars, bar)
-	end
+	-- (2026-12-16) 시그 카드 아래 일렁이던 미니 이퀄라이저 막대는 사용자 요청으로 없앴다.
 end
 
 local function hideSigCard()
@@ -289,7 +277,7 @@ local function refreshSigCard()
 	if nameStroke then
 		nameStroke.Color = gradeColor:Lerp(Color3.new(0, 0, 0), 0.4)
 	end
-	sigBalloons.Text = ("별풍선 %s개"):format(UIKit.Comma(tonumber(card.Balloons) or 0))
+	sigBalloons.Text = Config.Currency.Balloons(tonumber(card.Balloons) or 0)
 	sigPerformer.Text = ("%s"):format(tostring(card.Performer or ""))
 	sigMultiplier.Text = ("기여도 x%.2g · +%s"):format(tonumber(card.Multiplier) or 1, UIKit.Comma(tonumber(card.Contribution) or 0))
 	sigCard.Visible = true
@@ -526,7 +514,7 @@ end
 local function buildRight()
 	local x, w = 0.745, 0.245
 	-- 아이콘 + 재화
-	local gacha = UIKit.Button(root, { Text = "", Pos = UDim2.fromScale(x, 0.012), Size = UDim2.fromScale(0.035, 0.055), Style = "Ghost", Icon = "Ticket" })
+	local gacha = UIKit.Button(root, { Text = "", Pos = UDim2.fromScale(x, 0.012), Size = UDim2.fromScale(0.035, 0.055), Style = "Ghost", Icon = "StarBurst" })
 	gacha.Activated:Connect(function()
 		ClientState.Do("OpenGacha")
 	end)
@@ -534,8 +522,9 @@ local function buildRight()
 	vip.Activated:Connect(function()
 		ClientState.Do("OpenShop", "Robux")
 	end)
-	viewersLabel = UIKit.Chip(root, { Pos = UDim2.fromScale(x + 0.08, 0.012), Size = UDim2.fromScale(0.095, 0.055), Icon = "IconHeart" })
-	ticketsLabel = UIKit.Chip(root, { Pos = UDim2.fromScale(x + 0.18, 0.012), Size = UDim2.fromScale(w - 0.18, 0.055), Icon = "Ticket", IconColor = UI.Gold })
+	viewersLabel = UIKit.Chip(root, { Pos = UDim2.fromScale(x + 0.08, 0.012), Size = UDim2.fromScale(0.095, 0.055), Icon = "Camera" })
+	-- (2026-12-16) 뽑기권 칸 -> 내 별풍선 ❤ (화폐는 코인·별풍선 2종)
+	ticketsLabel = UIKit.Chip(root, { Pos = UDim2.fromScale(x + 0.18, 0.012), Size = UDim2.fromScale(w - 0.18, 0.055), Icon = "HeartRed" })
 	UIKit.Script(ticketsLabel)
 
 	-- 회차 별풍선 목표 바
@@ -584,8 +573,7 @@ end
 
 local function refreshWallet()
 	coinsLabel.Text = UIKit.Comma(statValue(player, Config.Economy.CoinStatName))
-	local t = player:GetAttribute(Gacha.TicketAttribute)
-	ticketsLabel.Text = tostring(if typeof(t) == "number" then t else 0)
+	ticketsLabel.Text = UIKit.Comma(statValue(player, Config.Leaderboard.StatName))
 	local viewers = ReplicatedStorage:GetAttribute(BA.Viewers)
 	viewersLabel.Text = UIKit.Comma(if typeof(viewers) == "number" then viewers else 0)
 end
@@ -597,7 +585,7 @@ local function refreshGoal()
 	local c = if typeof(cur) == "number" then cur else 0
 	local tgt = if typeof(target) == "number" and target > 0 then target else 1
 	goalFill.Size = UDim2.fromScale(math.clamp(c / tgt, 0, 1), 1)
-	goalText.Text = ("별풍선 %s / %s개"):format(UIKit.Comma(c), UIKit.Comma(tgt))
+	goalText.Text = ("❤ %s / %s개"):format(UIKit.Comma(c), UIKit.Comma(tgt))
 	goalReward.Text = if done
 		then '<font color="#9cffc4">목표 달성! 보상 지급 완료</font>'
 		else ('보상  <font color="#ffffff">%s</font>'):format(B.Goal.RewardText:format(B.Goal.RewardCoins))
@@ -608,7 +596,7 @@ local function refreshDonors()
 	for i, row in donorRows do
 		local entry = if typeof(top) == "table" then top[i] else nil
 		if typeof(entry) == "table" then
-			row.Text = ('<font color="#ffc850">[%s]</font> %s님 <font color="#ffe08a">%s개</font>'):format(
+			row.Text = ('<font color="#ffc850">[%s]</font> %s님 <font color="#ffe08a">❤ x %s개</font>'):format(
 				UIKit.Escape(tostring(entry.Club or "")),
 				UIKit.Escape(tostring(entry.Name or "")),
 				UIKit.Comma(tonumber(entry.Amount) or 0)
@@ -855,7 +843,7 @@ function BroadcastHUD.Init()
 	player:GetAttributeChangedSignal(Config.Role.QueueAttribute):Connect(refreshQueue)
 	player:GetAttributeChangedSignal(Config.Role.Attribute):Connect(refreshQueue)
 
-	-- 타이머 · 순위표 · 재화는 가볍게 주기 갱신, 이퀄라이저는 매 프레임
+	-- 타이머 · 순위표 · 재화는 가볍게 주기 갱신
 	task.spawn(function()
 		while true do
 			if root.Visible then
@@ -870,18 +858,6 @@ function BroadcastHUD.Init()
 				refreshWallet()
 			end
 			task.wait(0.5)
-		end
-	end)
-	RunService.RenderStepped:Connect(function()
-		if not (root.Visible and sigShown) then
-			return
-		end
-		local t = os.clock()
-		for i, bar in eqBars do
-			local level = 0.15 + 0.85 * math.abs(math.noise(i * 0.37, t * 2.2))
-			level = math.clamp(level * 1.6, 0.08, 1)
-			bar.Size = UDim2.fromScale(0.05, 0.3 * level)
-			bar.BackgroundColor3 = sigColor:Lerp(Color3.new(1, 1, 1), level * 0.4)
 		end
 	end)
 end

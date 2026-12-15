@@ -27,6 +27,7 @@ local BroadcastService = require(script.Parent.BroadcastService)
 local DonationService = require(script.Parent.DonationService)
 local SigCatalog = require(ReplicatedStorage.Shared.SigCatalog)
 local RunService = game:GetService("RunService")
+local TextService = game:GetService("TextService")
 
 local ItemService = {}
 
@@ -610,7 +611,34 @@ local function gift(player: Player, arg: any): any
 	return snapshot(player, true, ("%s님에게 %s %d개 선물!"):format(table.concat(names, ", "), def.Name, count))
 end
 
--- arg: { SigId, Targets = { UserId, ... }(최대 Config.SigGift.MaxTargets) }
+-- 후원 멘트: 길이 제한 -> Roblox 텍스트 필터(모두에게 보여 주는 방송용). 필터가 실패하면 멘트 없이 보낸다.
+local function filterGiftMessage(player: Player, raw: any): string?
+	if typeof(raw) ~= "string" then
+		return nil
+	end
+	local text = string.gsub(string.gsub(raw, "[%c]", " "), "^%s+", "")
+	text = string.gsub(text, "%s+$", "")
+	if text == "" then
+		return nil
+	end
+	local maxLen = Config.SigGift.MessageMaxLength
+	local ok, len = pcall(utf8.len, text)
+	if ok and typeof(len) == "number" and len > maxLen then
+		text = string.sub(text, 1, (utf8.offset(text, maxLen + 1) or (#text + 1)) - 1)
+	elseif not ok or len == nil then
+		return nil -- 깨진 UTF-8
+	end
+	local success, result = pcall(function()
+		local filtered = TextService:FilterStringAsync(text, player.UserId, Enum.TextFilterContext.PublicChat)
+		return filtered:GetNonChatStringForBroadcastAsync()
+	end)
+	if not success or typeof(result) ~= "string" or result == "" then
+		return nil
+	end
+	return result
+end
+
+-- arg: { SigId, Targets = { UserId, ... }(최대 Config.SigGift.MaxTargets), Message = 후원 멘트(선택) }
 local function sigGift(player: Player, arg: any): any
 	local sigId = if typeof(arg) == "table" then arg.SigId else nil
 	local def = if typeof(sigId) == "string" then SigCatalog.Get(sigId) else nil
@@ -637,16 +665,22 @@ local function sigGift(player: Player, arg: any): any
 		return snapshot(
 			player,
 			false,
-			("별풍선이 부족해요. [%s] %s개 x %d명 = %s개 (보유 %s개)"):format(def.Name, tostring(def.Balloons), #targets, tostring(total), tostring(EconomyService.GetBalloons(player)))
+			("별풍선이 부족해요. %s x %d명 = %s (보유 %s)"):format(
+				Config.Currency.SigPrice(def.Name, def.Balloons),
+				#targets,
+				Config.Currency.Balloons(total),
+				Config.Currency.Balloons(EconomyService.GetBalloons(player))
+			)
 		)
 	end
+	local message = filterGiftMessage(player, arg.Message)
 	local names = {}
 	for _, target in targets do
 		table.insert(names, target.DisplayName)
-		DonationService.GrantGiftSig(player, target, def)
-		SigTurnService.QueueGiftSig(target, def, player.DisplayName)
+		DonationService.GrantGiftSig(player, target, def, message)
+		SigTurnService.QueueGiftSig(target, def, player.DisplayName, message)
 	end
-	return snapshot(player, true, ("%s님에게 [%s] 시그 선물! 별풍선 %s개"):format(table.concat(names, ", "), def.Name, tostring(total)))
+	return snapshot(player, true, ("%s님에게 시그 선물! %s x %d명"):format(table.concat(names, ", "), Config.Currency.SigPrice(def.Name, def.Balloons), #targets))
 end
 
 local function equip(player: Player, id: any): any

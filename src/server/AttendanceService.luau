@@ -147,7 +147,7 @@ local function claim(player: Player, state: State): any
 	local msg = ("%d일차 접속 보상! 코인 %d%s"):format(
 		cycleDay(streak),
 		reward.Coins,
-		if reward.Tickets > 0 then (" · 뽑기권 %d장"):format(reward.Tickets) else ""
+		""
 	)
 	if milestone then
 		msg ..= (" + 누적 %d일 보너스!"):format(milestone.Total)

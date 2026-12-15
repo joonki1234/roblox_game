@@ -46,9 +46,16 @@ export type DonationFx = {
 	Viewer: string,
 	Amount: number,
 	Line: string,
+	Message: string?,
 	Grade: string?,
 	Big: boolean,
 }
+
+-- 시그 선물 후원 멘트 배너 (시그가 터질 때 화면 위쪽 가운데에 크게)
+local giftMsgBanner: Frame
+local giftMsgSender: TextLabel
+local giftMsgText: TextLabel
+local giftMsgToken = 0
 
 local function corner(parent: Instance, scale: number)
 	local c = Instance.new("UICorner")
@@ -143,6 +150,32 @@ local function build()
 	bigTitle = label(bigBanner, "Title", UDim2.fromScale(0.04, 0.08), UDim2.fromScale(0.92, 0.38), Config.UI.FontBlack, GOLD)
 	bigLine = label(bigBanner, "Line", UDim2.fromScale(0.05, 0.5), UDim2.fromScale(0.9, 0.4), Config.UI.Font, Color3.new(1, 1, 1))
 
+	-- 시그 선물 후원 멘트 (시그 시작과 함께 크게)
+	giftMsgBanner = Instance.new("Frame")
+	giftMsgBanner.Name = "GiftMessage"
+	giftMsgBanner.AnchorPoint = Vector2.new(0.5, 0.5)
+	giftMsgBanner.Position = UDim2.fromScale(0.5, 0.2)
+	giftMsgBanner.Size = UDim2.fromScale(0.62, 0.17)
+	giftMsgBanner.BackgroundTransparency = 0.1
+	giftMsgBanner.Visible = false
+	giftMsgBanner.ZIndex = 20
+	giftMsgBanner.Parent = gui
+	dress(giftMsgBanner, 0.4, 0.25)
+	if not UIKit.KitFrame(giftMsgBanner) then
+		stroke(giftMsgBanner, GOLD, 3)
+	end
+	local msgRatio = Instance.new("UIAspectRatioConstraint")
+	msgRatio.AspectRatio = 5.5
+	msgRatio.Parent = giftMsgBanner
+	giftMsgSender = label(giftMsgBanner, "Sender", UDim2.fromScale(0.05, 0.06), UDim2.fromScale(0.9, 0.28), Config.UI.FontBlack, GOLD)
+	giftMsgSender.ZIndex = 21
+	giftMsgText = label(giftMsgBanner, "Message", UDim2.fromScale(0.04, 0.36), UDim2.fromScale(0.92, 0.56), Config.UI.FontBlack, Color3.new(1, 1, 1))
+	giftMsgText.ZIndex = 21
+	local msgStroke = Instance.new("UIStroke")
+	msgStroke.Thickness = 3
+	msgStroke.Color = Color3.fromRGB(60, 10, 70)
+	msgStroke.Parent = giftMsgText
+
 	-- 시그 출격 안내 (퍼포머 본인)
 	callBanner = Instance.new("Frame")
 	callBanner.Name = "DanceCall"
@@ -225,7 +258,7 @@ local function pushCard(fx: DonationFx)
 
 	local title = label(card, "Title", UDim2.fromScale(0.04, 0.06), UDim2.fromScale(0.92, 0.44), Config.UI.Font, GOLD)
 	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.Text = ("%s님 > %s님 별풍선 %d개"):format(fx.Viewer, fx.PerformerName, fx.Amount)
+	title.Text = ("%s님 > %s님 %s"):format(fx.Viewer, fx.PerformerName, Config.Currency.Balloons(fx.Amount))
 	local line = label(card, "Line", UDim2.fromScale(0.04, 0.52), UDim2.fromScale(0.92, 0.4), Config.UI.FontBody, Color3.new(1, 1, 1))
 	line.TextXAlignment = Enum.TextXAlignment.Left
 	line.Text = fx.Line
@@ -271,9 +304,9 @@ local function showBig(fx: DonationFx)
 	local token = bigToken
 	local color = gradeColor(fx.Grade)
 	local header = if fx.Kind == "SigCall"
-		then ("%s님 시그 요청! 별풍선 %d개"):format(fx.Viewer, fx.Amount)
-		elseif fx.Kind == "SigPayout" then ("%s님 시그 폭발! 별풍선 %d개"):format(fx.PerformerName, fx.Amount)
-		else ("%s님 > %s님 별풍선 %d개!"):format(fx.Viewer, fx.PerformerName, fx.Amount)
+		then ("%s님 시그 요청! %s"):format(fx.Viewer, Config.Currency.Balloons(fx.Amount))
+		elseif fx.Kind == "SigPayout" then ("%s님 시그 폭발! %s"):format(fx.PerformerName, Config.Currency.Balloons(fx.Amount))
+		else ("%s님 > %s님 %s!"):format(fx.Viewer, fx.PerformerName, Config.Currency.Balloons(fx.Amount))
 	bigTitle.Text = header
 	bigTitle.TextColor3 = color
 	bigLine.Text = fx.Line
@@ -385,6 +418,33 @@ function DonationFeedUI.OnSigStart(performerName: string)
 		floorName.Text = ("%s님 시그 무대 중!"):format(performerName)
 		bb.Enabled = true
 	end
+end
+
+-- 시그 선물 후원 멘트 (서버가 TextService로 거른 문자열만 온다)
+function DonationFeedUI.ShowGiftMessage(sender: string, sigName: string, message: string, grade: string?)
+	if not giftMsgBanner then
+		return
+	end
+	giftMsgToken += 1
+	local token = giftMsgToken
+	local color = gradeColor(grade)
+	giftMsgSender.Text = ("%s님의 [%s] 시그 후원"):format(sender, sigName)
+	giftMsgSender.TextColor3 = color
+	giftMsgText.Text = ("“%s”"):format(message)
+	local s = giftMsgBanner:FindFirstChildOfClass("UIStroke")
+	if s then
+		s.Color = color
+	end
+	giftMsgBanner.Visible = true
+	giftMsgBanner.Size = UDim2.fromScale(0.3, 0.08)
+	TweenService:Create(giftMsgBanner, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+		Size = UDim2.fromScale(0.62, 0.17),
+	}):Play()
+	task.delay(Config.SigGift.MessageShowSeconds, function()
+		if token == giftMsgToken then
+			giftMsgBanner.Visible = false
+		end
+	end)
 end
 
 function DonationFeedUI.HideDanceCall()

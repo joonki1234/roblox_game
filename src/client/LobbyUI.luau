@@ -472,7 +472,7 @@ local function refreshSigCard()
 	if strokeObj then
 		strokeObj.Color = def.ThemeColor or color
 	end
-	sigGradeLabel.Text = ("%s · 별풍선 %s"):format(Gacha.GradeLabels[def.Rarity] or def.Rarity, UIKit.Comma(def.Balloons))
+	sigGradeLabel.Text = ("%s · %s"):format(Gacha.GradeLabels[def.Rarity] or def.Rarity, Config.Currency.SigPrice(def.Name, def.Balloons))
 	sigGradeLabel.TextColor3 = color:Lerp(UI.Gold, 0.35)
 	local perk = Config.SigPerks[def.Rarity]
 	sigInfoLabel.Text = if perk then perk.Summary else ""
@@ -898,8 +898,10 @@ local function build()
 	local logo = UIKit.TitleLogo(top, { Pos = UDim2.fromScale(0, 0), Size = UDim2.fromScale(0.26, 1), Compact = true })
 	logo.Name = "Logo"
 	coinsChip = UIKit.Chip(top, { Pos = UDim2.fromScale(0.5, 0.12), Size = UDim2.fromScale(0.11, 0.76), Icon = "Coin" })
+	-- (2026-12-16) 화폐는 코인·별풍선 ❤ 2종: 뽑기권 칩은 숨긴다
 	ticketsChip = UIKit.Chip(top, { Pos = UDim2.fromScale(0.62, 0.12), Size = UDim2.fromScale(0.11, 0.76), Icon = "Ticket", IconColor = UI.Gold })
-	balloonsChip = UIKit.Chip(top, { Pos = UDim2.fromScale(0.74, 0.12), Size = UDim2.fromScale(0.11, 0.76), Icon = "Balloon" })
+	ticketsChip.Visible = false
+	balloonsChip = UIKit.Chip(top, { Pos = UDim2.fromScale(0.62, 0.12), Size = UDim2.fromScale(0.23, 0.76), Icon = "HeartRed" })
 	channelChip = UIKit.Chip(top, { Pos = UDim2.fromScale(0.86, 0.12), Size = UDim2.fromScale(0.14, 0.76), Icon = "Mic", IconColor = UI.Lavender })
 
 	-- 왼쪽 메뉴

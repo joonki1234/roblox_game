@@ -1,7 +1,7 @@
 --!strict
 -- src/client/MultiCamView.luau
 -- 3분할 멀티캠 (CameraDirector 전용 하위 모듈. 다른 모듈은 CameraDirector.SetMode("Split")으로만 켠다).
---  - 세로 3칸 ViewportFrame: 모두 정면캠 (클로즈업 / 로어앵글 / 전신, Config.Camera.Split)
+--  - 세로 3칸 ViewportFrame: 세 칸 모두 가운데 칸과 같은 정면 로어앵글 카메라 (Config.Camera.Split)
 --  - 각 칸에 무대 파트(형태만) 복제 + 주인공 캐릭터 미러(매 프레임 실제 캐릭터 자세 동기화)
 --  - 주인공: 시그 퍼포머 -> 없으면 대표석 주인 -> 없으면 나
 
@@ -200,8 +200,9 @@ local function render(dt: number)
 		if m then
 			m.Sync()
 		end
-		-- 살짝 흔들리는 핸드헬드 느낌 (칸마다 위상 다르게)
-		local sway = Vector3.new(math.sin(now * 0.7 + i) * 0.25, math.sin(now * 0.9 + i * 2) * 0.12, 0)
+		-- 살짝 흔들리는 핸드헬드 느낌 (세 칸 모두 가운데 칸과 같은 위상 -> 완전히 같은 화면)
+		local _ = i
+		local sway = Vector3.new(math.sin(now * 0.7 + 2) * 0.25, math.sin(now * 0.9 + 4) * 0.12, 0)
 		cell.Camera.CFrame = CFrame.lookAt(f + cell.Spec.Offset + sway, f + cell.Spec.Aim)
 	end
 end

@@ -219,6 +219,10 @@ sigTurnRemote.OnClientEvent:Connect(function(phase: string, performer: Player?, 
 		local duration = if typeof(info) == "table" and typeof(info.Duration) == "number" then info.Duration else nil
 		StudioSoundController.StartSigMusic(if premium then Config.Monetization.PremiumSig.MusicGrade else grade, soundId, duration)
 		local _ = name
+		-- 선물 시그: 보낸 사람이 적은 후원 멘트(서버 필터 통과)를 시그와 함께 크게
+		if typeof(info) == "table" and typeof(info.GiftMessage) == "string" and info.GiftMessage ~= "" then
+			DonationFeedUI.ShowGiftMessage(tostring(info.GiftSender or ""), tostring(info.SigName or ""), info.GiftMessage, grade)
+		end
 	elseif phase == "End" then
 		StudioSoundController.StopSigMusic()
 		DonationFeedUI.HideDanceCall()

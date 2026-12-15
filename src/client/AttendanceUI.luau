@@ -100,7 +100,7 @@ local function render(data: any)
 		end
 	end
 	milestoneLabel.Text = if nextMilestone
-		then ("누적 %d일 보너스 · 코인 %s + 뽑기권 %d"):format(nextMilestone.Total, UIKit.Comma(nextMilestone.Coins), nextMilestone.Tickets)
+		then ("누적 %d일 보너스 · 코인 %s"):format(nextMilestone.Total, UIKit.Comma(nextMilestone.Coins))
 		else "누적 보너스 전부 달성"
 	claimButton.Active = claimable
 	claimButton.AutoButtonColor = false

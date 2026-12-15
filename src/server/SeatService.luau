@@ -171,6 +171,10 @@ local function ensureThroneBillboard(thronePart: BasePart)
 	if existing then
 		existing:Destroy()
 	end
+	-- (2026-12-16) 회사 간판 바로 아래 뜨던 빈 네모 빌보드는 사용자 요청으로 없앴다. 만들지 않는다.
+	if not Config.Seats.ShowThroneBillboard then
+		return
+	end
 
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "ThroneBillboard"

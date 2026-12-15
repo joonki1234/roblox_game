@@ -280,7 +280,7 @@ function BroadcastChat.Mount(parent: Frame)
 		local performer = tostring(raw.PerformerName or "")
 		local big = raw.Big == true
 		systemLine(
-			("%s[%s] %s님이 %s님에게 별풍선 %s개!"):format(
+			("%s[%s] %s님이 %s님에게 ❤ x %s개!"):format(
 				if big then "BIG " else "",
 				UIKit.Escape(club),
 				UIKit.Escape(viewer),

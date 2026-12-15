@@ -185,7 +185,7 @@ end
 
 -- 시그 선물 (플레이어가 별풍선을 지불): 받는 BJ에게 시그 가격만큼 별풍선 적립 + 모두에게 후원 연출.
 -- 보낸 사람 이름이 후원자 자리에 뜬다. 지급한 별풍선 수를 돌려준다.
-function DonationService.GrantGiftSig(sender: Player, target: Player, sig: any): number
+function DonationService.GrantGiftSig(sender: Player, target: Player, sig: any, message: string?): number
 	local price = math.max(1, math.floor(sig.Balloons or 0))
 	if target.Parent == nil then
 		return 0
@@ -204,7 +204,8 @@ function DonationService.GrantGiftSig(sender: Player, target: Player, sig: any):
 		FanClub = nil,
 		Amount = price,
 		Multiplier = mult,
-		Line = if line ~= "" then line else ("%s님 [%s] 시그!"):format(target.DisplayName, sig.Name),
+		Line = if message then ("“%s”"):format(message) elseif line ~= "" then line else ("%s님 [%s] 시그!"):format(target.DisplayName, sig.Name),
+		Message = message, -- 필터를 거친 후원 멘트 (없으면 nil)
 		Grade = sig.Rarity,
 		Big = true,
 	})
