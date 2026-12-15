@@ -172,7 +172,7 @@ function BroadcastChat.Mount(parent: Frame)
 	mounted = true
 	hideDefaultChat()
 
-	UIKit.Label(parent, { Text = "💬 실시간 채팅", Pos = UDim2.fromScale(0.04, 0.01), Size = UDim2.fromScale(0.5, 0.075), Align = Enum.TextXAlignment.Left, Font = UI.FontBlack })
+	UIKit.Label(parent, { Text = "실시간 채팅", Pos = UDim2.fromScale(0.04, 0.01), Size = UDim2.fromScale(0.5, 0.075), Align = Enum.TextXAlignment.Left, Font = UI.FontBlack })
 	filterButton = UIKit.Button(parent, { Text = "전체 채널", Pos = UDim2.fromScale(0.62, 0.012), Size = UDim2.fromScale(0.35, 0.07), Style = "Ghost", Silent = true })
 	filterButton.Activated:Connect(function()
 		ClientState.CastFilter = if ClientState.CastFilter == "Mine" then "All" else "Mine"
@@ -249,7 +249,7 @@ function BroadcastChat.Mount(parent: Frame)
 		end
 	end)
 
-	systemLine("📢 방송에 오신 걸 환영해요! 채팅에 참여하면 시청자 AI가 별풍선을 보내요.", UI.Gold)
+	systemLine("방송에 오신 걸 환영해요! 채팅에 참여하면 시청자 AI가 별풍선을 보내요.", UI.Gold)
 
 	-- 플레이어 채팅 (TextChatService가 필터링한 텍스트)
 	TextChatService.MessageReceived:Connect(function(message: TextChatMessage)
@@ -281,8 +281,8 @@ function BroadcastChat.Mount(parent: Frame)
 		local performer = tostring(raw.PerformerName or "")
 		local big = raw.Big == true
 		systemLine(
-			("%s [%s] %s님이 %s님에게 별풍선 %s개!"):format(
-				if big then "🎆" else "🎈",
+			("%s[%s] %s님이 %s님에게 별풍선 %s개!"):format(
+				if big then "BIG " else "",
 				UIKit.Escape(club),
 				UIKit.Escape(viewer),
 				UIKit.Escape(performer),

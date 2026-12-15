@@ -1,7 +1,11 @@
 --!strict
 -- src/client/LoadingScreen.luau
--- 1단계 로딩 화면: 보라 네온 스튜디오 배경(Config.Assets.Images.LoadingBackground) + 공식 타이틀 로고
---  "엑셀 직급전: 시그의 신"(UIKit.TitleLogo, 팝인 + 금빛 광택 + 반짝이 버스트) + 부드럽게 차오르는 금빛 프로그레스 바.
+-- 1단계 로딩 화면 (첫인상 기선제압):
+--  - 배경: 보라 실크 럭셔리 배경(LuxuryBackground) + 네온 무대(LoadingBackground) 겹침 + 무대 조명 빔
+--  - 로고: 회전하는 보라 문장 엠블럼(Emblem) + 금빛 덩굴 액자(GoldFrame) + 공식 타이틀 "엑셀 직급전: 시그의 신"
+--      (UIKit.TitleLogo, 팝인 + 금빛 광택 + 반짝이 버스트 + 주기적으로 반짝이는 별빛)
+--  - 프로그레스 바: 보라 석재·금테 장식 프레임 안에서 차오르는 금빛 바
+--  - 로비 BGM은 StudioSoundController가 로딩 시작과 함께 튼다.
 --  - ContentProvider:PreloadAsync로 Config.Assets의 이미지·사운드를 미리 받아 진행률로 쓴다(최소 Config.UI.LoadingMinSeconds).
 --  - 끝나면 페이드 아웃하고 onDone()을 부른다(다음: 접속 보상 모달).
 
@@ -21,7 +25,7 @@ local UI = Config.UI
 local function collectAssets(): { string }
 	local list: { string } = {}
 	local function add(v: any)
-		if typeof(v) == "string" and string.find(v, "rbxassetid://", 1, true) then
+		if typeof(v) == "string" and (string.find(v, "rbxassetid://", 1, true) or string.find(v, "rbxthumb://", 1, true)) then
 			table.insert(list, v)
 		elseif typeof(v) == "table" then
 			for _, inner in v do
@@ -31,6 +35,7 @@ local function collectAssets(): { string }
 	end
 	add(Config.Assets.Images)
 	add(Config.Assets.Sounds)
+	add(Config.Audio)
 	return list
 end
 
@@ -47,7 +52,14 @@ function LoadingScreen.Run(onDone: () -> ())
 	root.BackgroundColor3 = UI.PanelDark
 	root.Parent = gui
 
-	local bg = UIKit.Image(root, { Name = "Background", Image = "LoadingBackground", Transparency = 0.3, Color = UI.Lavender, Fallback = { UI.Plum, UI.PanelDark } })
+	local lux = UIKit.Image(root, { Name = "Luxury", Image = "LuxuryBackground", Pos = UDim2.fromScale(0.5, 0.42), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(1.15, 1.3), Transparency = 0, Fallback = { UI.Plum, UI.PanelDark } })
+	local luxScale = Instance.new("UIScale")
+	luxScale.Parent = lux
+	TweenService:Create(luxScale, TweenInfo.new(12, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Scale = 1.06 }):Play()
+	local bg = UIKit.Image(root, { Name = "Background", Image = "LoadingBackground", Transparency = 0.72, Color = UI.Lavender, Fallback = { UI.Plum, UI.PanelDark } })
+	if bg:IsA("Frame") then
+		bg.BackgroundTransparency = 0.7
+	end
 	local bgScale = Instance.new("UIScale")
 	bgScale.Scale = 1.08
 	bgScale.Parent = bg
@@ -82,8 +94,42 @@ function LoadingScreen.Run(onDone: () -> ())
 		TweenService:Create(cone, TweenInfo.new(2.2 + i * 0.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Rotation = (i - 2) * 12 + (if i % 2 == 0 then 10 else -10) }):Play()
 	end
 
+	-- 로고 뒤 보라 문장 엠블럼 (천천히 회전 + 맥동) + 빛 번짐
+	local halo = UIKit.Image(root, { Name = "Halo", Image = "LogoGlow", Pos = UDim2.fromScale(0.5, 0.4), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.7, 0.7), Transparency = 0.35, Scale = Enum.ScaleType.Fit, Color = UI.NeonPurple, Fallback = { UI.Plum }, Z = 2 })
+	if halo:IsA("Frame") then
+		halo.BackgroundTransparency = 1
+	end
+	UIKit.Aspect(halo, 1)
+	TweenService:Create(halo, TweenInfo.new(14, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1), { Rotation = 360 }):Play()
+	local emblem = UIKit.Image(root, { Name = "Emblem", Image = "Emblem", Pos = UDim2.fromScale(0.5, 0.4), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.42, 0.42), Transparency = 0.25, Scale = Enum.ScaleType.Fit, Fallback = { UI.Plum }, Z = 3 })
+	if emblem:IsA("Frame") then
+		emblem.BackgroundTransparency = 1
+	end
+	UIKit.Aspect(emblem, 1)
+	local emblemScale = Instance.new("UIScale")
+	emblemScale.Scale = 0.2
+	emblemScale.Parent = emblem
+	TweenService:Create(emblemScale, TweenInfo.new(1.1, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	task.delay(1.2, function()
+		TweenService:Create(emblemScale, TweenInfo.new(1.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Scale = 1.05 }):Play()
+	end)
+	-- 금빛 덩굴 장식 액자 (로고를 감싼다)
+	local frameHolder = Instance.new("Frame")
+	frameHolder.Name = "LogoFrame"
+	frameHolder.BackgroundTransparency = 1
+	frameHolder.AnchorPoint = Vector2.new(0.5, 0.5)
+	frameHolder.Position = UDim2.fromScale(0.5, 0.4)
+	frameHolder.Size = UDim2.fromScale(0.62, 0.36)
+	frameHolder.ZIndex = 4
+	frameHolder.Parent = root
+	local goldFrame = UIKit.GoldFrame(frameHolder, 0.05)
+	if goldFrame then
+		goldFrame.ImageTransparency = 1
+		TweenService:Create(goldFrame, TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0.5), { ImageTransparency = 0.05 }):Play()
+	end
+
 	-- 공식 타이틀 로고: 작게 시작해 튀어 오르고, 등장 순간 반짝이·별빛이 터진다
-	local logo = UIKit.TitleLogo(root, { Pos = UDim2.fromScale(0.5, 0.4), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.64, 0.36), Z = 5 })
+	local logo = UIKit.TitleLogo(root, { Pos = UDim2.fromScale(0.5, 0.4), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.56, 0.32), Z = 5 })
 	UIKit.Aspect(logo, 3.2)
 	local logoScale = Instance.new("UIScale")
 	logoScale.Scale = 0.4
@@ -97,6 +143,38 @@ function LoadingScreen.Run(onDone: () -> ())
 	task.delay(1.2, function()
 		TweenService:Create(logoScale, TweenInfo.new(1.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Scale = 1.03 }):Play()
 	end)
+	-- 로고 주변에서 계속 반짝이는 별빛 (로딩이 끝날 때까지)
+	local twinkling = true
+	task.spawn(function()
+		task.wait(1)
+		local rng = Random.new()
+		while twinkling and root.Parent do
+			local star = UIKit.Image(root, {
+				Name = "Twinkle",
+				Image = "Sparkle",
+				Pos = UDim2.fromScale(0.5 + rng:NextNumber(-0.3, 0.3), 0.4 + rng:NextNumber(-0.17, 0.17)),
+				Anchor = Vector2.new(0.5, 0.5),
+				Size = UDim2.fromScale(0.035, 0.035),
+				Scale = Enum.ScaleType.Fit,
+				Color = if rng:NextNumber() < 0.6 then UI.Gold:Lerp(Color3.new(1, 1, 1), 0.4) else UI.Lavender,
+				Transparency = 1,
+				Fallback = { UI.Gold },
+				Z = 7,
+			})
+			UIKit.Aspect(star, 1)
+			local sc = Instance.new("UIScale")
+			sc.Scale = 0.3
+			sc.Parent = star
+			local prop = if star:IsA("ImageLabel") then "ImageTransparency" else "BackgroundTransparency"
+			TweenService:Create(star, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, true), { [prop] = 0 }):Play()
+			TweenService:Create(sc, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, true), { Scale = 1.3 }):Play()
+			TweenService:Create(star, TweenInfo.new(0.7), { Rotation = 90 }):Play()
+			task.delay(0.75, function()
+				star:Destroy()
+			end)
+			task.wait(rng:NextNumber(0.08, 0.2))
+		end
+	end)
 
 	local liveBadge = Instance.new("Frame")
 	liveBadge.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -107,7 +185,7 @@ function LoadingScreen.Run(onDone: () -> ())
 	UIKit.Corner(liveBadge, 0.5)
 	UIKit.Gradient(liveBadge, { UI.Danger, UI.Plum }, 0)
 	UIKit.Stroke(liveBadge, UI.Gold, 1.5, 0.2)
-	UIKit.Label(liveBadge, { Text = "● ON AIR", Pos = UDim2.fromScale(0.1, 0.18), Size = UDim2.fromScale(0.8, 0.64), Font = UI.FontAccent })
+	UIKit.Label(liveBadge, { Text = "ON AIR", Pos = UDim2.fromScale(0.1, 0.18), Size = UDim2.fromScale(0.8, 0.64), Font = UI.FontAccent })
 	local liveScale = Instance.new("UIScale")
 	liveScale.Parent = liveBadge
 	TweenService:Create(liveScale, TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Scale = 1.08 }):Play()
@@ -121,7 +199,22 @@ function LoadingScreen.Run(onDone: () -> ())
 	barBack.BackgroundColor3 = UI.DeepPurple
 	barBack.Parent = root
 	UIKit.Corner(barBack, 1)
-	UIKit.Stroke(barBack, UI.Lavender, 1.5, 0.3)
+	UIKit.Stroke(barBack, UI.Gold, 1.5, 0.2)
+	-- 바를 감싸는 보라 석재·금테 장식 프레임
+	local barFrame = Instance.new("Frame")
+	barFrame.Name = "BarFrame"
+	barFrame.BackgroundTransparency = 1
+	barFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+	barFrame.Position = UDim2.fromScale(0.5, 0.79)
+	barFrame.Size = UDim2.fromScale(0.5, 0.1)
+	barFrame.ZIndex = 0
+	barFrame.Parent = root
+	local ornate, ornateFill = UIKit.Ornate(barFrame, { MaxScale = 0.35, FillTransparency = 0.25 })
+	if ornate and ornateFill then
+		UIKit.Gradient(ornateFill, { UI.Plum, UI.DeepPurple }, 90)
+		ornate.ZIndex = 0
+		ornateFill.ZIndex = 0
+	end
 	local fill = Instance.new("Frame")
 	fill.Name = "Fill"
 	fill.Size = UDim2.fromScale(0, 1)
@@ -174,6 +267,7 @@ function LoadingScreen.Run(onDone: () -> ())
 		end
 		if shown >= 1 and not finished then
 			finished = true
+			twinkling = false
 			conn:Disconnect()
 			task.delay(0.25, function()
 				local fade = Instance.new("Frame")

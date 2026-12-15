@@ -13,6 +13,7 @@ local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
+local UIKit = require(script.Parent:WaitForChild("UIKit"))
 
 local MicControlUI = {}
 
@@ -53,20 +54,16 @@ local function stroke(parent: Instance, color: Color3, thickness: number)
 	s.Parent = parent
 end
 
+-- 퍼플·골드 장식 프레임 버튼 (UIKit.Button). 글자는 UIKit.SetText, 색은 UIKit.SetStyle로 바꾼다.
 local function button(parent: Instance, name: string, text: string, pos: UDim2, size: UDim2, color: Color3): TextButton
-	local b = Instance.new("TextButton")
-	b.Name = name
-	b.Position = pos
-	b.Size = size
-	b.BackgroundColor3 = color
-	b.AutoButtonColor = true
-	b.Font = Config.UI.Font
-	b.TextScaled = true
-	b.TextColor3 = Color3.new(1, 1, 1)
-	b.Text = text
-	b.Parent = parent
-	corner(b, 0.25)
-	return b
+	return UIKit.Button(parent, {
+		Name = name,
+		Text = text,
+		Pos = pos,
+		Size = size,
+		Color = color,
+		Z = if parent:IsA("GuiObject") then parent.ZIndex + 1 else nil,
+	})
 end
 
 local function text(parent: Instance, name: string, pos: UDim2, size: UDim2, font: Enum.Font, color: Color3): TextLabel
@@ -145,20 +142,20 @@ local function refreshRow(row: Row)
 	end
 
 	if not occupied then
-		row.Button.Text = "—"
-		row.Button.BackgroundColor3 = Color3.fromRGB(60, 60, 70)
+		UIKit.SetText(row.Button, "-")
+		UIKit.SetStyle(row.Button, "Ghost")
 		row.Button.Active = false
 	elseif ceo then
-		row.Button.Text = "👑 대표"
-		row.Button.BackgroundColor3 = Color3.fromRGB(150, 120, 40)
+		UIKit.SetText(row.Button, "대표")
+		UIKit.SetStyle(row.Button, "Gold")
 		row.Button.Active = false
 	elseif muted then
-		row.Button.Text = "🔇 OFF"
-		row.Button.BackgroundColor3 = Mic.MutedColor:Lerp(Color3.new(0, 0, 0), 0.25)
+		UIKit.SetText(row.Button, "OFF")
+		UIKit.SetStyle(row.Button, "Danger")
 		row.Button.Active = true
 	else
-		row.Button.Text = "🎤 ON"
-		row.Button.BackgroundColor3 = Mic.OnColor:Lerp(Color3.new(0, 0, 0), 0.45)
+		UIKit.SetText(row.Button, "ON")
+		UIKit.SetStyle(row.Button, "Primary")
 		row.Button.Active = true
 	end
 end
@@ -170,9 +167,12 @@ local function addRow(state: Instance)
 	local frame = Instance.new("Frame")
 	frame.Name = state.Name
 	frame.Size = UDim2.new(1, -8, 0, 34)
-	frame.BackgroundColor3 = Color3.fromRGB(32, 24, 46)
+	frame.BackgroundColor3 = Color3.new(1, 1, 1)
+	frame.BackgroundTransparency = 0.2
 	frame.Parent = list
 	corner(frame, 0.25)
+	UIKit.Gradient(frame, { Config.UI.Plum, Config.UI.DeepPurple }, 90)
+	UIKit.Stroke(frame, Config.UI.Gold, 1, 0.6)
 
 	local seat = text(frame, "Seat", UDim2.fromScale(0.03, 0.15), UDim2.fromScale(0.24, 0.7), Config.UI.Font, Color3.fromRGB(255, 205, 70))
 	local name = text(frame, "Owner", UDim2.fromScale(0.28, 0.15), UDim2.fromScale(0.44, 0.7), Config.UI.FontBody, Color3.new(1, 1, 1))
@@ -198,9 +198,9 @@ local function build()
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	openButton = button(gui, "OpenMicPanel", "🎤 마이크 관리", UDim2.fromScale(0.01, 0.53), UDim2.fromScale(0.11, 0.05), Color3.fromRGB(120, 60, 180))
+	openButton = button(gui, "OpenMicPanel", "마이크 관리", UDim2.fromScale(0.01, 0.53), UDim2.fromScale(0.11, 0.05), Color3.fromRGB(120, 60, 180))
 	openButton.Visible = false
-	stroke(openButton, Color3.fromRGB(255, 205, 70), 2)
+	UIKit.SetStyle(openButton, "Gold")
 
 	panel = Instance.new("Frame")
 	panel.Name = "MicPanel"
@@ -210,11 +210,18 @@ local function build()
 	panel.BackgroundTransparency = 0.08
 	panel.Visible = false
 	panel.Parent = gui
-	corner(panel, 0.05)
-	stroke(panel, Color3.fromRGB(255, 205, 70), 2)
+	-- 보라 석재 + 금빛 장식 테두리 (이미지가 없으면 단색 + 금테)
+	local ornate, fill = UIKit.Ornate(panel, { MaxScale = 0.45, FillTransparency = 0.25 })
+	if ornate and fill then
+		panel.BackgroundTransparency = 1
+		UIKit.Gradient(fill, { Config.UI.Panel, Config.UI.PanelDark }, 90)
+	else
+		corner(panel, 0.05)
+		stroke(panel, Color3.fromRGB(255, 205, 70), 2)
+	end
 
 	local title = text(panel, "Title", UDim2.fromScale(0.05, 0.02), UDim2.fromScale(0.9, 0.08), Config.UI.FontBlack, Color3.fromRGB(255, 205, 70))
-	title.Text = "👑 대표 마이크 관리"
+	title.Text = "대표 마이크 관리"
 	title.TextXAlignment = Enum.TextXAlignment.Center
 
 	list = Instance.new("ScrollingFrame")
@@ -232,8 +239,9 @@ local function build()
 	layout.Padding = UDim.new(0, 4)
 	layout.Parent = list
 
-	local muteAll = button(panel, "MuteAll", "🔇 전체 음소거", UDim2.fromScale(0.04, 0.85), UDim2.fromScale(0.44, 0.11), Mic.MutedColor:Lerp(Color3.new(0, 0, 0), 0.3))
-	local unmuteAll = button(panel, "UnmuteAll", "🎤 전체 해제", UDim2.fromScale(0.52, 0.85), UDim2.fromScale(0.44, 0.11), Mic.OnColor:Lerp(Color3.new(0, 0, 0), 0.5))
+	local muteAll = button(panel, "MuteAll", "전체 음소거", UDim2.fromScale(0.06, 0.84), UDim2.fromScale(0.42, 0.11), Mic.MutedColor)
+	UIKit.SetStyle(muteAll, "Danger")
+	local unmuteAll = button(panel, "UnmuteAll", "전체 해제", UDim2.fromScale(0.52, 0.84), UDim2.fromScale(0.42, 0.11), Mic.OnColor)
 	muteAll.Activated:Connect(function()
 		controlRemote:FireServer("MuteAll")
 	end)
@@ -266,7 +274,7 @@ local function build()
 	badge.Font = Config.UI.Font
 	badge.TextScaled = true
 	badge.TextColor3 = Color3.new(1, 1, 1)
-	badge.Text = "🔇 대표가 마이크를 껐어요"
+	badge.Text = "대표가 마이크를 껐어요"
 	badge.Visible = false
 	badge.Parent = gui
 	corner(badge, 0.3)
@@ -299,7 +307,7 @@ function MicControlUI.Init()
 
 	player:GetAttributeChangedSignal(Mic.MutedAttribute):Connect(function()
 		if isMuted() then
-			showToast("🔇 " .. Mic.MuteNotice, Color3.fromRGB(255, 120, 120))
+			showToast(Mic.MuteNotice, Color3.fromRGB(255, 120, 120))
 		end
 		refreshSelfState()
 	end)
@@ -309,7 +317,7 @@ function MicControlUI.Init()
 	-- 음소거 중 채팅을 보내려 하면 다시 알려 준다 (전송·말풍선은 서버가 TextSource.CanSend로 막는다)
 	TextChatService.SendingMessage:Connect(function()
 		if isMuted() then
-			showToast("🔇 " .. Mic.MuteNotice, Color3.fromRGB(255, 120, 120))
+			showToast(Mic.MuteNotice, Color3.fromRGB(255, 120, 120))
 		end
 	end)
 end

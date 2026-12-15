@@ -177,7 +177,7 @@ local function runTurn(performer: Player, burst: boolean)
 		end
 	end)
 
-	local label = if burst then "🔥 텐션 폭발" else "채팅 호응"
+	local label = if burst then "텐션 폭발" else "채팅 호응"
 	local deadline = os.clock() + duration
 	while os.clock() < deadline and isAlive(performer) do
 		StageThemeService.SetStatus(("%s %d점 · %d초 남음"):format(label, hype, math.ceil(deadline - os.clock())))

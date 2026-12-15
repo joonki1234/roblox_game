@@ -78,40 +78,16 @@ local function label(parent: Instance, name: string, text: string, pos: UDim2, s
 	return l
 end
 
+-- 퍼플·골드 장식 프레임 버튼 (UIKit.Button: 보라 석재 + 금빛 테두리 9-slice)
 local function button(parent: Instance, name: string, text: string, pos: UDim2, size: UDim2, color: Color3): TextButton
-	local b = Instance.new("TextButton")
-	b.Name = name
-	b.Position = pos
-	b.Size = size
-	-- 퍼플 테마: 몸통은 보라 그라데이션(강조색은 밝기만), 금색 강조는 Gold 스타일
-	local UI = Config.UI
-	local _, _, v = color:ToHSV()
-	local top = UI.Plum:Lerp(UI.Violet, math.clamp((v - 0.2) / 0.7, 0, 1))
-	b.BackgroundColor3 = Color3.new(1, 1, 1)
-	local g = Instance.new("UIGradient")
-	g.Color = ColorSequence.new(top, top:Lerp(UI.DeepPurple, 0.7))
-	g.Rotation = 90
-	g.Parent = b
-	local st = Instance.new("UIStroke")
-	st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	st.Color = UI.Lavender
-	st.Thickness = 1.5
-	st.Transparency = 0.2
-	st.Parent = b
-	b.AutoButtonColor = true
-	b.Font = Config.UI.FontBlack
-	b.TextScaled = true
-	b.TextColor3 = WHITE
-	b.Text = text
-	b.Parent = parent
-	corner(b, 0.2)
-	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0.04, 0)
-	pad.PaddingRight = UDim.new(0.04, 0)
-	pad.PaddingTop = UDim.new(0.12, 0)
-	pad.PaddingBottom = UDim.new(0.12, 0)
-	pad.Parent = b
-	return b
+	return UIKit.Button(parent, {
+		Name = name,
+		Text = text,
+		Pos = pos,
+		Size = size,
+		Color = color,
+		Z = if parent:IsA("GuiObject") then parent.ZIndex + 1 else nil,
+	})
 end
 
 local function gradeColor(grade: string): Color3
@@ -280,7 +256,7 @@ end
 
 local function render(snapshot: Snapshot, keepResults: boolean)
 	lastSnapshot = snapshot
-	coinsLabel.Text = ("💰 %s 코인 · 🎟 %d장"):format(UIKit.Comma(snapshot.Coins), snapshot.Tickets)
+	coinsLabel.Text = ("%s 코인 · %d장"):format(UIKit.Comma(snapshot.Coins), snapshot.Tickets)
 	renderEquipped(snapshot)
 	renderInventory(snapshot)
 	if not keepResults then
@@ -339,10 +315,18 @@ local function build()
 	panel.BackgroundTransparency = 0.05
 	panel.Visible = false
 	panel.Parent = gui
-	corner(panel, 0.03)
-	stroke(panel, Config.UI.Lavender, 2)
-	local bg = UIKit.Image(panel, { Name = "Bg", Image = "GachaBackground", Transparency = 0.8, Color = Config.UI.Lavender, Fallback = { PANEL } })
-	bg.ZIndex = 0
+	-- 보라 석재 + 금빛 장식 테두리 프레임 (이미지가 없으면 단색 패널 + 라벤더 테두리)
+	local ornate, fill = UIKit.Ornate(panel, { MaxScale = 0.55, FillTransparency = 0.3 })
+	local bgParent: GuiObject = panel
+	if ornate and fill then
+		panel.BackgroundTransparency = 1
+		UIKit.Gradient(fill, { Config.UI.Panel, Config.UI.PanelDark }, 90)
+		bgParent = fill
+	else
+		corner(panel, 0.03)
+		stroke(panel, Config.UI.Lavender, 2)
+	end
+	local bg = UIKit.Image(bgParent, { Name = "Bg", Image = "GachaBackground", Transparency = 0.8, Color = Config.UI.Lavender, Fallback = { PANEL } })
 	UIKit.Corner(bg, 0.03)
 	panel:GetPropertyChangedSignal("Visible"):Connect(function()
 		shade.Visible = panel.Visible
@@ -351,12 +335,14 @@ local function build()
 	aspect.AspectRatio = 1.35
 	aspect.Parent = panel
 
-	label(panel, "Title", "시그 뽑기", UDim2.fromScale(0.03, 0.015), UDim2.fromScale(0.5, 0.07), Config.UI.Gold).TextXAlignment =
+	label(panel, "Title", "시그 뽑기", UDim2.fromScale(0.06, 0.03), UDim2.fromScale(0.44, 0.065), Config.UI.Gold).TextXAlignment =
 		Enum.TextXAlignment.Left
-	coinsLabel = label(panel, "Coins", "💰 0 코인", UDim2.fromScale(0.5, 0.025), UDim2.fromScale(0.36, 0.055), WHITE)
+	coinsLabel = label(panel, "Coins", "0 코인", UDim2.fromScale(0.5, 0.035), UDim2.fromScale(0.36, 0.05), WHITE)
 	coinsLabel.TextXAlignment = Enum.TextXAlignment.Right
-	local close = button(panel, "Close", "X", UDim2.fromScale(0.9, 0.015), UDim2.fromScale(0.08, 0.07), Config.UI.Plum)
-	close.Text = "✕"
+	local close = button(panel, "Close", "", UDim2.fromScale(0.88, 0.025), UDim2.fromScale(0.07, 0.07), Config.UI.Plum)
+	UIKit.Aspect(close, 1)
+	UIKit.SetStyle(close, "Danger")
+	UIKit.CloseIcon(close)
 	close.Activated:Connect(function()
 		SigGachaUI.Close()
 	end)
@@ -373,7 +359,7 @@ local function build()
 	roll1Button = button(
 		panel,
 		"Roll1",
-		("1회 뽑기 (🎟1장 또는 %d코인)"):format(Gacha.SingleCost),
+		("1회 뽑기 (1장 또는 %d코인)"):format(Gacha.SingleCost),
 		UDim2.fromScale(0.03, 0.24),
 		UDim2.fromScale(0.45, 0.08),
 		Color3.fromRGB(70, 110, 220)
@@ -381,22 +367,12 @@ local function build()
 	roll10Button = button(
 		panel,
 		"Roll10",
-		("10회 뽑기 (🎟10장 또는 %d코인)"):format(Gacha.TenCost),
+		("10회 뽑기 (10장 또는 %d코인)"):format(Gacha.TenCost),
 		UDim2.fromScale(0.52, 0.24),
 		UDim2.fromScale(0.45, 0.08),
 		Color3.fromRGB(200, 70, 170)
 	)
-	do
-		local g = roll10Button:FindFirstChildOfClass("UIGradient")
-		if g then
-			g.Color = ColorSequence.new(Config.UI.Gold, Config.UI.GoldDeep)
-		end
-		roll10Button.TextColor3 = Config.UI.DeepPurple
-		local st = roll10Button:FindFirstChildOfClass("UIStroke")
-		if st then
-			st.Color = Color3.fromRGB(255, 240, 200)
-		end
-	end
+	UIKit.SetStyle(roll10Button, "Gold")
 	roll1Button.Activated:Connect(function()
 		SigGachaUI.Request("Roll1", nil)
 	end)
@@ -567,7 +543,7 @@ function SigGachaUI.Init()
 				if snap then
 					snap.Coins = value
 				end
-				coinsLabel.Text = ("💰 %s 코인 · 🎟 %d장"):format(UIKit.Comma(value), if snap then snap.Tickets else 0)
+				coinsLabel.Text = ("%s 코인 · %d장"):format(UIKit.Comma(value), if snap then snap.Tickets else 0)
 			end)
 		end
 	end)

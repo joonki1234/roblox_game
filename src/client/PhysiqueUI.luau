@@ -101,7 +101,8 @@ end
 
 local function build()
 	gui = UIKit.Screen("PhysiqueUI", 65, true)
-	modal = UIKit.Modal(gui, { Name = "Physique", Title = "피지컬 강화", Size = UDim2.fromScale(0.6, 0.66), Aspect = 1.6 })
+	-- 오른쪽에 띄워 가운데 로비 아바타가 보이게 한다 (강화하면 바로 옆에서 커지는 모습이 보인다)
+	modal = UIKit.Modal(gui, { Name = "Physique", Title = "피지컬 강화", Size = UDim2.fromScale(0.46, 0.66), Aspect = 1.45, Pos = UDim2.fromScale(0.985, 0.55), Anchor = Vector2.new(1, 0.5), Dim = 0.88 })
 	local body = modal.Body
 
 	for i, lineId in PH.LineOrder do

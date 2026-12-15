@@ -342,7 +342,7 @@ local function buildControlRoom(folder: Folder)
 			title.Font = Enum.Font.GothamBold
 			title.TextScaled = true
 			title.TextColor3 = Color3.fromRGB(255, 255, 255)
-			title.Text = if m == 1 then "후원 집계" else "● ON AIR"
+			title.Text = if m == 1 then "후원 집계" else "ON AIR"
 			title.Parent = screen
 			-- 간단한 막대 그래프
 			for b = 1, 6 do

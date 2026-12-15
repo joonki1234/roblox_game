@@ -6,6 +6,10 @@
 --  - 시그: 등급별 댄스 곡으로 크로스페이드, 끝나면 기본 BGM으로 부드럽게 복귀
 -- 볼륨은 믹서 값(Bgm/Sig/Duck) 3개를 Tween해서 계산한다: 실제 볼륨 = 트랙 볼륨 x Master x 믹서 x 덕킹
 -- SoundId가 빈 문자열이면 그 사운드는 건너뛴다.
+-- 재생 보장:
+--  - 곡마다 Fallback(SoundId)을 두고, LoadTimeout 초 안에 불러와지지 않으면 경고 후 Fallback으로 바꿔 다시 튼다.
+--  - 워치독이 3초마다 "지금 나와야 하는 곡"(로비 BGM / 스튜디오 BGM / 시그 곡)이 멈춰 있으면 다시 재생한다.
+--  - 로딩 화면 동안 로비 BGM을 먼저 틀어 첫 화면부터 음악이 나온다.
 
 local SoundService = game:GetService("SoundService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,7 +21,9 @@ local StudioSoundController = {}
 
 local Audio = Config.Audio
 
-type TrackSpec = { SoundId: string, Title: string, Volume: number, StartTime: number? }
+type TrackSpec = { SoundId: string, Title: string, Volume: number, StartTime: number?, Fallback: string? }
+
+local LOAD_TIMEOUT = 7
 
 local started = false
 local folder: Folder
@@ -34,6 +40,8 @@ local duckToken = 0
 local sigToken = 0
 local lastHornAt = -math.huge
 
+local sigActive = false
+
 local function apply()
 	local master = Audio.MasterVolume
 	bgm.Volume = Audio.Bgm.Volume * master * mixBgm.Value * mixDuck.Value
@@ -41,8 +49,28 @@ local function apply()
 	local lobby = lobbySound
 	local lobbyMix = mixLobby
 	if lobby and lobbyMix then
-		lobby.Volume = (Config.Assets.SoundVolumes.LobbyBgm or 0.25) * master * lobbyMix.Value
+		lobby.Volume = Audio.LobbyBgm.Volume * master * lobbyMix.Value * mixDuck.Value
 	end
+end
+
+-- 곡이 LOAD_TIMEOUT 초 안에 안 불러와지면 Fallback으로 바꾼다 (재생 중이었다면 이어서 튼다)
+local function guardLoad(sound: Sound, fallback: string?, title: string)
+	local id = sound.SoundId
+	task.delay(LOAD_TIMEOUT, function()
+		if sound.Parent == nil or sound.SoundId ~= id or sound.IsLoaded then
+			return
+		end
+		if fallback and fallback ~= "" and fallback ~= id then
+			warn(("[StudioSoundController] '%s'(%s)를 불러오지 못해 대체 곡(%s)으로 바꿉니다."):format(title, id, fallback))
+			local wasPlaying = sound.Playing
+			sound.SoundId = fallback
+			if wasPlaying then
+				sound:Play()
+			end
+		else
+			warn(("[StudioSoundController] '%s'(%s)를 불러오지 못했습니다. Config.Audio의 SoundId를 확인하세요."):format(title, id))
+		end
+	end)
 end
 
 local function newMix(name: string, value: number): NumberValue
@@ -77,6 +105,7 @@ local function playOneShot(track: TrackSpec)
 	end
 	local sound = newSound("OneShot", track.SoundId, false)
 	sound.Volume = track.Volume * Audio.MasterVolume
+	guardLoad(sound, track.Fallback, track.Title)
 	sound.Ended:Once(function()
 		sound:Destroy()
 	end)
@@ -103,19 +132,40 @@ function StudioSoundController.Init()
 	folder.Parent = SoundService
 
 	bgm = newSound("StudioBGM", Audio.Bgm.SoundId, true)
+	guardLoad(bgm, Audio.Bgm.Fallback, Audio.Bgm.Title)
 	sigSound = newSound("SigMusic", "", true)
 	mixBgm = newMix("MixBgm", 1)
 	mixSig = newMix("MixSig", 0)
 	mixDuck = newMix("MixDuck", 1)
-	local lobbyId = Config.Assets.Sounds.LobbyBgm
-	if typeof(lobbyId) == "string" and lobbyId ~= "" then
+	local lobbyId = Audio.LobbyBgm.SoundId
+	if lobbyId ~= "" then
 		lobbySound = newSound("LobbyBGM", lobbyId, true)
+		guardLoad(lobbySound :: Sound, Audio.LobbyBgm.Fallback, Audio.LobbyBgm.Title)
 		mixLobby = newMix("MixLobby", 0)
 	end
 	apply()
 	if Audio.Bgm.SoundId ~= "" then
 		bgm:Play()
 	end
+
+	-- 워치독: 나와야 하는 곡이 멈춰 있으면 다시 튼다 (로딩 지연·재생 실패 복구)
+	task.spawn(function()
+		while true do
+			task.wait(3)
+			local lobby = lobbySound
+			if lobbyMode and not sigActive then
+				if lobby and not lobby.IsPlaying then
+					lobby:Play()
+				end
+			elseif not sigActive then
+				if Audio.Bgm.SoundId ~= "" and not bgm.IsPlaying then
+					bgm:Play()
+				end
+			elseif sigSound.SoundId ~= "" and not sigSound.IsPlaying then
+				sigSound:Play()
+			end
+		end
+	end)
 end
 
 -- 로비 화면: 스튜디오 클럽 BGM을 내리고 로비 BGM으로 크로스페이드 (방송 입장 시 반대로)
@@ -226,8 +276,10 @@ function StudioSoundController.StartSigMusic(grade: string)
 		return
 	end
 	sigTrackVolume = track.Volume
+	sigActive = true
 	sigSound:Stop()
 	sigSound.SoundId = track.SoundId
+	guardLoad(sigSound, track.Fallback, track.Title)
 	sigSound.TimePosition = track.StartTime or 0
 	mixSig.Value = 0
 	sigSound:Play()
@@ -237,6 +289,7 @@ end
 
 -- 시그 끝: 시그 곡을 줄이고 기본 BGM으로 복귀
 function StudioSoundController.StopSigMusic()
+	sigActive = false
 	sigToken += 1
 	local token = sigToken
 	tweenTo(mixBgm, if lobbyMode then 0 else 1, Audio.SigFadeOut)

@@ -120,8 +120,8 @@ local function playIdle()
 	end
 end
 
--- 몸 파트(악세서리 제외) 경계 -> 카메라 중심·거리, 받침대 높이
-local function fitCamera(model: Model): number
+-- 몸 파트(악세서리 제외) 경계 상자
+local function bodyBounds(model: Model): (Vector3, Vector3)
 	local minV = Vector3.new(math.huge, math.huge, math.huge)
 	local maxV = Vector3.new(-math.huge, -math.huge, -math.huge)
 	local found = false
@@ -138,52 +138,138 @@ local function fitCamera(model: Model): number
 		minV = cf.Position - size / 2
 		maxV = cf.Position + size / 2
 	end
-	local height = (maxV.Y - minV.Y) + 0.6 -- 머리 장식·받침대 여유
+	return minV, maxV
+end
+
+-- 피지컬 등급 (Config.Physique.Grades) 인덱스·정보
+local function physiqueGrade(): (number, any)
+	local total = player:GetAttribute(PH.LevelAttribute)
+	local n = if typeof(total) == "number" then total else 0
+	local idx = 1
+	for i, g in PH.Grades do
+		if n >= g.Min then
+			idx = i
+		end
+	end
+	return idx, PH.Grades[idx]
+end
+
+-- 쇼케이스 연출 배율: 총 단계 / 최대 총 단계 만큼 라인별 최대 배율로 (실제 캐릭터 스케일과 무관한 화면 연출)
+local function presentScale(): number
+	local line = player:GetAttribute(PH.LineAttribute)
+	local maxScale = (PH.Showcase.MaxPresentScale :: any)[if typeof(line) == "string" then line else "Male"] or 1.1
+	local total = player:GetAttribute(PH.LevelAttribute)
+	local n = if typeof(total) == "number" then total else 0
+	local maxTotal = 0
+	for _, spec in PH.Lines do
+		maxTotal = math.max(maxTotal, #spec.Tracks * PH.MaxLevel)
+	end
+	local t = if maxTotal > 0 then math.clamp(n / maxTotal, 0, 1) else 0
+	return 1 + (maxScale - 1) * t
+end
+
+-- 기준 키(강화 전 키 x 최대 배율)에 카메라를 고정한다 -> 강화로 커지면 화면에서 바로 커져 보인다
+local baseHeight = 5.2
+local function fitCamera(model: Model)
+	local minV, maxV = bodyBounds(model)
 	local width = maxV.X - minV.X
-	frameCenter = Vector3.new(0, (minV.Y + maxV.Y) / 2 - 0.1, 0)
+	local maxPresent = 1.18
+	for _, v in PH.Showcase.MaxPresentScale :: any do
+		maxPresent = math.max(maxPresent, v)
+	end
+	local refHeight = baseHeight * maxPresent + 0.8 -- 머리 장식·받침대 여유
+	frameCenter = Vector3.new(0, refHeight / 2 - 0.25, 0)
 	local halfFov = math.rad(vpCamera.FieldOfView / 2)
 	local abs = viewport.AbsoluteSize
 	local aspect = if abs.Y > 0 then abs.X / abs.Y else 0.6
-	local byHeight = (height / 2) * 1.12 / math.tan(halfFov)
-	local byWidth = (width / 2) * 1.6 / (math.tan(halfFov) * math.max(0.3, aspect))
+	local byHeight = (refHeight / 2) * 1.1 / math.tan(halfFov)
+	local byWidth = (math.max(width, baseHeight * 0.45) / 2) * 1.6 / (math.tan(halfFov) * math.max(0.3, aspect))
 	frameDistance = math.max(byHeight, byWidth, 6)
-	return minV.Y
 end
 
-local function buildPedestal(footY: number)
+-- 받침대 + 등급 색 오라 (네온 링 디스크, 회전하는 빛 구슬 링). 쇼케이스를 다시 만들 때마다 새로 만든다.
+local auraRings: { { Model: Model, Speed: number, Height: number } } = {}
+local function buildPedestal()
 	local old = pedestal
 	if old then
 		old:Destroy()
 	end
+	table.clear(auraRings)
+	local gradeIndex, grade = physiqueGrade()
+	local color: Color3 = grade.Color or UI.NeonPurple
 	local m = Instance.new("Model")
 	m.Name = "Pedestal"
-	local base = Instance.new("Part")
-	base.Shape = Enum.PartType.Cylinder
-	base.Anchored = true
-	base.Size = Vector3.new(0.5, 5.2, 5.2)
-	base.CFrame = CFrame.new(0, footY - 0.25, 0) * CFrame.Angles(0, 0, math.rad(90))
-	base.Color = UI.Plum
-	base.Material = Enum.Material.SmoothPlastic
-	base.Parent = m
-	local ring = Instance.new("Part")
-	ring.Shape = Enum.PartType.Cylinder
-	ring.Anchored = true
-	ring.Size = Vector3.new(0.12, 5.6, 5.6)
-	ring.CFrame = CFrame.new(0, footY - 0.42, 0) * CFrame.Angles(0, 0, math.rad(90))
-	ring.Color = UI.NeonPurple
-	ring.Material = Enum.Material.Neon
-	ring.Parent = m
-	local top = Instance.new("Part")
-	top.Shape = Enum.PartType.Cylinder
-	top.Anchored = true
-	top.Size = Vector3.new(0.04, 4.4, 4.4)
-	top.CFrame = CFrame.new(0, footY + 0.01, 0) * CFrame.Angles(0, 0, math.rad(90))
-	top.Color = UI.Gold
-	top.Material = Enum.Material.Neon
-	top.Transparency = 0.55
-	top.Parent = m
+	local function disc(name: string, height: number, diameter: number, y: number, c: Color3, material: Enum.Material, transparency: number)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Shape = Enum.PartType.Cylinder
+		p.Anchored = true
+		p.CastShadow = false
+		p.Size = Vector3.new(height, diameter, diameter)
+		p.CFrame = CFrame.new(0, y, 0) * CFrame.Angles(0, 0, math.rad(90))
+		p.Color = c
+		p.Material = material
+		p.Transparency = transparency
+		p.Parent = m
+	end
+	disc("Base", 0.5, 5.2, -0.25, UI.Plum, Enum.Material.SmoothPlastic, 0)
+	disc("Ring", 0.12, 5.6, -0.42, UI.NeonPurple, Enum.Material.Neon, 0)
+	disc("Top", 0.04, 4.4, 0.01, UI.Gold, Enum.Material.Neon, 0.55)
+	-- 등급 오라: 받침대 위 등급 색 원판 (등급이 오를수록 진하고 넓다)
+	disc("GradeGlow", 0.03, 3.4 + gradeIndex * 0.35, 0.03, color, Enum.Material.Neon, math.clamp(0.85 - gradeIndex * 0.12, 0.25, 0.85))
+
+	-- 회전 빛 구슬 링: 등급별 개수 (Config.Physique.Showcase.RingCountByGrade)
+	local ringCount = PH.Showcase.RingCountByGrade[gradeIndex] or 0
+	local height = baseHeight * presentScale()
+	for r = 1, ringCount do
+		local ring = Instance.new("Model")
+		ring.Name = "AuraRing" .. r
+		local y = height * (0.18 + 0.3 * (r - 1))
+		local radius = 2.1 + 0.15 * r
+		local orbs = 7
+		local center = Instance.new("Part")
+		center.Name = "Center"
+		center.Anchored = true
+		center.Transparency = 1
+		center.Size = Vector3.new(0.1, 0.1, 0.1)
+		center.CFrame = CFrame.new(0, y, 0)
+		center.Parent = ring
+		ring.PrimaryPart = center
+		for k = 1, orbs do
+			local a = (k / orbs) * math.pi * 2
+			local orb = Instance.new("Part")
+			orb.Name = "Orb"
+			orb.Shape = Enum.PartType.Ball
+			orb.Anchored = true
+			orb.CastShadow = false
+			orb.Material = Enum.Material.Neon
+			orb.Color = if k % 2 == 0 then UI.Gold else color
+			local size = if k % 2 == 0 then 0.22 else 0.32
+			orb.Size = Vector3.new(size, size, size)
+			orb.CFrame = CFrame.new(math.cos(a) * radius, y, math.sin(a) * radius)
+			orb.Parent = ring
+		end
+		ring.Parent = m
+		table.insert(auraRings, { Model = ring, Speed = (if r % 2 == 0 then -1 else 1) * (0.9 + r * 0.25), Height = y })
+	end
 	m.Parent = world
 	pedestal = m
+end
+
+-- 화면(2D) 뒤쪽 빛 번짐: 등급 색, 단계가 오를수록 크고 진하다
+local auraGlow: GuiObject? = nil
+local function refreshAuraGlow()
+	local glow = auraGlow
+	if not glow then
+		return
+	end
+	local gradeIndex, grade = physiqueGrade()
+	local size = 0.55 + gradeIndex * 0.09
+	glow.Size = UDim2.fromScale(size * 1.4, size)
+	if glow:IsA("ImageLabel") then
+		glow.ImageColor3 = grade.Color or UI.NeonPurple
+		glow.ImageTransparency = math.clamp(0.78 - gradeIndex * 0.1, 0.25, 0.85)
+	end
 end
 
 local function waitForBody(character: Model)
@@ -199,7 +285,27 @@ local function waitForBody(character: Model)
 	task.wait(0.5) -- 악세서리·스케일 적용 여유
 end
 
-local function rebuildShowcase()
+-- 피지컬 강화 직후 연출 (빛 번쩍 + 반짝이 + 카메라 펀치 + 팝업)
+local cameraPunch = 0
+local upgradeFlash: Frame? = nil
+local function playUpgradeFx()
+	local _, grade = physiqueGrade()
+	local color: Color3 = grade.Color or UI.Gold
+	cameraPunch = 1
+	local flash = upgradeFlash
+	if flash then
+		flash.BackgroundColor3 = color:Lerp(Color3.new(1, 1, 1), 0.5)
+		flash.BackgroundTransparency = 0.35
+		TweenService:Create(flash, TweenInfo.new(PH.Showcase.UpgradeFlashSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 1 }):Play()
+		local stage = flash.Parent
+		if stage and stage:IsA("GuiObject") then
+			UIKit.Burst(stage, "Sparkle", 26, Vector2.new(0.5, 0.45), { UI.Gold, color, Color3.new(1, 1, 1) })
+		end
+	end
+	UIKit.PlaySound("Magic")
+end
+
+local function rebuildShowcase(withFx: boolean?)
 	rebuildToken += 1
 	local token = rebuildToken
 	task.spawn(function()
@@ -208,15 +314,23 @@ local function rebuildShowcase()
 		if token ~= rebuildToken then
 			return
 		end
-		local old = showcaseModel
-		if old then
-			old:Destroy()
+		local model: Model? = nil
+		local animator: Animator? = nil
+		-- 1순위: 서버가 만든 깨끗한 R15 모델 (LobbyAvatarService)
+		local stamp = player:GetAttribute(PH.StampAttribute)
+		local fromServer = CharacterClone.FromServer(PH.LobbyAvatarFolder, player.UserId, PH.StampAttribute, if typeof(stamp) == "number" then stamp else 0, 6)
+		if fromServer then
+			model = fromServer
+			animator = CharacterClone.PrepareAnimated(fromServer, SHOWCASE_PIVOT)
 		end
-		showcaseModel = nil
-		showcaseAnimator = nil
-		currentTrack = nil
-		local model, animator = CharacterClone.Animated(character, SHOWCASE_PIVOT)
-		-- 몸 파트가 거의 없으면(머리 장식만 뜨는 경우) 아바타 정보로 새 모델을 만든다
+		-- 2순위: 지금 캐릭터 복제
+		if not model or CharacterClone.VisibleBodyParts(model) < 3 then
+			if model then
+				model:Destroy()
+			end
+			model, animator = CharacterClone.Animated(character, SHOWCASE_PIVOT)
+		end
+		-- 3순위: 아바타 정보로 새 R15 모델
 		if not model or CharacterClone.VisibleBodyParts(model) < 3 then
 			local fresh = CharacterClone.FromUserId(player.UserId, character)
 			if fresh then
@@ -233,12 +347,35 @@ local function rebuildShowcase()
 			end
 			return
 		end
-		model.Parent = world
-		showcaseModel = model
+		local built = model :: Model
+		local old = showcaseModel
+		if old then
+			old:Destroy()
+		end
+		currentTrack = nil
+		-- 강화 전 키(기준)를 기록하고, 연출 배율만큼 전체 확대한 뒤 발을 받침대(y=0)에 맞춘다
+		local minV, maxV = bodyBounds(built)
+		local scale = presentScale()
+		baseHeight = math.clamp(maxV.Y - minV.Y, 3.5, 7.5)
+		if math.abs(scale - 1) > 0.001 then
+			pcall(function()
+				built:ScaleTo(built:GetScale() * scale)
+			end)
+		end
+		local footMin = bodyBounds(built)
+		built:PivotTo(built:GetPivot() - Vector3.new(0, footMin.Y, 0))
+		CharacterClone.Normalize(built)
+		built.Parent = world
+		showcaseModel = built
 		showcaseAnimator = animator
-		buildPedestal(fitCamera(model))
+		fitCamera(built)
+		buildPedestal()
+		refreshAuraGlow()
 		previewing = false
 		playIdle()
+		if withFx and root.Visible then
+			playUpgradeFx()
+		end
 	end)
 end
 
@@ -589,12 +726,12 @@ local function renderCosmetics(snapshot: any)
 					cosmeticMessage.Text = tostring(result.Message or "")
 					renderCosmetics(result)
 					if result.Ok then
-						task.delay(0.4, rebuildShowcase)
+						task.delay(1.2, rebuildShowcase)
 					end
 				end
 			end)
 		else
-			UIKit.Label(row, { Text = "🔒", Pos = UDim2.fromScale(0.75, 0.2), Size = UDim2.fromScale(0.22, 0.6), Color = UI.SubText })
+			UIKit.Label(row, { Text = "잠김", Pos = UDim2.fromScale(0.75, 0.2), Size = UDim2.fromScale(0.22, 0.6), Color = UI.SubText })
 		end
 	end
 end
@@ -720,6 +857,17 @@ local function build()
 		TweenService:Create(cone, TweenInfo.new(2.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Rotation = if i == 1 then 4 else -4 }):Play()
 	end
 
+	-- 피지컬 등급 색 빛 번짐 (아바타 뒤, 단계가 오를수록 크고 진하다)
+	local glow = UIKit.Image(stage, { Name = "PhysiqueAura", Image = "LogoGlow", Pos = UDim2.fromScale(0.5, 0.5), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.8, 0.6), Transparency = 0.7, Scale = Enum.ScaleType.Fit, Color = UI.NeonPurple, Fallback = { UI.Plum } })
+	if glow:IsA("Frame") then
+		glow.BackgroundTransparency = 1
+	end
+	auraGlow = glow
+	local glowScale = Instance.new("UIScale")
+	glowScale.Parent = glow
+	TweenService:Create(glowScale, TweenInfo.new(1.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Scale = 1.12 }):Play()
+	refreshAuraGlow()
+
 	viewport = Instance.new("ViewportFrame")
 	viewport.Name = "Avatar"
 	viewport.BackgroundTransparency = 1
@@ -740,6 +888,16 @@ local function build()
 	popupLayer.BackgroundTransparency = 1
 	popupLayer.Size = UDim2.fromScale(1, 1)
 	popupLayer.Parent = stage
+
+	local flash = Instance.new("Frame")
+	flash.Name = "UpgradeFlash"
+	flash.BorderSizePixel = 0
+	flash.BackgroundColor3 = Color3.new(1, 1, 1)
+	flash.BackgroundTransparency = 1
+	flash.Size = UDim2.fromScale(1, 0.88)
+	flash.Parent = stage
+	UIKit.Corner(flash, 0.08)
+	upgradeFlash = flash
 
 	local tagFrame = Instance.new("Frame")
 	tagFrame.AnchorPoint = Vector2.new(0.5, 0)
@@ -830,7 +988,7 @@ function LobbyUI.Init()
 		renderCosmetics(ClientState.Item("Get", nil))
 	end)
 	ClientState.Register("RebuildShowcase", function()
-		task.delay(0.6, rebuildShowcase)
+		task.delay(1.2, rebuildShowcase)
 	end)
 
 	player.CharacterAdded:Connect(function()
@@ -842,7 +1000,8 @@ function LobbyUI.Init()
 	-- 피지컬 강화로 바디 스케일이 바뀌면 복제본을 새로 만든다 (서버 스케일이 복제될 시간을 조금 준다)
 	player:GetAttributeChangedSignal(PH.StampAttribute):Connect(function()
 		refreshChips()
-		task.delay(0.7, rebuildShowcase)
+		refreshAuraGlow()
+		rebuildShowcase(true)
 	end)
 	player:GetAttributeChangedSignal(Gacha.EquippedIdAttribute):Connect(refreshSigCard)
 	player:GetAttributeChangedSignal(Gacha.TicketAttribute):Connect(refreshChips)
@@ -879,9 +1038,18 @@ function LobbyUI.Init()
 			return
 		end
 		orbit += dt * 0.35
+		cameraPunch = math.max(0, cameraPunch - dt * 1.6)
 		local angle = math.sin(orbit) * math.rad(25)
-		local pos = frameCenter + Vector3.new(math.sin(angle) * frameDistance, 0.6, math.cos(angle) * frameDistance)
+		local distance = frameDistance * (1 - 0.14 * math.sin(cameraPunch * math.pi))
+		local pos = frameCenter + Vector3.new(math.sin(angle) * distance, 0.6, math.cos(angle) * distance)
 		vpCamera.CFrame = CFrame.lookAt(pos, frameCenter)
+		-- 오라 링 회전 + 위아래 출렁임
+		for i, ring in auraRings do
+			if ring.Model.Parent then
+				local spin = os.clock() * ring.Speed
+				ring.Model:PivotTo(CFrame.new(0, ring.Height + math.sin(os.clock() * 1.7 + i) * 0.12, 0) * CFrame.Angles(0, spin, 0))
+			end
+		end
 	end)
 end
 

@@ -141,7 +141,7 @@ local function refreshPlate(plate: Plate)
 		color = NP.EmptyColor
 	elseif plate.Info.Kind == "Throne" then
 		title = NP.ThroneTitle
-		nameText = "👑 " .. owner.DisplayName
+		nameText = owner.DisplayName
 		color = NP.ThroneColor
 	else
 		local tier = owner:GetAttribute("Tier")

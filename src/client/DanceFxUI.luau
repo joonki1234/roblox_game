@@ -14,6 +14,7 @@ local CollectionService = game:GetService("CollectionService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
+local UIKit = require(script.Parent:WaitForChild("UIKit"))
 
 local DanceFxUI = {}
 
@@ -112,7 +113,7 @@ end
 local function showLevelBanner(level: number)
 	bannerToken += 1
 	local token = bannerToken
-	levelBanner.Text = ("🎉 댄스 Lv.%d 달성! 🎉\n시청자 후원 배율 +%d%%"):format(
+	levelBanner.Text = ("댄스 Lv.%d 달성! \n시청자 후원 배율 +%d%%"):format(
 		level,
 		math.floor((level - 1) * Dance.DonationBonusPerLevel * 100 + 0.5)
 	)
@@ -157,14 +158,14 @@ local function onDanceFx(raw: any)
 			spawnPopup(player, ("+%s 텐션"):format(tensionText), Popup.TensionColor, false, 0.18)
 		end
 		if raw.ComboUp == true and combo >= 2 then
-			spawnPopup(player, ("🔥 콤보 x%d"):format(combo), Popup.ComboColor, true, 0.34)
+			spawnPopup(player, ("콤보 x%d"):format(combo), Popup.ComboColor, true, 0.34)
 		end
 	elseif kind == "Reaction" then
 		local exp = tonumber(raw.Exp) or 0
 		spawnPopup(player, ("+%d 리액션 보너스!"):format(exp), Popup.ReactionColor, true, 0)
 	elseif kind == "LevelUp" then
 		local level = tonumber(raw.Level) or 1
-		spawnPopup(player, ("⬆ LEVEL UP! Lv.%d"):format(level), Popup.LevelUpColor, true, 0)
+		spawnPopup(player, ("LEVEL UP! Lv.%d"):format(level), Popup.LevelUpColor, true, 0)
 		if player == localPlayer then
 			showLevelBanner(level)
 		end
@@ -293,8 +294,15 @@ local function buildHud()
 	box.BackgroundColor3 = Color3.fromRGB(18, 12, 28)
 	box.BackgroundTransparency = 0.15
 	box.Parent = hudGui
-	corner(box, 0.2)
-	stroke(box, Color3.fromRGB(120, 255, 170), 1.5)
+	-- 퍼플·골드 장식 프레임 (이미지가 없으면 단색 + 민트 테두리)
+	local ornate, fill = UIKit.Ornate(box, { MaxScale = 0.3, FillTransparency = 0.12 })
+	if ornate and fill then
+		box.BackgroundTransparency = 1
+		UIKit.Gradient(fill, { Config.UI.Plum, Config.UI.DeepPurple }, 90)
+	else
+		corner(box, 0.2)
+		stroke(box, Color3.fromRGB(120, 255, 170), 1.5)
+	end
 	local ratio = Instance.new("UISizeConstraint")
 	ratio.MinSize = Vector2.new(150, 44)
 	ratio.Parent = box
@@ -307,7 +315,7 @@ local function buildHud()
 	levelLabel.TextScaled = true
 	levelLabel.TextXAlignment = Enum.TextXAlignment.Left
 	levelLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
-	levelLabel.Text = "🕺 댄스 Lv.1"
+	levelLabel.Text = "댄스 Lv.1"
 	levelLabel.Parent = box
 
 	local bar = Instance.new("Frame")
@@ -357,7 +365,7 @@ local function refreshHud()
 	local lv = if typeof(level) == "number" then level else 1
 	local e = if typeof(exp) == "number" then exp else 0
 	local n = if typeof(nextExp) == "number" then nextExp else 0
-	levelLabel.Text = ("🕺 댄스 Lv.%d"):format(lv)
+	levelLabel.Text = ("댄스 Lv.%d"):format(lv)
 	if n <= 0 then
 		expFill.Size = UDim2.fromScale(1, 1)
 		expLabel.Text = "MAX"

@@ -229,7 +229,7 @@ local function refreshThroneBillboard()
 	local current = record.Owner
 	if current then
 		local tier = current:GetAttribute("Tier")
-		nameLabel.Text = "👑 " .. current.DisplayName
+		nameLabel.Text = current.DisplayName
 		tierLabel.Text = ("직급: %s"):format(if typeof(tier) == "string" then tier else "-")
 		balloonLabel.Text = ("별풍선 %d개"):format(EconomyService.GetBalloons(current))
 	else

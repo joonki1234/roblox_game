@@ -5,9 +5,12 @@
 --      복제 직후 몸 파트의 LocalTransparencyModifier(카메라가 가까울 때 숨김)를 0으로 되돌리고 루트 파트만 숨긴다.
 --  - VisibleBodyParts: 복제본에 실제로 보이는 몸 파트 수 (머리 장식만 떠 보이는 불완전 복제 판별용)
 --  - FromUserId: 복제가 불완전할 때 아바타 정보(HumanoidDescription)로 새 R15 모델을 만든다 (실패 시 nil)
+--  - FromServer: 서버(LobbyAvatarService)가 만든 깨끗한 R15 쇼케이스 모델 복제 (가장 먼저 시도)
+--  - Normalize: 모든 몸 파트 Transparency/LocalTransparencyModifier = 0, 얼굴 Decal 보이기, 루트만 숨김
 --  - Mirror: 3분할 멀티캠용. 모든 파트를 고정하고 매 프레임 실제 캐릭터 파트 CFrame을 그대로 복사한다.
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CharacterClone = {}
 
@@ -57,6 +60,51 @@ local function cloneModel(character: Model): Model?
 	return model
 end
 
+-- 투명도 정상화: 몸 파트·얼굴은 항상 보이게, 악세서리는 로컬 숨김만 풀고 원래 값 유지, 루트만 숨긴다
+function CharacterClone.Normalize(model: Model)
+	local root = model:FindFirstChild("HumanoidRootPart")
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.LocalTransparencyModifier = 0
+			if d == root then
+				d.Transparency = 1
+			elseif d.Parent == model then
+				d.Transparency = 0
+			end
+		elseif d:IsA("Decal") and d.Name == "face" then
+			d.Transparency = 0
+		end
+	end
+end
+
+-- 서버가 만든 쇼케이스 모델 복제 (minStamp 이상인 최신 모델을 timeout 초까지 기다린다). 없으면 nil
+function CharacterClone.FromServer(folderName: string, userId: number, stampAttribute: string, minStamp: number, timeout: number): Model?
+	local folder = ReplicatedStorage:WaitForChild(folderName, timeout)
+	if not folder then
+		return nil
+	end
+	local name = "u_" .. tostring(userId)
+	local deadline = os.clock() + timeout
+	while true do
+		local m = folder:FindFirstChild(name)
+		if m and m:IsA("Model") then
+			local stamp = m:GetAttribute(stampAttribute)
+			if (typeof(stamp) == "number" and stamp >= minStamp) or os.clock() >= deadline then
+				local ok, copy = pcall(function()
+					return m:Clone()
+				end)
+				if ok and copy then
+					return copy :: Model
+				end
+				return nil
+			end
+		elseif os.clock() >= deadline then
+			return nil
+		end
+		task.wait(0.15)
+	end
+end
+
 -- 애니메이션용 복제본: 루트 고정, 나머지는 Motor6D로 움직인다. pivot 위치에 세운다.
 function CharacterClone.Animated(character: Model, pivot: CFrame): (Model?, Animator?)
 	local model = cloneModel(character)
@@ -69,12 +117,9 @@ function CharacterClone.Animated(character: Model, pivot: CFrame): (Model?, Anim
 			d.Anchored = d == root
 			d.CanCollide = false
 			d.CastShadow = false
-			d.LocalTransparencyModifier = 0
-			if d == root then
-				d.Transparency = 1
-			end
 		end
 	end
+	CharacterClone.Normalize(model)
 	if root and root:IsA("BasePart") then
 		model.PrimaryPart = root
 	end
@@ -137,11 +182,9 @@ function CharacterClone.PrepareAnimated(model: Model, pivot: CFrame): Animator?
 			d.Anchored = d == root
 			d.CanCollide = false
 			d.CastShadow = false
-			if d == root then
-				d.Transparency = 1
-			end
 		end
 	end
+	CharacterClone.Normalize(model)
 	if root and root:IsA("BasePart") then
 		model.PrimaryPart = root
 	end

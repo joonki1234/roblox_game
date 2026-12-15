@@ -327,7 +327,7 @@ local function onMicControl(player: Player, action: unknown, seatId: unknown)
 				player.DisplayName,
 				target.DisplayName,
 				record.Label,
-				if mute then "껐어요 🔇" else "켰어요 🎤"
+				if mute then "껐어요 " else "켰어요 "
 			)
 		)
 	elseif action == "MuteAll" or action == "UnmuteAll" then
@@ -348,7 +348,7 @@ local function onMicControl(player: Player, action: unknown, seatId: unknown)
 			end
 		end
 		notifyRemote:FireAllClients(
-			("%s 대표님이 멤버 마이크 %d개를 전체 %s"):format(player.DisplayName, count, if mute then "음소거했어요 🔇" else "해제했어요 🎤")
+			("%s 대표님이 멤버 마이크 %d개를 전체 %s"):format(player.DisplayName, count, if mute then "음소거했어요 " else "해제했어요 ")
 		)
 	end
 end

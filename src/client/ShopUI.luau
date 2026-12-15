@@ -41,11 +41,11 @@ end
 
 local function refreshHeader()
 	local coins, tickets = wallet()
-	walletLabel.Text = ("💰 %s 코인   🎟 뽑기권 %d장"):format(UIKit.Comma(coins), tickets)
+	walletLabel.Text = ("%s 코인   뽑기권 %d장"):format(UIKit.Comma(coins), tickets)
 	local host = ReplicatedStorage:GetAttribute(Config.Broadcast.Attributes.Host)
 	targetLabel.Text = if typeof(host) == "string" and host ~= ""
-		then ("🎤 선물 받을 무대 주인공: %s"):format(host)
-		else "🎤 지금 무대 주인공이 없어요 (시그 턴·대표석 착석 시 선물 가능)"
+		then ("선물 받을 무대 주인공: %s"):format(host)
+		else "지금 무대 주인공이 없어요 (시그 턴·대표석 착석 시 선물 가능)"
 end
 
 local function showTab(id: string)
@@ -144,7 +144,7 @@ local function playGiftFx(raw: any)
 		Size = UDim2.fromScale(if big then 0.24 else 0.16, if big then 0.24 else 0.16),
 	}):Play()
 	local banner = UIKit.Label(fxLayer, {
-		Text = ("🎁 %s님 → %s님  %s!"):format(tostring(raw.Sender or ""), tostring(raw.Target or ""), def.Name),
+		Text = ("%s님 > %s님  %s!"):format(tostring(raw.Sender or ""), tostring(raw.Target or ""), def.Name),
 		Pos = UDim2.fromScale(0.5, 0.6),
 		Anchor = Vector2.new(0.5, 0.5),
 		Size = UDim2.fromScale(0.5, 0.06),
@@ -185,7 +185,7 @@ local function build()
 	fxLayer.Size = UDim2.fromScale(1, 1)
 	fxLayer.Parent = gui
 
-	modal = UIKit.Modal(gui, { Name = "Shop", Title = "🛍 충전 / 교환 · 선물하기", Size = UDim2.fromScale(0.6, 0.66), Aspect = 1.65 })
+	modal = UIKit.Modal(gui, { Name = "Shop", Title = "충전 / 교환 · 선물하기", Size = UDim2.fromScale(0.6, 0.66), Aspect = 1.65 })
 	local body = modal.Body
 	walletLabel = UIKit.Label(body, { Text = "", Pos = UDim2.fromScale(0.5, 0), Size = UDim2.fromScale(0.5, 0.07), Align = Enum.TextXAlignment.Right, Color = UI.Gold })
 	local tabDefs = { { Id = "Exchange", Text = "충전 / 교환" }, { Id = "Gift", Text = "선물하기" } }

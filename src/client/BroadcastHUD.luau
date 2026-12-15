@@ -4,7 +4,7 @@
 --  왼쪽 위    : [로비로] + 카메라 버튼 AUTO / 와이드 / 왼쪽 / 오른쪽 / 무대 / 3분할 / 내 시점 (CameraDirector)
 --  왼쪽 아래  : 시그 카드 배너 (시그 이름·등급·별풍선 개수·퍼포머·기여도 배율, 등급 카드 아트 + 이퀄라이저)
 --  가운데 위  : LIVE 배지 · N회차 · 라운드 타이머 · 채널 배지 / 공연·대기 상태 배너
---  가운데 아래: 무대 주인공 태그 + [충전/교환] [선물하기] [좌석 · 역할] (참가 대기 중이면 "대기 N번"으로 표시, 대기 신청·취소는 좌석 창에서)
+--  가운데 아래: 무대 주인공 태그 + [충전/교환] [선물하기] [좌석 · 역할] (BJ(플레이어)에게는 [좌석 · 역할]만 보인다) (참가 대기 중이면 "대기 N번"으로 표시, 대기 신청·취소는 좌석 창에서)
 --  오른쪽     : 재화·시청자 수·큰손 후원 TOP("[N단] 닉네임님 N개") / 채팅(BroadcastChat) / 개인 순위표(순위|직급|닉네임|별풍선|기여도)
 --               순위표 직급 칸은 순위 슬롯별 고정 직급(TierTable.ByRank, 대표석 주인은 "대표")으로 표시한다
 --  테마: 럭셔리 퍼플(UIKit 스타일 버튼·패널). Roblox 기본 순위표는 init.client에서 숨긴다
@@ -44,6 +44,7 @@ local channelBadge: TextLabel
 local stateLabel: TextLabel
 local hostLabel: TextLabel
 local roleButton: TextButton
+local viewerOnlyButtons: { TextButton } = {} -- [충전/교환] [선물하기]: 시청자 전용 (BJ(플레이어)는 숨긴다)
 local coinsLabel: TextLabel
 local ticketsLabel: TextLabel
 local viewersLabel: TextLabel
@@ -82,17 +83,8 @@ local function decode(attr: string): any
 end
 
 local function panel(parent: Instance, name: string, pos: UDim2, size: UDim2, strokeColor: Color3?): Frame
-	local f = Instance.new("Frame")
-	f.Name = name
-	f.Position = pos
-	f.Size = size
-	f.BackgroundColor3 = Color3.new(1, 1, 1)
-	f.BackgroundTransparency = 0.18
-	f.Parent = parent
-	UIKit.Corner(f, 0, 10)
-	UIKit.Gradient(f, { UI.Panel, UI.PanelDark }, 90)
-	UIKit.Stroke(f, if strokeColor then strokeColor:Lerp(UI.Lavender, 0.5) else UI.Line, 1.5, 0.25)
-	return f
+	-- 보라 석재 + 금빛 장식 테두리 패널 (UIKit.Panel). 방송 화면을 가리지 않게 살짝 투명하다.
+	return UIKit.Panel(parent, { Name = name, Pos = pos, Size = size, Stroke = strokeColor, Dim = 0.18, Image = "", FrameScale = 0.22 })
 end
 
 -- ============================================================
@@ -144,7 +136,7 @@ local function buildTop()
 	live.Parent = bar
 	UIKit.Corner(live, 0.4)
 	UIKit.Gradient(live, { UI.Danger, UI.Plum }, 0)
-	UIKit.Label(live, { Text = "● LIVE", Pos = UDim2.fromScale(0.06, 0.14), Size = UDim2.fromScale(0.88, 0.72), Font = UI.FontAccent })
+	UIKit.Label(live, { Text = "LIVE", Pos = UDim2.fromScale(0.06, 0.14), Size = UDim2.fromScale(0.88, 0.72), Font = UI.FontAccent })
 	local liveScale = Instance.new("UIScale")
 	liveScale.Parent = live
 	TweenService:Create(liveScale, TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Scale = 1.06 }):Play()
@@ -172,7 +164,7 @@ local function refreshTop()
 	channelBadge.Text = spec.Label
 	channelBadge.TextColor3 = spec.Color:Lerp(UI.Lavender, 0.5)
 	local host = ReplicatedStorage:GetAttribute(BA.Host)
-	hostLabel.Text = if typeof(host) == "string" and host ~= "" then ("🎤  %s"):format(host) else "🎤  대기 중"
+	hostLabel.Text = if typeof(host) == "string" and host ~= "" then ("%s"):format(host) else "대기 중"
 end
 
 -- ============================================================
@@ -261,15 +253,15 @@ local function refreshSigCard()
 	if strokeObj then
 		strokeObj.Color = gradeColor
 	end
-	sigGrade.Text = ("★ %s 시그"):format(Gacha.GradeLabels[rarity] or rarity)
+	sigGrade.Text = ("%s 시그"):format(Gacha.GradeLabels[rarity] or rarity)
 	sigGrade.TextColor3 = gradeColor
 	sigName.Text = tostring(card.SigName)
 	local nameStroke = sigName:FindFirstChildOfClass("UIStroke")
 	if nameStroke then
 		nameStroke.Color = gradeColor:Lerp(Color3.new(0, 0, 0), 0.4)
 	end
-	sigBalloons.Text = ("🎈 별풍선 %s개"):format(UIKit.Comma(tonumber(card.Balloons) or 0))
-	sigPerformer.Text = ("💃 %s"):format(tostring(card.Performer or ""))
+	sigBalloons.Text = ("별풍선 %s개"):format(UIKit.Comma(tonumber(card.Balloons) or 0))
+	sigPerformer.Text = ("%s"):format(tostring(card.Performer or ""))
 	sigMultiplier.Text = ("기여도 x%.2g · +%s"):format(tonumber(card.Multiplier) or 1, UIKit.Comma(tonumber(card.Contribution) or 0))
 	sigCard.Visible = true
 	if not sigShown then
@@ -286,7 +278,22 @@ end
 -- 가운데 아래: 주인공 태그 + 방송 버튼
 -- ============================================================
 
+-- 버튼 3칸 배치: 시청자 = [충전/교환][선물하기][출연 신청], BJ(플레이어) = [좌석 · 역할] 하나만 가운데
+local BOTTOM_Y, BOTTOM_W, BOTTOM_GAP = 0.885, 0.118, 0.126
+local function layoutBottom()
+	local isPlayer = ClientState.GetRole() == "Player"
+	for _, b in viewerOnlyButtons do
+		b.Visible = not isPlayer
+	end
+	if roleButton then
+		roleButton.Position = if isPlayer
+			then UDim2.fromScale(0.5 - BOTTOM_W / 2, BOTTOM_Y)
+			else UDim2.fromScale(0.315 + 2 * BOTTOM_GAP, BOTTOM_Y)
+	end
+end
+
 local function refreshQueue()
+	layoutBottom()
 	local pos = player:GetAttribute(Config.Role.QueueAttribute)
 	local n = if typeof(pos) == "number" then pos else 0
 	if n > 0 then
@@ -313,12 +320,15 @@ local function buildBottom()
 		end },
 	}
 	for i, d in defs do
-		local b = UIKit.Button(root, { Text = d.Text, Pos = UDim2.fromScale(0.315 + (i - 1) * 0.126, 0.885), Size = UDim2.fromScale(0.118, 0.065), Style = d.Style, Icon = d.Icon })
+		local b = UIKit.Button(root, { Text = d.Text, Pos = UDim2.fromScale(0.315 + (i - 1) * BOTTOM_GAP, BOTTOM_Y), Size = UDim2.fromScale(BOTTOM_W, 0.065), Style = d.Style, Icon = d.Icon })
 		b.Activated:Connect(d.Action)
 		if i == 3 then
 			roleButton = b
+		else
+			table.insert(viewerOnlyButtons, b)
 		end
 	end
+	layoutBottom()
 end
 
 -- ============================================================
@@ -342,7 +352,7 @@ local function buildRight()
 	-- 큰손 후원 TOP + 시청자 수
 	local donors = panel(root, "Donors", UDim2.fromScale(x, 0.075), UDim2.fromScale(w, 0.185), UI.Gold)
 	UIKit.Label(donors, { Text = "이번 회차 큰손", Pos = UDim2.fromScale(0.04, 0.03), Size = UDim2.fromScale(0.55, 0.16), Align = Enum.TextXAlignment.Left, Font = UI.FontBlack, Color = UI.Gold })
-	viewersLabel = UIKit.Label(donors, { Text = "👁 0", Pos = UDim2.fromScale(0.55, 0.03), Size = UDim2.fromScale(0.41, 0.16), Align = Enum.TextXAlignment.Right, Color = UI.Lavender, Font = UI.FontBlack })
+	viewersLabel = UIKit.Label(donors, { Text = "0", Pos = UDim2.fromScale(0.55, 0.03), Size = UDim2.fromScale(0.41, 0.16), Align = Enum.TextXAlignment.Right, Color = UI.Lavender, Font = UI.FontBlack })
 	for i = 1, B.TopDonorCount do
 		local row = UIKit.Label(donors, { Text = "", Pos = UDim2.fromScale(0.04, 0.2 + (i - 1) * 0.158), Size = UDim2.fromScale(0.92, 0.145), Align = Enum.TextXAlignment.Left, Rich = true, Font = UI.Font })
 		table.insert(donorRows, row)
@@ -393,12 +403,12 @@ local function refreshWallet()
 	local t = player:GetAttribute(Gacha.TicketAttribute)
 	ticketsLabel.Text = tostring(if typeof(t) == "number" then t else 0)
 	local viewers = ReplicatedStorage:GetAttribute(BA.Viewers)
-	viewersLabel.Text = ("👁 %s"):format(UIKit.Comma(if typeof(viewers) == "number" then viewers else 0))
+	viewersLabel.Text = ("시청자 %s"):format(UIKit.Comma(if typeof(viewers) == "number" then viewers else 0))
 end
 
 local function refreshDonors()
 	local top = decode(BA.TopDonors)
-	local medals = { "🥇", "🥈", "🥉", "4", "5", "6", "7", "8" }
+	local medals = { "1", "2", "3", "4", "5", "6", "7", "8" }
 	for i, row in donorRows do
 		local entry = if typeof(top) == "table" then top[i] else nil
 		if typeof(entry) == "table" then

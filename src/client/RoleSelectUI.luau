@@ -121,7 +121,7 @@ local function refreshSeat(sb: SeatButton)
 		end
 		UIKit.SetStyle(sb.Button, if isThrone then "Gold" else "Ghost")
 	end
-	sb.NumLabel.Text = if isThrone then "👑 " .. slotTitle(0) else ("%02d  %s"):format(sb.Number, slotTitle(sb.Number))
+	sb.NumLabel.Text = if isThrone then slotTitle(0) else ("%02d  %s"):format(sb.Number, slotTitle(sb.Number))
 	sb.NumLabel.TextColor3 = if isThrone then UI.DeepPurple else UI.Gold
 	sb.NameLabel.TextColor3 = if isThrone then UI.DeepPurple else UI.Text
 	local mine = owner == player

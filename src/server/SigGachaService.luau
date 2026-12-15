@@ -170,7 +170,7 @@ local function roll(player: Player, state: PlayerData, count: number): any
 	if best and gradeRank(best.Rarity) >= gradeRank(Gacha.AnnounceGrade) then
 		local label = Gacha.GradeLabels[best.Rarity] or best.Rarity
 		notifyRemote:FireAllClients(
-			("🎉 %s님이 %s 시그 [%s] 획득!"):format(player.DisplayName, label, best.Name)
+			("%s님이 %s 시그 [%s] 획득!"):format(player.DisplayName, label, best.Name)
 		)
 	end
 

@@ -243,6 +243,103 @@ local function texture(parent: GuiObject, slot: string, transparency: number, co
 	end
 end
 
+-- ============================================================
+-- 럭셔리 장식 프레임 (Config.Assets.Images.OrnateFrame: 보라 석재 + 금빛 장식 테두리, 420x420 9-slice)
+-- 부모 크기에 맞춰 SliceScale을 자동 조절하고, 안쪽에 색 채움(Fill) 프레임을 둔다.
+-- 이미지 슬롯이 비어 있으면 nil (호출한 쪽이 그라데이션 Fallback을 쓴다).
+-- ============================================================
+
+local ORNATE_SLICE = Rect.new(96, 96, 324, 324) -- 장식 모서리 = 96px
+local ORNATE_BORDER = 40 -- 금빛 테두리 안쪽 끝 (px, 420 기준)
+
+local function ornateTint(style: string?): Color3
+	if style == "Gold" then
+		return Color3.fromRGB(255, 232, 186)
+	elseif style == "Danger" then
+		return Color3.fromRGB(255, 196, 222)
+	elseif style == "Ghost" then
+		return Color3.fromRGB(214, 204, 236)
+	end
+	return WHITE
+end
+
+function UIKit.Ornate(parent: GuiObject, props: { MaxScale: number?, FillTransparency: number?, Tint: Color3?, Transparency: number? }): (ImageLabel?, Frame?)
+	local id = UIKit.Asset("OrnateFrame")
+	if id == "" then
+		return nil, nil
+	end
+	local maxScale = props.MaxScale or 0.5
+	local img = Instance.new("ImageLabel")
+	img.Name = "Ornate"
+	img.BackgroundTransparency = 1
+	img.Size = UDim2.fromScale(1, 1)
+	img.Image = id
+	img.ImageColor3 = props.Tint or WHITE
+	img.ImageTransparency = props.Transparency or 0
+	img.ScaleType = Enum.ScaleType.Slice
+	img.SliceCenter = ORNATE_SLICE
+	img.ZIndex = parent.ZIndex
+	img.Parent = parent
+
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.BorderSizePixel = 0
+	fill.BackgroundColor3 = WHITE
+	fill.BackgroundTransparency = props.FillTransparency or 0.08
+	fill.ZIndex = parent.ZIndex
+	fill.Parent = img
+	local corner = UIKit.Corner(fill, 0, 4)
+
+	local function fit()
+		local size = parent.AbsoluteSize
+		local minSide = math.min(size.X, size.Y)
+		if minSide <= 1 then
+			return
+		end
+		local s = math.clamp(minSide * 0.5 / 96 * 0.85, 0.06, maxScale)
+		img.SliceScale = s
+		local inset = math.max(2, math.floor(ORNATE_BORDER * s + 0.5))
+		fill.Position = UDim2.fromOffset(inset, inset)
+		fill.Size = UDim2.new(1, -inset * 2, 1, -inset * 2)
+		corner.CornerRadius = UDim.new(0, math.max(2, math.floor(inset * 0.8)))
+	end
+	parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	fit()
+	return img, fill
+end
+
+-- 버튼/패널의 색 채움 대상 (장식 프레임이 있으면 그 안의 Fill, 없으면 자기 자신)
+local function fillOf(obj: GuiObject): GuiObject
+	local ornate = obj:FindFirstChild("Ornate")
+	local fill = ornate and ornate:FindFirstChild("Fill")
+	if fill and fill:IsA("GuiObject") then
+		return fill
+	end
+	return obj
+end
+UIKit.FillOf = fillOf
+
+-- 얇은 금빛 덩굴 장식 액자 (Config.Assets.Images.GoldFrame). 카드 위에 겹쳐 테두리를 장식한다.
+-- 원본 이미지의 액자선이 가로 73%·세로 83% 영역에 있어서, 그만큼 키워 부모 가장자리에 선을 맞춘다.
+function UIKit.GoldFrame(parent: GuiObject, transparency: number?): ImageLabel?
+	local id = UIKit.Asset("GoldFrame")
+	if id == "" then
+		return nil
+	end
+	local img = Instance.new("ImageLabel")
+	img.Name = "GoldFrame"
+	img.BackgroundTransparency = 1
+	img.AnchorPoint = Vector2.new(0.5, 0.5)
+	img.Position = UDim2.fromScale(0.5, 0.5)
+	img.Size = UDim2.fromScale(1.37, 1.2)
+	img.Image = id
+	img.ImageTransparency = transparency or 0.1
+	img.ScaleType = Enum.ScaleType.Stretch
+	img.ZIndex = parent.ZIndex + 1
+	img.Parent = parent
+	return img
+end
+
 -- 위쪽 유리 광택
 local function gloss(parent: GuiObject)
 	local g = Instance.new("Frame")
@@ -279,11 +376,23 @@ function UIKit.Button(parent: Instance, props: ButtonProps): TextButton
 	end
 	b:SetAttribute("UIStyle", props.Style or "Primary")
 	b.Parent = parent
-	UIKit.Corner(b, 0.28)
-	local gradient = UIKit.Gradient(b, { top, bottom }, 90)
-	local stroke = UIKit.Stroke(b, props.Stroke or strokeColor, 1.6, 0.2)
-	texture(b, "ButtonTexture", 0.88, if props.Style == "Gold" then WHITE else UI.Lavender)
-	gloss(b)
+	local ornate, fill = UIKit.Ornate(b, {
+		MaxScale = 0.3,
+		FillTransparency = if props.Style == "Ghost" then 0.2 else 0.04,
+		Tint = ornateTint(props.Style),
+	})
+	local body: GuiObject = fill or b
+	if ornate then
+		b.BackgroundTransparency = 1
+		UIKit.Corner(b, 0, 6)
+	else
+		UIKit.Corner(b, 0.28)
+	end
+	local gradient = UIKit.Gradient(body, { top, bottom }, 90)
+	local restStroke = if ornate then 0.6 else 0.2
+	local stroke = UIKit.Stroke(b, props.Stroke or strokeColor, if ornate then 1.2 else 1.6, restStroke)
+	texture(body, "ButtonTexture", 0.88, if props.Style == "Gold" then WHITE else UI.Lavender)
+	gloss(body)
 
 	local iconId = UIKit.Asset(props.Icon)
 	local textLeft = 0.06
@@ -334,7 +443,7 @@ function UIKit.Button(parent: Instance, props: ButtonProps): TextButton
 	end)
 	b.MouseLeave:Connect(function()
 		tweenScale(1, 0.15)
-		stroke.Transparency = 0.2
+		stroke.Transparency = restStroke
 		gradient.Offset = Vector2.zero
 	end)
 	b.MouseButton1Down:Connect(function()
@@ -360,7 +469,7 @@ function UIKit.SetText(button: GuiObject, text: string)
 end
 
 local function paint(button: GuiObject, top: Color3, bottom: Color3, strokeColor: Color3, strokeThickness: number?)
-	local g = button:FindFirstChildOfClass("UIGradient")
+	local g = fillOf(button):FindFirstChildOfClass("UIGradient")
 	if g then
 		g.Color = ColorSequence.new(top, bottom)
 	end
@@ -383,6 +492,11 @@ end
 function UIKit.SetStyle(button: GuiObject, style: string)
 	local top, bottom, strokeColor, textColor = palette(style, nil)
 	paint(button, top, bottom, strokeColor)
+	button:SetAttribute("UIStyle", style)
+	local ornate = button:FindFirstChild("Ornate")
+	if ornate and ornate:IsA("ImageLabel") then
+		ornate.ImageColor3 = ornateTint(style)
+	end
 	local label = button:FindFirstChild("Text")
 	if label and label:IsA("TextLabel") then
 		label.TextColor3 = textColor
@@ -391,6 +505,10 @@ end
 
 -- 선택 상태 (탭·채널·카메라): 선택 = 밝은 바이올렛 + 금테, 해제 = 어두운 유리
 function UIKit.SetSelected(button: GuiObject, selected: boolean)
+	local ornate = button:FindFirstChild("Ornate")
+	if ornate and ornate:IsA("ImageLabel") then
+		ornate.ImageColor3 = if selected then ornateTint("Gold") else ornateTint("Ghost")
+	end
 	if selected then
 		paint(button, UI.Violet:Lerp(UI.NeonPurple, 0.35), UI.Plum, UI.Gold, 2.2)
 	else
@@ -400,7 +518,7 @@ function UIKit.SetSelected(button: GuiObject, selected: boolean)
 end
 
 -- 럭셔리 패널: 딥 퍼플 그라데이션 + 보라 틴트 질감 + 라벤더 테두리 + 위쪽 금빛 헤어라인
-function UIKit.Panel(parent: Instance, props: { Name: string?, Pos: UDim2?, Size: UDim2?, Anchor: Vector2?, Image: string?, Stroke: Color3?, Dim: number?, Z: number?, Plain: boolean? }): Frame
+function UIKit.Panel(parent: Instance, props: { Name: string?, Pos: UDim2?, Size: UDim2?, Anchor: Vector2?, Image: string?, Stroke: Color3?, Dim: number?, Z: number?, Plain: boolean?, FrameScale: number? }): Frame
 	local f = Instance.new("Frame")
 	f.Name = props.Name or "Panel"
 	f.Position = props.Pos or UDim2.fromScale(0, 0)
@@ -413,13 +531,28 @@ function UIKit.Panel(parent: Instance, props: { Name: string?, Pos: UDim2?, Size
 		f.ZIndex = props.Z
 	end
 	f.Parent = parent
-	UIKit.Corner(f, 0, 14)
-	UIKit.Gradient(f, { UI.Panel, UI.PanelDark }, 90)
-	UIKit.Stroke(f, if props.Stroke then props.Stroke:Lerp(UI.Lavender, 0.5) else UI.Line, 2, 0.1)
+	local dim = props.Dim or 0.06
+	local ornate: ImageLabel?, fill: Frame? = nil, nil
+	if not props.Plain then
+		-- 보라 석재 + 금빛 장식 테두리 프레임 위에 반투명 보라 채움
+		ornate, fill = UIKit.Ornate(f, { MaxScale = props.FrameScale or 0.4, FillTransparency = math.clamp(0.3 + dim * 0.6, 0.3, 0.9), Transparency = math.clamp(dim - 0.06, 0, 0.6) })
+	end
+	if ornate then
+		f.BackgroundTransparency = 1
+		f.ClipsDescendants = false
+		UIKit.Corner(f, 0, 8)
+	else
+		UIKit.Corner(f, 0, 14)
+	end
+	local body: GuiObject = fill or f
+	UIKit.Gradient(body, { UI.Panel, UI.PanelDark }, 90)
+	if not ornate then
+		UIKit.Stroke(f, if props.Stroke then props.Stroke:Lerp(UI.Lavender, 0.5) else UI.Line, 2, 0.1)
+	end
 	if not props.Plain then
 		local slot = props.Image or "PanelTexture"
 		if slot ~= "" then
-			texture(f, slot, 0.9, UI.Lavender)
+			texture(body, slot, 0.9, UI.Lavender)
 		end
 		local hair = Instance.new("Frame")
 		hair.Name = "GoldLine"
@@ -429,7 +562,7 @@ function UIKit.Panel(parent: Instance, props: { Name: string?, Pos: UDim2?, Size
 		hair.Size = UDim2.new(0.7, 0, 0, 2)
 		hair.BackgroundColor3 = WHITE
 		hair.ZIndex = f.ZIndex
-		hair.Parent = f
+		hair.Parent = body
 		UIKit.Gradient(hair, { UI.Gold, UI.Gold }, 0, NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 1),
 			NumberSequenceKeypoint.new(0.5, 0.1),
@@ -452,9 +585,15 @@ function UIKit.Chip(parent: Instance, props: { Pos: UDim2, Size: UDim2, Icon: st
 		f.ZIndex = props.Z
 	end
 	f.Parent = parent
-	UIKit.Corner(f, 0.5)
-	UIKit.Gradient(f, { UI.Plum, UI.DeepPurple }, 90)
-	UIKit.Stroke(f, UI.Line, 1.5, 0.2)
+	local ornate, fill = UIKit.Ornate(f, { MaxScale = 0.25, FillTransparency = 0.1 })
+	if ornate then
+		f.BackgroundTransparency = 1
+		UIKit.Gradient(fill :: Frame, { UI.Plum, UI.DeepPurple }, 90)
+	else
+		UIKit.Corner(f, 0.5)
+		UIKit.Gradient(f, { UI.Plum, UI.DeepPurple }, 90)
+		UIKit.Stroke(f, UI.Line, 1.5, 0.2)
+	end
 	local left = 0.08
 	if props.Icon then
 		local img = UIKit.Image(f, { Image = props.Icon, Pos = UDim2.fromScale(0.05, 0.12), Size = UDim2.fromScale(0.3, 0.76), Scale = Enum.ScaleType.Fit, Color = props.IconColor, Fallback = { UI.Gold }, Z = f.ZIndex })
@@ -510,7 +649,7 @@ function UIKit.TitleLogo(parent: Instance, props: { Pos: UDim2, Size: UDim2, Anc
 
 	local sub = UIKit.Label(holder, {
 		Name = "Sub",
-		Text = "✦ " .. G.TitleSub .. " ✦",
+		Text = G.TitleSub,
 		Pos = UDim2.fromScale(0.15, if props.Compact then 0.6 else 0.5),
 		Size = UDim2.fromScale(0.7, if props.Compact then 0.4 else 0.3),
 		Font = UI.FontBlack,
@@ -553,6 +692,38 @@ function UIKit.TopInset(): number
 	return math.max(36, y)
 end
 
+-- 닫기 버튼 꾸미기: 글자 대신 선명한 X 이미지(CloseIcon). 이미지가 없으면 굵은 "X" 글자.
+function UIKit.CloseIcon(button: GuiObject)
+	local label = button:FindFirstChild("Text")
+	local id = UIKit.Asset("CloseIcon")
+	if id == "" then
+		if label and label:IsA("TextLabel") then
+			label.Text = "X"
+			label.Font = UI.FontBlack
+		elseif button:IsA("TextButton") then
+			button.Text = "X"
+			button.Font = UI.FontBlack
+		end
+		return
+	end
+	if label and label:IsA("TextLabel") then
+		label.Text = ""
+	elseif button:IsA("TextButton") then
+		button.Text = ""
+	end
+	local icon = Instance.new("ImageLabel")
+	icon.Name = "CloseIcon"
+	icon.BackgroundTransparency = 1
+	icon.AnchorPoint = Vector2.new(0.5, 0.5)
+	icon.Position = UDim2.fromScale(0.5, 0.5)
+	icon.Size = UDim2.fromScale(0.62, 0.62)
+	icon.Image = id
+	icon.ImageColor3 = Color3.fromRGB(255, 244, 222)
+	icon.ScaleType = Enum.ScaleType.Fit
+	icon.ZIndex = button.ZIndex + 2
+	icon.Parent = button
+end
+
 -- ============================================================
 -- 모달
 -- ============================================================
@@ -569,7 +740,7 @@ export type Modal = {
 	Closed: BindableEvent,
 }
 
-function UIKit.Modal(gui: ScreenGui, props: { Name: string, Title: string, Size: UDim2, Aspect: number?, Image: string?, Stroke: Color3?, CloseText: string? }): Modal
+function UIKit.Modal(gui: ScreenGui, props: { Name: string, Title: string, Size: UDim2, Aspect: number?, Image: string?, Stroke: Color3?, CloseText: string?, Dim: number?, Pos: UDim2?, Anchor: Vector2? }): Modal
 	local root = Instance.new("Frame")
 	root.Name = props.Name
 	root.Size = UDim2.fromScale(1, 1)
@@ -580,10 +751,11 @@ function UIKit.Modal(gui: ScreenGui, props: { Name: string, Title: string, Size:
 	root.ZIndex = 50
 	root.Parent = gui
 
+	local dimTarget = props.Dim or 0.45
 	local panel = UIKit.Panel(root, {
 		Name = "Panel",
-		Pos = UDim2.fromScale(0.5, 0.5),
-		Anchor = Vector2.new(0.5, 0.5),
+		Pos = props.Pos or UDim2.fromScale(0.5, 0.5),
+		Anchor = props.Anchor or Vector2.new(0.5, 0.5),
 		Size = props.Size,
 		Image = props.Image,
 		Stroke = props.Stroke or UI.Lavender,
@@ -598,8 +770,8 @@ function UIKit.Modal(gui: ScreenGui, props: { Name: string, Title: string, Size:
 	local title = UIKit.Label(panel, {
 		Name = "Title",
 		Text = props.Title,
-		Pos = UDim2.fromScale(0.035, 0.025),
-		Size = UDim2.fromScale(0.6, 0.075),
+		Pos = UDim2.fromScale(0.06, 0.04),
+		Size = UDim2.fromScale(0.6, 0.07),
 		Align = Enum.TextXAlignment.Left,
 		Font = UI.FontBlack,
 		Color = Color3.new(1, 1, 1),
@@ -609,8 +781,8 @@ function UIKit.Modal(gui: ScreenGui, props: { Name: string, Title: string, Size:
 	local line = Instance.new("Frame")
 	line.Name = "TitleLine"
 	line.BorderSizePixel = 0
-	line.Position = UDim2.fromScale(0.02, 0.115)
-	line.Size = UDim2.new(0.96, 0, 0, 2)
+	line.Position = UDim2.fromScale(0.05, 0.12)
+	line.Size = UDim2.new(0.9, 0, 0, 2)
 	line.BackgroundColor3 = Color3.new(1, 1, 1)
 	line.ZIndex = 53
 	line.Parent = panel
@@ -622,20 +794,23 @@ function UIKit.Modal(gui: ScreenGui, props: { Name: string, Title: string, Size:
 
 	local close = UIKit.Button(panel, {
 		Name = "Close",
-		Text = props.CloseText or "✕",
-		Pos = UDim2.fromScale(0.975, 0.022),
+		Text = props.CloseText or "",
+		Pos = UDim2.fromScale(0.955, 0.035),
 		Anchor = Vector2.new(1, 0),
-		Size = UDim2.fromScale(0.075, 0.075),
-		Style = "Ghost",
+		Size = UDim2.fromScale(0.072, 0.072),
+		Style = "Danger",
 		Z = 54,
 	})
 	UIKit.Aspect(close, 1)
+	if not props.CloseText then
+		UIKit.CloseIcon(close)
+	end
 
 	local body = Instance.new("Frame")
 	body.Name = "Body"
 	body.BackgroundTransparency = 1
-	body.Position = UDim2.fromScale(0.03, 0.13)
-	body.Size = UDim2.fromScale(0.94, 0.85)
+	body.Position = UDim2.fromScale(0.045, 0.14)
+	body.Size = UDim2.fromScale(0.91, 0.82)
 	body.ZIndex = 52
 	body.Parent = panel
 
@@ -661,7 +836,7 @@ function UIKit.Modal(gui: ScreenGui, props: { Name: string, Title: string, Size:
 			scale.Scale = 0.85
 			root.BackgroundTransparency = 1
 			TweenService:Create(scale, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-			TweenService:Create(root, TweenInfo.new(0.2), { BackgroundTransparency = 0.45 }):Play()
+			TweenService:Create(root, TweenInfo.new(0.2), { BackgroundTransparency = dimTarget }):Play()
 			UIKit.PlaySound("PanelOpen")
 		end,
 		Close = function()
@@ -753,9 +928,15 @@ function UIKit.Toast(text: string, color: Color3?)
 	f.BackgroundColor3 = Color3.new(1, 1, 1)
 	f.BackgroundTransparency = 0.08
 	f.Parent = gui
-	UIKit.Corner(f, 0.4)
-	UIKit.Gradient(f, { UI.Plum, UI.DeepPurple }, 90)
-	UIKit.Stroke(f, (color or UI.Gold):Lerp(UI.Lavender, 0.3), 2)
+	local ornate, fill = UIKit.Ornate(f, { MaxScale = 0.3, FillTransparency = 0.1 })
+	if ornate then
+		f.BackgroundTransparency = 1
+		UIKit.Gradient(fill :: Frame, { UI.Plum, UI.DeepPurple }, 90)
+	else
+		UIKit.Corner(f, 0.4)
+		UIKit.Gradient(f, { UI.Plum, UI.DeepPurple }, 90)
+		UIKit.Stroke(f, (color or UI.Gold):Lerp(UI.Lavender, 0.3), 2)
+	end
 	UIKit.Label(f, { Text = text, Pos = UDim2.fromScale(0.04, 0.15), Size = UDim2.fromScale(0.92, 0.7), Color = color or UI.Text })
 	local scale = Instance.new("UIScale")
 	scale.Scale = 0.6
@@ -767,6 +948,10 @@ function UIKit.Toast(text: string, color: Color3?)
 		for _, d in f:GetDescendants() do
 			if d:IsA("TextLabel") then
 				TweenService:Create(d, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
+			elseif d:IsA("ImageLabel") then
+				TweenService:Create(d, TweenInfo.new(0.3), { ImageTransparency = 1 }):Play()
+			elseif d:IsA("Frame") then
+				TweenService:Create(d, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
 			elseif d:IsA("UIStroke") then
 				TweenService:Create(d, TweenInfo.new(0.3), { Transparency = 1 }):Play()
 			end

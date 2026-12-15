@@ -58,6 +58,7 @@ local function render(data: any)
 		else
 			UIKit.Gradient(card, { UI.Card, UI.PanelDark }, 90)
 		end
+		UIKit.GoldFrame(card, if isToday then 0 else 0.35)
 		UIKit.Label(card, { Text = ("%d일차"):format(i), Pos = UDim2.fromScale(0.05, 0.04), Size = UDim2.fromScale(0.9, 0.16), Font = UI.FontBlack, Color = if isToday then UI.Gold else UI.Text })
 		local icon = UIKit.Image(card, {
 			Image = if (reward.Tickets or 0) > 0 then "Ticket" else "Coin",
@@ -78,7 +79,7 @@ local function render(data: any)
 			check.ZIndex = 60
 			check.Parent = card
 			UIKit.Corner(check, 0.12)
-			UIKit.Label(check, { Text = "✔", Pos = UDim2.fromScale(0.1, 0.3), Size = UDim2.fromScale(0.8, 0.4), Color = UI.Gold, Font = UI.FontBlack, Z = 61 })
+			UIKit.Label(check, { Text = "받음", Pos = UDim2.fromScale(0.1, 0.3), Size = UDim2.fromScale(0.8, 0.4), Color = UI.Gold, Font = UI.FontBlack, Z = 61 })
 		elseif isToday then
 			local s = Instance.new("UIScale")
 			s.Parent = card

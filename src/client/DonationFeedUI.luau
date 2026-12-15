@@ -14,6 +14,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local UIKit = require(script.Parent:WaitForChild("UIKit"))
 
 local DonationFeedUI = {}
 
@@ -62,6 +63,19 @@ local function stroke(parent: Instance, color: Color3, thickness: number): UIStr
 	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	s.Parent = parent
 	return s
+end
+
+-- 럭셔리 퍼플·골드 장식 프레임 (UIKit.Ornate). 이미지가 없으면 보라 그라데이션 + 둥근 모서리.
+local function dress(f: Frame, maxScale: number, roundness: number)
+	local ornate, fill = UIKit.Ornate(f, { MaxScale = maxScale, FillTransparency = 0.12 })
+	if ornate and fill then
+		f.BackgroundTransparency = 1
+		UIKit.Gradient(fill, { Config.UI.Plum, Config.UI.DeepPurple }, 90)
+	else
+		f.BackgroundColor3 = Color3.new(1, 1, 1)
+		UIKit.Gradient(f, { Config.UI.Plum, Config.UI.DeepPurple }, 90)
+		corner(f, roundness)
+	end
 end
 
 local function label(parent: Instance, name: string, pos: UDim2, size: UDim2, font: Enum.Font, color: Color3): TextLabel
@@ -119,8 +133,8 @@ local function build()
 	bigBanner.BackgroundTransparency = 0.15
 	bigBanner.Visible = false
 	bigBanner.Parent = gui
-	corner(bigBanner, 0.2)
-	stroke(bigBanner, GOLD, 3)
+	dress(bigBanner, 0.4, 0.2)
+	stroke(bigBanner, GOLD, 2)
 	local ratio = Instance.new("UIAspectRatioConstraint")
 	ratio.AspectRatio = 5
 	ratio.Parent = bigBanner
@@ -137,17 +151,17 @@ local function build()
 	callBanner.BackgroundTransparency = 0.1
 	callBanner.Visible = false
 	callBanner.Parent = gui
-	corner(callBanner, 0.3)
-	stroke(callBanner, MINT, 3)
+	dress(callBanner, 0.35, 0.3)
+	stroke(callBanner, MINT, 2)
 	local callRatio = Instance.new("UIAspectRatioConstraint")
 	callRatio.AspectRatio = 6
 	callRatio.Parent = callBanner
 	local callText = label(callBanner, "Text", UDim2.fromScale(0.04, 0.12), UDim2.fromScale(0.92, 0.76), Config.UI.FontBlack, MINT)
-	callText.Text = "🕺 앞으로 나가서 춤을 추세요! 💃"
+	callText.Text = "앞으로 나가서 춤을 추세요!"
 
 	callArrow = label(gui, "DanceArrow", UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.07, 0.07), Config.UI.FontBlack, MINT)
 	callArrow.AnchorPoint = Vector2.new(0.5, 0.5)
-	callArrow.Text = "➜"
+	callArrow.Text = ">"
 	callArrow.Visible = false
 	local arrowRatio = Instance.new("UIAspectRatioConstraint")
 	arrowRatio.Parent = callArrow
@@ -178,11 +192,11 @@ local function ensureFloorBillboard(): BillboardGui?
 	panel.BackgroundColor3 = PANEL
 	panel.BackgroundTransparency = 0.2
 	panel.Parent = bb
-	corner(panel, 0.25)
-	stroke(panel, MINT, 3)
+	dress(panel, 0.5, 0.25)
+	stroke(panel, MINT, 2)
 	local name = label(panel, "Performer", UDim2.fromScale(0.04, 0.06), UDim2.fromScale(0.92, 0.42), Config.UI.FontBlack, GOLD)
 	local text = label(panel, "Text", UDim2.fromScale(0.04, 0.52), UDim2.fromScale(0.92, 0.4), Config.UI.Font, MINT)
-	text.Text = "⬇ 앞으로 나와서 춤을 추세요! ⬇"
+	text.Text = "앞으로 나와서 춤을 추세요!"
 
 	floorBillboard = bb
 	floorName = name
@@ -204,15 +218,15 @@ local function pushCard(fx: DonationFx)
 	card.BackgroundColor3 = PANEL
 	card.BackgroundTransparency = 0.25
 	card.Parent = feed
-	corner(card, 0.25)
-	local s = stroke(card, gradeColor(fx.Grade), 2)
+	dress(card, 0.25, 0.25)
+	local s = stroke(card, gradeColor(fx.Grade), 1.5)
 
 	local title = label(card, "Title", UDim2.fromScale(0.04, 0.06), UDim2.fromScale(0.92, 0.44), Config.UI.Font, GOLD)
 	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.Text = ("⭐ %s님 → %s님 별풍선 %d개"):format(fx.Viewer, fx.PerformerName, fx.Amount)
+	title.Text = ("%s님 > %s님 별풍선 %d개"):format(fx.Viewer, fx.PerformerName, fx.Amount)
 	local line = label(card, "Line", UDim2.fromScale(0.04, 0.52), UDim2.fromScale(0.92, 0.4), Config.UI.FontBody, Color3.new(1, 1, 1))
 	line.TextXAlignment = Enum.TextXAlignment.Left
-	line.Text = "💬 " .. fx.Line
+	line.Text = fx.Line
 
 	-- 오래된 카드 정리
 	local cards = {}
@@ -234,6 +248,13 @@ local function pushCard(fx: DonationFx)
 		end
 		local info = TweenInfo.new(0.6)
 		TweenService:Create(card, info, { BackgroundTransparency = 1 }):Play()
+		for _, d in card:GetDescendants() do
+			if d:IsA("ImageLabel") then
+				TweenService:Create(d, info, { ImageTransparency = 1 }):Play()
+			elseif d:IsA("Frame") then
+				TweenService:Create(d, info, { BackgroundTransparency = 1 }):Play()
+			end
+		end
 		TweenService:Create(title, info, { TextTransparency = 1 }):Play()
 		TweenService:Create(line, info, { TextTransparency = 1 }):Play()
 		TweenService:Create(s, info, { Transparency = 1 }):Play()
@@ -248,12 +269,12 @@ local function showBig(fx: DonationFx)
 	local token = bigToken
 	local color = gradeColor(fx.Grade)
 	local header = if fx.Kind == "SigCall"
-		then ("📣 %s님 시그 요청! 별풍선 %d개"):format(fx.Viewer, fx.Amount)
-		elseif fx.Kind == "SigPayout" then ("💥 %s님 시그 폭발! 별풍선 %d개"):format(fx.PerformerName, fx.Amount)
-		else ("⭐ %s님 → %s님 별풍선 %d개!"):format(fx.Viewer, fx.PerformerName, fx.Amount)
+		then ("%s님 시그 요청! 별풍선 %d개"):format(fx.Viewer, fx.Amount)
+		elseif fx.Kind == "SigPayout" then ("%s님 시그 폭발! 별풍선 %d개"):format(fx.PerformerName, fx.Amount)
+		else ("%s님 > %s님 별풍선 %d개!"):format(fx.Viewer, fx.PerformerName, fx.Amount)
 	bigTitle.Text = header
 	bigTitle.TextColor3 = color
-	bigLine.Text = "💬 " .. fx.Line
+	bigLine.Text = fx.Line
 	local s = bigBanner:FindFirstChildOfClass("UIStroke")
 	if s then
 		s.Color = color
@@ -332,7 +353,7 @@ function DonationFeedUI.ShowDanceCall(performerName: string, isMe: boolean, seco
 	local token = callToken
 	local bb = ensureFloorBillboard()
 	if bb and floorName then
-		floorName.Text = ("🎤 %s님 시그 출격!"):format(performerName)
+		floorName.Text = ("%s님 시그 출격!"):format(performerName)
 		bb.Enabled = true
 	end
 	if isMe then
@@ -359,7 +380,7 @@ function DonationFeedUI.OnSigStart(performerName: string)
 	stopArrow()
 	local bb = ensureFloorBillboard()
 	if bb and floorName then
-		floorName.Text = ("🎶 %s님 시그 무대 중!"):format(performerName)
+		floorName.Text = ("%s님 시그 무대 중!"):format(performerName)
 		bb.Enabled = true
 	end
 end

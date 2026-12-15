@@ -423,7 +423,7 @@ Config.Brand = {
 	SignColor = Color3.fromRGB(255, 80, 200),
 	SignTextColor = Color3.fromRGB(255, 255, 255),
 	BoardTitleFormat = "{company} 직급 현황표",
-	ThroneSignFormat = "🏢 {company}",
+	ThroneSignFormat = "{company}",
 	OfficeSignFormat = "{company} 방송통제실",
 }
 
@@ -468,7 +468,7 @@ Config.StageThemes = {
 		SigPattern = "StageThemeSigPattern",
 	},
 
-	ReactionEmojis = { "👏", "🔥", "💖", "ㅋㅋㅋ", "⭐", "🎉", "인정", "미쳤다" } :: { string },
+	ReactionEmojis = { "대박", "최고", "와우", "ㅋㅋㅋ", "짱", "레전드", "인정", "미쳤다" } :: { string },
 	AmbientReactionInterval = 0.7, -- 시그 중 자동으로 떠오르는 리액션 간격(초)
 
 	-- Studio(F5)에서만: 채팅 "!theme Mythic" 으로 테마 미리보기 (본 게임 서버에서는 무시)
@@ -505,7 +505,7 @@ Config.StageThemes = {
 			Tint = Color3.fromRGB(235, 248, 255),
 		},
 		Rare = {
-			Banner = "★ RARE SIG ★",
+			Banner = "RARE SIG ",
 			DefaultSigName = "네온 비트 시그",
 			Primary = Color3.fromRGB(40, 90, 255),
 			Secondary = Color3.fromRGB(255, 60, 220),
@@ -519,7 +519,7 @@ Config.StageThemes = {
 			Tint = Color3.fromRGB(235, 230, 255),
 		},
 		Epic = {
-			Banner = "★★ EPIC SIG ★★",
+			Banner = "EPIC SIG ",
 			DefaultSigName = "파이어 브레이크 시그",
 			Primary = Color3.fromRGB(160, 40, 255),
 			Secondary = Color3.fromRGB(255, 120, 30),
@@ -533,7 +533,7 @@ Config.StageThemes = {
 			Tint = Color3.fromRGB(255, 235, 240),
 		},
 		Mythic = {
-			Banner = "✦✦✦ MYTHIC SIG ✦✦✦",
+			Banner = "MYTHIC SIG ",
 			DefaultSigName = "무대 장악 시그",
 			Primary = Color3.fromRGB(255, 200, 40),
 			Secondary = Color3.fromRGB(255, 40, 60),
@@ -804,13 +804,19 @@ Config.Nameplate = {
 -- 다른 곡으로 바꾸려면 SoundId만 교체하면 된다. 비우면("") 그 사운드는 건너뛴다.
 -- ============================================================
 
-export type TrackSpec = { SoundId: string, Title: string, Volume: number, StartTime: number? }
+export type TrackSpec = { SoundId: string, Title: string, Volume: number, StartTime: number?, Fallback: string? }
 
 Config.Audio = {
 	MasterVolume = 1,
 
-	-- 평소 기본 BGM: 은은한 클럽/하우스 루프
-	Bgm = { SoundId = "rbxassetid://1835402494", Title = "Night Club House (AXS, APM)", Volume = 0.22 } :: TrackSpec,
+	-- 음악 슬롯 안내: 실제 차트·틱톡 히트곡 원곡은 저작권 때문에 Roblox 오디오로 쓸 수 없다(Roblox 라이선스 라이브러리에 없는 곡).
+	-- 그래서 Roblox 라이선스 음원(DistrokidOfficial, 무료·공개 확인 2026-12-15) 중 틱톡/릴스 챌린지 느낌의 트렌디한 곡으로 채웠다.
+	-- 원하는 곡이 Creator Store 음악 목록에 생기면 SoundId만 바꾸면 된다. Fallback = 원래 곡이 안 불러와질 때 대신 틀 곡(APM).
+
+	-- 평소 기본 BGM (방송 스튜디오)
+	Bgm = { SoundId = "rbxassetid://94990469549032", Title = "Runway Model - Fashion Walk (DistroKid)", Volume = 0.45, Fallback = "rbxassetid://1835402494" } :: TrackSpec,
+	-- 로비 BGM (Config.Assets.Sounds.LobbyBgm 슬롯과 같은 곡)
+	LobbyBgm = { SoundId = "rbxassetid://74618222508879", Title = "K-Pop Challenge - Viral Dance (DistroKid)", Volume = 0.5, Fallback = "rbxassetid://76273391360076" } :: TrackSpec,
 
 	-- 후원 터질 때 BGM(과 시그 곡) 덕킹
 	Duck = {
@@ -821,10 +827,10 @@ Config.Audio = {
 	},
 
 	-- 큰 후원(시그 출격/고액) 효과음: 에어혼 "뿌뿌뿌뿌이~" + 빵빠레
-	AirHorn = { SoundId = "rbxassetid://132844961288199", Title = "MLG AIR HORN (Creator Store SFX)", Volume = 0.45 } :: TrackSpec,
-	Fanfare = { SoundId = "rbxassetid://1836473422", Title = "Victory Fanfare Sting (APM)", Volume = 0.4 } :: TrackSpec,
+	AirHorn = { SoundId = "rbxassetid://132844961288199", Title = "MLG AIR HORN (Creator Store SFX)", Volume = 0.6 } :: TrackSpec,
+	Fanfare = { SoundId = "rbxassetid://1836473422", Title = "Victory Fanfare Sting (APM)", Volume = 0.55 } :: TrackSpec,
 	-- 작은 채팅 후원 알림음
-	Ding = { SoundId = "rbxassetid://1844692556", Title = "Game Show (APM)", Volume = 0.3 } :: TrackSpec,
+	Ding = { SoundId = "rbxassetid://1844692556", Title = "Game Show (APM)", Volume = 0.45 } :: TrackSpec,
 	HornMinInterval = 3.5, -- 에어혼이 너무 자주 겹치지 않게(초). 간격 안이면 알림음으로 대체
 
 	-- 전자음성 (AudioTextToSpeech). 실패하거나 끄면 화면 멘트만 나온다.
@@ -833,10 +839,10 @@ Config.Audio = {
 
 	-- 시그 전용 댄스 곡 (시그 등급별). 시그 시작 시 BGM과 크로스페이드, 끝나면 BGM으로 복귀
 	SigMusic = {
-		Common = { SoundId = "rbxassetid://9042581598", Title = "Neon Nights (APM)", Volume = 0.4 },
-		Rare = { SoundId = "rbxassetid://1847692770", Title = "Edm Party Time (APM)", Volume = 0.42 },
-		Epic = { SoundId = "rbxassetid://9044011121", Title = "Drop The Bass C (APM)", Volume = 0.45 },
-		Mythic = { SoundId = "rbxassetid://1847444965", Title = "Party Hype A (APM)", Volume = 0.48 },
+		Common = { SoundId = "rbxassetid://135361546383974", Title = "K-Pop Party (DistroKid)", Volume = 0.6, Fallback = "rbxassetid://9042581598" },
+		Rare = { SoundId = "rbxassetid://91006855207998", Title = "TikTok Dance (DistroKid)", Volume = 0.62, Fallback = "rbxassetid://1847692770" },
+		Epic = { SoundId = "rbxassetid://126132092368935", Title = "MONTAGEM AURA (DistroKid)", Volume = 0.65, Fallback = "rbxassetid://9044011121" },
+		Mythic = { SoundId = "rbxassetid://121669897735775", Title = "Heartbeat Surge (DistroKid)", Volume = 0.68, Fallback = "rbxassetid://1847444965" },
 	} :: { [string]: TrackSpec },
 	SigFadeIn = 0.8,
 	SigFadeOut = 1.6, -- 시그 끝 -> 기본 BGM 복귀 크로스페이드(초)
@@ -1085,6 +1091,11 @@ local function asset(id: number): string
 	return "rbxassetid://" .. tostring(id)
 end
 
+-- Decal 번호를 420x420 썸네일로 바로 불러온다 (이미지 크기가 고정이라 9-slice 좌표를 믿을 수 있다)
+local function thumb(decalId: number): string
+	return "rbxthumb://type=Asset&id=" .. tostring(decalId) .. "&w=420&h=420"
+end
+
 Config.Assets = {
 	Images = {
 		-- 배경 (Decal 번호 -> 이미지 번호)
@@ -1098,6 +1109,12 @@ Config.Assets = {
 		ButtonTexture = asset(9344215230), -- 버튼 사선 광택 (StageBackdrop과 같은 이미지)
 		PanelTexture = asset(13125052508), -- 패널 다이아몬드 네온 (PanelBackground와 같은 이미지)
 		LogoGlow = asset(6490035152), -- 로고 뒤 빛 번짐 (StarBurst와 같은 이미지)
+		-- 럭셔리 퍼플·골드 프레임 (무료·승인·인증 크리에이터 Decal). rbxthumb 420x420으로 불러와 9-slice 좌표(SliceCenter)가 항상 일정하다.
+		OrnateFrame = thumb(102641568305218), -- 보라 석재 + 금빛 장식 테두리 (모든 버튼·패널·모달 9-slice)
+		GoldFrame = thumb(86420233318294), -- 얇은 금빛 덩굴 장식 프레임 (로고·카드 액자)
+		CloseIcon = thumb(110622871695108), -- 닫기 X 아이콘 (GA_Cancel)
+		Emblem = thumb(17012008331), -- 보라 문장 엠블럼 (로딩 로고)
+		LuxuryBackground = thumb(10566228804), -- 보라 실크 곡선 배경 (로딩·로비)
 
 		-- 파티클·연출
 		Sparkle = asset(78807031729676), -- 4각 반짝임 (Decal 130507205045866)
@@ -1138,7 +1155,7 @@ Config.Assets = {
 		Reveal = asset(1843946260), -- Twentyfourseven Sting 3 (APM)
 		MythicReveal = asset(1836860398), -- Winning Spirit (APM)
 		Magic = asset(108306323478967), -- Whoosh Magic Spell (APM)
-		LobbyBgm = asset(1837913244), -- Future Mall OL (APM)
+		LobbyBgm = asset(74618222508879), -- K-Pop Challenge - Viral Dance (DistroKid, Config.Audio.LobbyBgm과 같은 곡)
 	},
 	SoundVolumes = {
 		UIClick = 0.35,
@@ -1150,7 +1167,7 @@ Config.Assets = {
 		Reveal = 0.5,
 		MythicReveal = 0.55,
 		Magic = 0.4,
-		LobbyBgm = 0.25,
+		LobbyBgm = 0.5,
 	} :: { [string]: number },
 
 	-- 로비 쇼케이스 대기 모션 (Roblox 공식 Creator Id 1 애니메이션. SigCatalog.DefaultDances와 같은 출처)
@@ -1480,6 +1497,16 @@ Config.Physique = {
 		{ Min = 15, Name = "레전드", Color = Color3.fromRGB(255, 208, 110) },
 	} :: { { Min: number, Name: string, Color: Color3 } },
 	AuraMinLevel = 8, -- 총 단계가 이 이상이면 은은한 피지컬 오라
+	-- 로비 쇼케이스 아바타: 서버가 내 캐릭터 외형(HumanoidDescription + 지금 바디 스케일)으로 깨끗한 R15 모델을 만들어
+	-- ReplicatedStorage[LobbyAvatarFolder]["u_<UserId>"]에 둔다. 클라이언트는 이것을 복제해 ViewportFrame에 세운다.
+	LobbyAvatarFolder = "LobbyAvatars",
+	-- 로비 쇼케이스 전용 연출(실제 캐릭터 스케일과 무관, 화면 연출만): 총 단계에 비례해 모델 전체를 균일 확대하고
+	-- 등급 색 오라 링·빛 번짐을 키운다. 카메라 프레이밍은 기준 키에 고정해 커지는 것이 화면에서 바로 보인다.
+	Showcase = {
+		MaxPresentScale = { Male = 1.18, Female = 1.1 }, -- 최대 단계일 때 쇼케이스 모델 배율
+		RingCountByGrade = { 0, 1, 2, 3, 3 }, -- Grades 순서별 회전 오라 링 수
+		UpgradeFlashSeconds = 0.9,
+	},
 	Lines = {
 		Male = {
 			Label = "남자 BJ",

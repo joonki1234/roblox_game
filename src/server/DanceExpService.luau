@@ -84,7 +84,7 @@ local function addExp(player: Player, amount: number)
 	if leveled then
 		-- 본인 화면에는 DanceFxUI가 레벨업 축하 배너(후원 배율 상승 안내 포함)를 띄운다
 		fxRemote:FireAllClients({ Player = player, Kind = "LevelUp", Level = level })
-		notifyRemote:FireAllClients(("🕺 %s님 댄스 Lv.%d 달성!"):format(player.DisplayName, level))
+		notifyRemote:FireAllClients(("%s님 댄스 Lv.%d 달성!"):format(player.DisplayName, level))
 	end
 end
 
