@@ -107,7 +107,13 @@ export type LabelProps = {
 	Z: number?,
 	Anchor: Vector2?,
 	Wrap: boolean?,
+	Face: string?, -- "Script"(Parisienne) | "ScriptBold"(Dancing Script Bold): 영문·숫자 전용 필기체
 }
+
+-- 필기체 적용 (영문·숫자 전용). bold = Dancing Script Bold, 아니면 Parisienne
+function UIKit.Script(label: TextLabel | TextButton, bold: boolean?)
+	label.FontFace = if bold == false then UI.FaceScript else UI.FaceScriptBold
+end
 
 function UIKit.Label(parent: Instance, props: LabelProps): TextLabel
 	local l = Instance.new("TextLabel")
@@ -117,6 +123,11 @@ function UIKit.Label(parent: Instance, props: LabelProps): TextLabel
 	l.Size = props.Size or UDim2.fromScale(1, 1)
 	l.AnchorPoint = props.Anchor or Vector2.zero
 	l.Font = props.Font or UI.Font
+	if props.Face == "Script" then
+		l.FontFace = UI.FaceScript
+	elseif props.Face == "ScriptBold" or props.Font == UI.FontAccent then
+		l.FontFace = UI.FaceScriptBold
+	end
 	l.TextScaled = true
 	l.TextWrapped = props.Wrap ~= false
 	l.TextColor3 = props.Color or UI.Text

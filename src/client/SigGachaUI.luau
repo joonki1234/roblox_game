@@ -487,7 +487,7 @@ function SigGachaUI.Request(action: string, sigId: string?)
 	busy = true
 	roll1Button.AutoButtonColor = false
 	roll10Button.AutoButtonColor = false
-	local isRollAction = action == "Roll1" or action == "Roll10"
+	local isRollAction = action == "Roll1" or action == "Roll10" or action == "RollAtLeast"
 	if isRollAction then
 		UIKit.PlaySound("DrumRoll")
 	end
@@ -496,8 +496,8 @@ function SigGachaUI.Request(action: string, sigId: string?)
 			return gachaRemote:InvokeServer(action, sigId)
 		end)
 		busy = false
-		roll1Button.AutoButtonColor = true
-		roll10Button.AutoButtonColor = true
+		roll1Button.AutoButtonColor = false
+		roll10Button.AutoButtonColor = false
 		if not ok then
 			UIKit.StopSound("DrumRoll")
 			showMessage("서버 응답이 없어요. 잠시 후 다시 시도해 주세요.", true)
@@ -509,7 +509,7 @@ function SigGachaUI.Request(action: string, sigId: string?)
 			showMessage(if typeof(raw) == "table" and typeof(raw.Message) == "string" then raw.Message else "요청 실패", true)
 			return
 		end
-		local isRoll = action == "Roll1" or action == "Roll10"
+		local isRoll = action == "Roll1" or action == "Roll10" or action == "RollAtLeast"
 		-- 장착/조회는 직전 뽑기 결과 카드를 유지한다
 		render(snapshot, not (isRoll and snapshot.Ok))
 		if isRoll then
@@ -537,6 +537,20 @@ function SigGachaUI.Init()
 	gachaRemote = Remotes.GetFunction(Remotes.Functions.SigGacha)
 	build()
 	ClientState.Register("OpenGacha", SigGachaUI.Open)
+	-- 상점 [충전/교환]의 등급 확정 뽑기: 가챠 창을 열고 결과 연출까지 여기서 재생
+	ClientState.Register("GachaRollAtLeast", function(rollId: any)
+		if typeof(rollId) ~= "string" then
+			return
+		end
+		SigGachaUI.Open()
+		task.spawn(function()
+			local started = os.clock()
+			while busy and os.clock() - started < 5 do
+				task.wait(0.1) -- 창을 열며 보낸 조회 요청이 끝날 때까지
+			end
+			SigGachaUI.Request("RollAtLeast", rollId)
+		end)
+	end)
 	ClientState.Changed:Connect(function()
 		SigGachaUI.Close()
 	end)

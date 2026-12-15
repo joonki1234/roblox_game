@@ -111,6 +111,15 @@ local function copyCosmetics(character: Model, model: Model)
 			copy.Parent = model
 		end
 	end
+	-- 피지컬 식스팩(ShirtGraphic)도 쇼케이스 모델에 그대로 입힌다
+	local graphic = character:FindFirstChildOfClass("ShirtGraphic")
+	if graphic then
+		local old = model:FindFirstChildOfClass("ShirtGraphic")
+		if old then
+			old:Destroy()
+		end
+		graphic:Clone().Parent = model
+	end
 	local root = character:FindFirstChild("HumanoidRootPart")
 	local aura = root and root:FindFirstChild("CosmeticAura")
 	local newRoot = model:FindFirstChild("HumanoidRootPart")

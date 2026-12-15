@@ -150,6 +150,14 @@ function ChatHypeService.GetPendingPlayers(): { Player }
 	return list
 end
 
+-- 아이템(마이크 난입권 등)으로 참여도 포인트를 더한다. 상한은 MaxStoredPoints
+function ChatHypeService.AddPoints(player: Player, amount: number)
+	local state = states[player]
+	if state and amount > 0 then
+		state.Points = math.min(Config.Hype.MaxStoredPoints, state.Points + amount)
+	end
+end
+
 function ChatHypeService.GetTension(): number
 	return tension
 end

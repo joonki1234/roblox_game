@@ -152,6 +152,8 @@ local function applyAura(character: Model, total: number)
 		return
 	end
 	local grade = gradeFor(total)
+	local gradeIndex = table.find(P.Grades, grade) or 1
+	local power = gradeIndex / #P.Grades -- 0~1: 등급이 높을수록 진한 오라
 	local emitter: ParticleEmitter
 	if existing and existing:IsA("ParticleEmitter") then
 		emitter = existing
@@ -172,6 +174,55 @@ local function applyAura(character: Model, total: number)
 		emitter.Parent = root
 	end
 	emitter.Color = ColorSequence.new(grade.Color, Config.UI.Gold)
+	emitter.Rate = 4 + power * 22
+	emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3 + power * 0.5), NumberSequenceKeypoint.new(1, 0) })
+	emitter.Speed = NumberRange.new(0.6 + power, 1.2 + power * 2)
+	local light = root:FindFirstChild("PhysiqueAuraLight")
+	if power >= 0.5 then
+		if not light then
+			local l = Instance.new("PointLight")
+			l.Name = "PhysiqueAuraLight"
+			l.Parent = root
+			light = l
+		end
+		local l = light :: PointLight
+		l.Color = grade.Color
+		l.Range = 6 + power * 8
+		l.Brightness = 0.4 + power * 1.2
+	elseif light then
+		light:Destroy()
+	end
+end
+
+-- 남자 BJ 식스팩 (Config.Physique.SixPack): 상체 앞면 ShirtGraphic. 원래 티셔츠 그래픽은 Attribute로 기억했다가 되돌린다
+local SIXPACK_ATTR = "PhysiqueOriginalGraphic"
+local function applySixPack(character: Model, on: boolean)
+	local cfg = P.SixPack
+	local graphic = character:FindFirstChildOfClass("ShirtGraphic")
+	if on then
+		if not graphic then
+			local g = Instance.new("ShirtGraphic")
+			g.Name = "PhysiqueSixPack"
+			g.Parent = character
+			graphic = g
+		elseif graphic:GetAttribute(SIXPACK_ATTR) == nil and graphic.Name ~= "PhysiqueSixPack" then
+			graphic:SetAttribute(SIXPACK_ATTR, graphic.Graphic)
+		end
+		local g = graphic :: ShirtGraphic
+		if g.Graphic ~= cfg.Graphic then
+			g.Graphic = cfg.Graphic
+		end
+	elseif graphic then
+		if graphic.Name == "PhysiqueSixPack" then
+			graphic:Destroy()
+		else
+			local original = graphic:GetAttribute(SIXPACK_ATTR)
+			if typeof(original) == "string" then
+				graphic.Graphic = original
+				graphic:SetAttribute(SIXPACK_ATTR, nil)
+			end
+		end
+	end
 end
 
 local function applyToCharacter(player: Player)
@@ -217,6 +268,7 @@ local function applyToCharacter(player: Player)
 	end
 	local total = totalLevel(record)
 	applyAura(character, total)
+	applySixPack(character, record.Line == "Male" and total >= P.SixPack.MinLevel)
 	player:SetAttribute(P.LineAttribute, record.Line)
 	player:SetAttribute(P.LevelAttribute, total)
 	player:SetAttribute(P.StampAttribute, (tonumber(player:GetAttribute(P.StampAttribute)) or 0) + 1)

@@ -134,8 +134,9 @@ local function build()
 		for p = 1, PH.MaxLevel do
 			local pip = Instance.new("Frame")
 			pip.AnchorPoint = Vector2.new(0.5, 0.5)
-			pip.Position = UDim2.fromScale(0.5 + (p - (PH.MaxLevel + 1) / 2) * 0.15, 0.6)
-			pip.Size = UDim2.fromScale(0.1, 0.06)
+			local step = math.min(0.15, 0.86 / PH.MaxLevel)
+			pip.Position = UDim2.fromScale(0.5 + (p - (PH.MaxLevel + 1) / 2) * step, 0.6)
+			pip.Size = UDim2.fromScale(step * 0.75, 0.06)
 			pip.BackgroundColor3 = UI.DeepPurple
 			pip.ZIndex = 57
 			pip.Parent = card

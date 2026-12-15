@@ -177,6 +177,31 @@ local function roll(player: Player, state: PlayerData, count: number): any
 	return snapshot(player, state, true, if usedTickets then ("뽑기권 %d장 사용!"):format(count) else nil, results)
 end
 
+-- 등급 확정 뽑기 (코인 전용, Config.Gacha.GuaranteedRolls): 해당 등급 이상 1장
+local function rollGuaranteed(player: Player, state: PlayerData, rollId: string): any
+	local def = nil
+	for _, r in Gacha.GuaranteedRolls do
+		if r.Id == rollId then
+			def = r
+		end
+	end
+	if not def then
+		return snapshot(player, state, false, "없는 뽑기예요.")
+	end
+	if not EconomyService.TrySpendCoins(player, def.Coins) then
+		return snapshot(player, state, false, ("코인이 부족해요. %s에는 %d코인이 필요해요."):format(def.Label, def.Coins))
+	end
+	local grade = rollGradeAtLeast(def.Grade)
+	local sig = rollSigOfGrade(grade)
+	local result = grantSig(player, state, sig)
+	if gradeRank(sig.Rarity) >= gradeRank(Gacha.AnnounceGrade) then
+		local label = Gacha.GradeLabels[sig.Rarity] or sig.Rarity
+		notifyRemote:FireAllClients(("%s님이 %s 시그 [%s] 획득!"):format(player.DisplayName, label, sig.Name))
+	end
+	local gradeLabel = Gacha.GradeLabels[sig.Rarity] or sig.Rarity
+	return snapshot(player, state, true, ("[%s] %s 획득!%s"):format(gradeLabel, sig.Name, if result.New then " (NEW)" else ""), { result })
+end
+
 local function equip(player: Player, state: PlayerData, sigId: string): any
 	local def = SigCatalog.Get(sigId)
 	if not def or (state.Inventory[sigId] or 0) <= 0 then
@@ -215,6 +240,8 @@ local function onInvoke(player: Player, action: any, sigId: any): any
 		return roll(player, state, 1)
 	elseif action == "Roll10" then
 		return roll(player, state, 10)
+	elseif action == "RollAtLeast" and typeof(sigId) == "string" then
+		return rollGuaranteed(player, state, sigId)
 	elseif action == "Equip" and typeof(sigId) == "string" then
 		return equip(player, state, sigId)
 	end

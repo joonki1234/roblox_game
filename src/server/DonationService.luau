@@ -45,8 +45,19 @@ function DonationService.GetSeatMultiplier(player: Player): number
 end
 
 -- 개인 후원 배율: 좌석 x 댄스 레벨 (sig = true면 장착 시그 등급 배율까지)
+-- 후원 부스터(소모품): Player Attribute DonationBoost가 살아 있으면 곱한다
+local function boostMultiplier(player: Player): number
+	local items = Config.Items
+	local value = player:GetAttribute(items.BoostAttribute)
+	local untilAt = player:GetAttribute(items.BoostUntilAttribute)
+	if typeof(value) == "number" and typeof(untilAt) == "number" and workspace:GetServerTimeNow() < untilAt then
+		return value
+	end
+	return 1
+end
+
 local function personalMultiplier(player: Player, sig: boolean): number
-	local mult = DonationService.GetSeatMultiplier(player) * DanceExpService.GetDonationBonus(player)
+	local mult = DonationService.GetSeatMultiplier(player) * DanceExpService.GetDonationBonus(player) * boostMultiplier(player)
 	if sig then
 		mult *= SigGachaService.GetPerks(player).DonationMultiplier
 	end

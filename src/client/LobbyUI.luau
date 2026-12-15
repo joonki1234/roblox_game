@@ -719,8 +719,35 @@ local function renderCosmetics(snapshot: any)
 	if typeof(snapshot) ~= "table" or typeof(snapshot.Unlocked) ~= "table" then
 		return
 	end
+	-- 의상 세트 (맨 위)
+	for si, set in Config.Items.Sets do
+		local row = Instance.new("Frame")
+		row.LayoutOrder = -100 + si
+		row.Size = UDim2.new(1, -10, 0, 52)
+		row.BackgroundColor3 = UI.Card
+		row.BackgroundTransparency = 0.05
+		row.BorderSizePixel = 0
+		row.Parent = cosmeticList
+		UIKit.Corner(row, 0.2)
+		UIKit.Stroke(row, set.Color, 2)
+		UIKit.Label(row, { Text = ("[세트] %s"):format(set.Name), Pos = UDim2.fromScale(0.04, 0.08), Size = UDim2.fromScale(0.68, 0.5), Align = Enum.TextXAlignment.Left, Color = set.Color })
+		UIKit.Label(row, { Text = ("%s코인 · 5종 한 번에 장착"):format(UIKit.Comma(set.Coins)), Pos = UDim2.fromScale(0.04, 0.58), Size = UDim2.fromScale(0.68, 0.34), Align = Enum.TextXAlignment.Left, Color = UI.SubText, Font = UI.FontBody })
+		local b = UIKit.Button(row, { Text = "세트", Pos = UDim2.fromScale(0.76, 0.18), Size = UDim2.fromScale(0.21, 0.64), Style = "Gold" })
+		local id = set.Id
+		b.Activated:Connect(function()
+			local result = ClientState.Item("BuySet", id)
+			if typeof(result) == "table" then
+				cosmeticMessage.Text = tostring(result.Message or "")
+				renderCosmetics(result)
+				if result.Ok then
+					UIKit.PlaySound("Reward")
+					task.delay(1.2, rebuildShowcase)
+				end
+			end
+		end)
+	end
 	for i, item in Config.Items.Cosmetics do
-		local equipped = snapshot.Head == item.Id or snapshot.Aura == item.Id or snapshot.Back == item.Id or snapshot.Prop == item.Id
+		local equipped = snapshot[item.Slot] == item.Id
 		local unlocked = snapshot.Unlocked[item.Id] == true
 		local row = Instance.new("Frame")
 		row.LayoutOrder = i

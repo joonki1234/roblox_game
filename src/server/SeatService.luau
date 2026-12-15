@@ -854,6 +854,27 @@ function SeatService.ForceThrone(buyer: Player, protectSeconds: number): (boolea
 	return true, current, nil
 end
 
+-- 방송 방해 폭죽: 대표석 보호를 즉시 끝낸다 (바로 도전 가능). 대표가 없거나 진행 중이면 false
+function SeatService.BreakThroneProtection(): boolean
+	local t = throne
+	if not t or not t.Owner or t.Away then
+		return false
+	end
+	t.ProtectUntil = 0
+	t.OwnerSince = os.clock() - Config.Seats.ThroneProtectSeconds - 600
+	return true
+end
+
+-- 대표석 방패: 내가 대표일 때 보호 시간을 seconds만큼 늘린다
+function SeatService.ExtendThroneProtection(player: Player, seconds: number): boolean
+	local t = throne
+	if not t or t.Owner ~= player then
+		return false
+	end
+	t.ProtectUntil = math.max(t.ProtectUntil, os.clock()) + seconds
+	return true
+end
+
 -- 시청자로 전환: 앉아 있던 자리를 비운다.
 function SeatService.Leave(player: Player): boolean
 	local record = seatOf[player]

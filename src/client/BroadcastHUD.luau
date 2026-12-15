@@ -50,7 +50,7 @@ local coinsLabel: TextLabel
 local ticketsLabel: TextLabel
 local viewersLabel: TextLabel
 local donorRows: { TextLabel } = {}
-local rankRows: { { Frame: Frame, Cells: { TextLabel } } } = {}
+local rankRows: { { Frame: Frame, Cells: { TextLabel }, Face: ImageLabel? } } = {}
 local sigCard: Frame
 local sigArt: GuiObject? = nil
 local sigGrade: TextLabel
@@ -359,6 +359,8 @@ local function buildRight()
 	end)
 	coinsLabel = UIKit.Chip(root, { Pos = UDim2.fromScale(x + 0.08, 0.012), Size = UDim2.fromScale(0.095, 0.055), Icon = "Coin" })
 	ticketsLabel = UIKit.Chip(root, { Pos = UDim2.fromScale(x + 0.18, 0.012), Size = UDim2.fromScale(w - 0.18, 0.055), Icon = "Ticket", IconColor = UI.Gold })
+	UIKit.Script(coinsLabel)
+	UIKit.Script(ticketsLabel)
 
 	-- 큰손 후원 TOP + 시청자 수
 	local donors = panel(root, "Donors", UDim2.fromScale(x, 0.075), UDim2.fromScale(w, 0.185), UI.Gold)
@@ -399,7 +401,22 @@ local function buildRight()
 			table.insert(cells, UIKit.Label(row, { Text = "", Pos = UDim2.fromScale(c[2] :: number, 0.08), Size = UDim2.fromScale(c[3] :: number, 0.84), Font = UI.Font }))
 		end
 		cells[3].TextXAlignment = Enum.TextXAlignment.Left
-		table.insert(rankRows, { Frame = row, Cells = cells })
+		-- 닉네임 왼쪽 아바타 얼굴 썸네일 (원형, 금빛 테두리)
+		cells[3].Position = UDim2.fromScale(0.375, 0.08)
+		cells[3].Size = UDim2.fromScale(0.235, 0.84)
+		local face = Instance.new("ImageLabel")
+		face.Name = "Face"
+		face.BackgroundColor3 = UI.Plum
+		face.BorderSizePixel = 0
+		face.AnchorPoint = Vector2.new(0, 0.5)
+		face.Position = UDim2.fromScale(0.31, 0.5)
+		face.Size = UDim2.fromScale(0.9, 0.9)
+		face.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		face.ScaleType = Enum.ScaleType.Crop
+		face.Parent = row
+		UIKit.Corner(face, 1)
+		UIKit.Stroke(face, UI.Gold, 1.2, 0.2)
+		table.insert(rankRows, { Frame = row, Cells = cells, Face = face })
 	end
 end
 
@@ -473,10 +490,15 @@ local function refreshRank()
 		local spec = ClientState.ChannelSpec(ClientState.GetChannel(p))
 		local cells = row.Cells
 		cells[1].Text = tostring(i)
+		UIKit.Script(cells[1])
 		cells[1].TextColor3 = if i <= 3 then UI.Gold else UI.Text
 		cells[2].Text = tierText
 		cells[2].TextColor3 = if isCeo then UI.Gold else UI.Gold:Lerp(UI.Lavender, 0.45)
 		cells[3].Text = p.DisplayName
+		local face = row.Face
+		if face then
+			face.Image = ("rbxthumb://type=AvatarHeadShot&id=%d&w=48&h=48"):format(p.UserId)
+		end
 		cells[3].TextColor3 = spec.Color:Lerp(Color3.new(1, 1, 1), 0.4)
 		cells[4].Text = UIKit.Comma(entry.Balloons)
 		cells[5].Text = UIKit.Comma(if typeof(contrib) == "number" then contrib else 0)

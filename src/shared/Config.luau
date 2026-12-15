@@ -601,7 +601,7 @@ Config.Seats = {
 	-- 대표석 도전(스틸): 2단계 메인 부스 스틸 규칙을 대표석 전용으로 유지
 	ThroneProtectSeconds = 15, -- 착석 직후 도전이 막히는 보호 시간(초)
 	ThroneChallengeCooldown = 8, -- 같은 도전자의 연속 도전 간격(초). 밀려난 직전 주인에게도 적용
-	ThroneStealCoinCost = 100,
+	ThroneStealCoinCost = 300,
 	FreeStealOnBalloonLead = true, -- 도전자 누적 별풍선이 더 많으면 무료
 
 	ThroneStatus = "대표석",
@@ -651,11 +651,13 @@ Config.Seats = {
 -- 코인 경제 (대표석 도전 비용, 이후 가챠 재원)
 -- ============================================================
 
+-- 밸런스(4차): 코인은 천천히 모이고(분당 약 30코인 = 시간당 1,800), 쓸 곳은 많다.
+-- 피지컬 라인 하나 만렙 약 13만 코인, 신화 확정 뽑기 3만 코인 → 며칠에 걸쳐 키우는 구조. 로벅스 상품은 별도.
 Config.Economy = {
 	CoinStatName = "Coins",
-	StartingCoins = 300,
-	IncomeInterval = 5, -- 전원 기본 코인 지급 주기(초)
-	IncomePerTick = 10,
+	StartingCoins = 150,
+	IncomeInterval = 10, -- 전원 기본 코인 지급 주기(초)
+	IncomePerTick = 5,
 }
 
 -- ============================================================
@@ -961,8 +963,14 @@ Config.DonationLines = {
 -- ============================================================
 
 Config.Gacha = {
-	SingleCost = 100, -- 1회 뽑기 코인
-	TenCost = 900, -- 10회 연속 뽑기 코인 (1회 x10보다 10% 저렴)
+	SingleCost = 250, -- 1회 뽑기 코인
+	TenCost = 2250, -- 10회 연속 뽑기 코인 (1회 x10보다 10% 저렴)
+	-- 등급 확정 뽑기 (코인 전용, 상점 [충전/교환] 탭): 해당 등급 이상 1장 확정
+	GuaranteedRolls = {
+		{ Id = "roll_rare", Grade = "Rare", Coins = 3000, Label = "희귀 이상 확정 뽑기" },
+		{ Id = "roll_epic", Grade = "Epic", Coins = 9000, Label = "영웅 이상 확정 뽑기" },
+		{ Id = "roll_mythic", Grade = "Mythic", Coins = 30000, Label = "신화 확정 뽑기" },
+	} :: { { Id: string, Grade: string, Coins: number, Label: string } },
 	-- 등급 확률(가중치, 합 100). 등급을 먼저 뽑고 그 등급 안에서 시그를 균등하게 고른다.
 	Rates = {
 		{ Grade = "Common", Weight = 55 },
@@ -973,7 +981,7 @@ Config.Gacha = {
 	-- 10회 연속 뽑기 보장: 마지막 1장까지 이 등급 이상이 없으면 마지막 1장을 이 등급으로 다시 뽑는다
 	TenPullGuarantee = "Rare",
 	-- 이미 가진 시그를 또 뽑으면 보유 수만 늘고, 등급별 코인을 일부 돌려준다
-	DuplicateRefund = { Common = 10, Rare = 25, Epic = 60, Mythic = 150 } :: { [string]: number },
+	DuplicateRefund = { Common = 5, Rare = 12, Epic = 30, Mythic = 80 } :: { [string]: number },
 	StarterSigId = "sig_office_groove", -- 입장 시 무료 지급·자동 장착
 	-- 시그 뽑기권: 있으면 코인 대신 먼저 쓴다 (1회 = 1장, 10회 = 10장). 접속 보상·교환으로 얻는다.
 	TicketAttribute = "GachaTickets", -- Player Attribute (서버 권위, 세션 단위)
@@ -1242,7 +1250,11 @@ Config.UI = {
 	FontBlack = Enum.Font.GothamBlack, -- 숫자·강조
 	FontBody = Enum.Font.GothamMedium, -- 본문
 	FontTitle = Enum.Font.FredokaOne, -- 로고·큰 제목
-	FontAccent = Enum.Font.Merriweather, -- 영문 태그라인·장식 문구 (LIVE, LOBBY 등)
+	FontAccent = Enum.Font.Merriweather, -- 영문 장식 문구 표시용 키 (UIKit.Label이 아래 필기체 FontFace로 바꿔 그린다)
+	-- 사용자 지정 필기체 2종 (Roblox 공식 FontFamily 에셋, 무료 확인 2026-12-15). 한글 글리프가 없어서
+	-- 영문 타이틀·헤더·뱃지·숫자·장식 문구에만 쓰고, 한글 문장은 Gotham(한글은 Roblox 기본 CJK 글꼴로 대체)과 짝을 맞춘다.
+	FaceScript = Font.fromId(12187361943), -- Parisienne: 우아한 장식 문구·영문 서명
+	FaceScriptBold = Font.fromId(8764312106, Enum.FontWeight.Bold), -- Dancing Script Bold: 뱃지·영문 헤더·숫자
 
 	-- 럭셔리 퍼플 팔레트 (모든 패널·버튼·칩이 이 색만 쓴다)
 	DeepPurple = Color3.fromRGB(28, 12, 48),
@@ -1399,20 +1411,20 @@ Config.Contribution = {
 Config.Attendance = {
 	DataStoreName = "ExcelAttendance_v1",
 	Days = {
-		{ Coins = 200, Tickets = 0 },
-		{ Coins = 300, Tickets = 0 },
-		{ Coins = 300, Tickets = 1 },
-		{ Coins = 500, Tickets = 0 },
+		{ Coins = 100, Tickets = 0 },
+		{ Coins = 150, Tickets = 0 },
+		{ Coins = 150, Tickets = 0 },
+		{ Coins = 250, Tickets = 0 },
+		{ Coins = 250, Tickets = 1 },
+		{ Coins = 350, Tickets = 0 },
 		{ Coins = 500, Tickets = 1 },
-		{ Coins = 700, Tickets = 1 },
-		{ Coins = 1000, Tickets = 3 },
 	} :: { { Coins: number, Tickets: number } },
 	-- 누적 출석 보너스 (총 출석일 -> 보상)
 	Milestones = {
-		{ Total = 3, Coins = 300, Tickets = 1 },
-		{ Total = 7, Coins = 1000, Tickets = 2 },
-		{ Total = 14, Coins = 2000, Tickets = 5 },
-		{ Total = 30, Coins = 5000, Tickets = 10 },
+		{ Total = 3, Coins = 150, Tickets = 0 },
+		{ Total = 7, Coins = 500, Tickets = 1 },
+		{ Total = 14, Coins = 1000, Tickets = 2 },
+		{ Total = 30, Coins = 2500, Tickets = 5 },
 	} :: { { Total: number, Coins: number, Tickets: number } },
 }
 
@@ -1425,14 +1437,14 @@ Config.Attendance = {
 Config.Items = {
 	RequestCooldown = 0.4,
 	Exchange = {
-		{ Id = "ticket1", Label = "시그 뽑기권 1장", Coins = 100, Tickets = 1 },
-		{ Id = "ticket10", Label = "시그 뽑기권 10장", Coins = 900, Tickets = 10 },
+		{ Id = "ticket1", Label = "시그 뽑기권 1장", Coins = 250, Tickets = 1 },
+		{ Id = "ticket10", Label = "시그 뽑기권 10장", Coins = 2250, Tickets = 10 },
 	} :: { { Id: string, Label: string, Coins: number, Tickets: number } },
 	Gifts = {
-		{ Id = "heart", Name = "하트", Cost = 20, Tension = 3, Hype = 1, Contribution = 20, Image = "HeartRed", Color = Color3.fromRGB(255, 80, 120) },
-		{ Id = "balloon", Name = "별 풍선 다발", Cost = 80, Tension = 8, Hype = 2, Contribution = 90, Image = "Balloon", Color = Color3.fromRGB(255, 210, 60) },
-		{ Id = "firework", Name = "불꽃놀이", Cost = 200, Tension = 18, Hype = 4, Contribution = 250, Image = "Firework", Color = Color3.fromRGB(255, 140, 40) },
-		{ Id = "crown", Name = "황금 왕관", Cost = 600, Tension = 35, Hype = 8, Contribution = 800, Image = "Crown", Color = Color3.fromRGB(255, 230, 120) },
+		{ Id = "heart", Name = "하트", Cost = 50, Tension = 3, Hype = 1, Contribution = 20, Image = "HeartRed", Color = Color3.fromRGB(255, 80, 120) },
+		{ Id = "balloon", Name = "별 풍선 다발", Cost = 200, Tension = 8, Hype = 2, Contribution = 90, Image = "Balloon", Color = Color3.fromRGB(255, 210, 60) },
+		{ Id = "firework", Name = "불꽃놀이", Cost = 500, Tension = 18, Hype = 4, Contribution = 250, Image = "Firework", Color = Color3.fromRGB(255, 140, 40) },
+		{ Id = "crown", Name = "황금 왕관", Cost = 1500, Tension = 35, Hype = 8, Contribution = 800, Image = "Crown", Color = Color3.fromRGB(255, 230, 120) },
 	} :: { { Id: string, Name: string, Cost: number, Tension: number, Hype: number, Contribution: number, Image: string, Color: Color3 } },
 	-- 치장: Unlock.Kind = "Free" | "DanceLevel" | "Attendance"(누적 출석일) | "Coins"(코인으로 1회 구매) | "Robux"(Config.Monetization 상품)
 	-- Slot: Head(머리) / Back(등) / Prop(소품, 캐릭터 옆) / Aura(파티클 오라). Style은 서버 ItemService가 만드는 3D 모양.
@@ -1442,7 +1454,7 @@ Config.Items = {
 		{ Id = "hb_cyan", Slot = "Head", Name = "시안 네온 머리띠", Color = Color3.fromRGB(60, 230, 255), Unlock = { Kind = "DanceLevel", Value = 5 } },
 		{ Id = "hb_gold", Slot = "Head", Name = "황금 네온 머리띠", Color = Color3.fromRGB(255, 205, 60), Unlock = { Kind = "DanceLevel", Value = 15 } },
 		{ Id = "hb_rainbow", Slot = "Head", Name = "무지개 머리띠", Color = Color3.fromRGB(255, 255, 255), Rainbow = true, Unlock = { Kind = "Attendance", Value = 7 } },
-		{ Id = "crown_neon", Slot = "Head", Style = "Crown", Name = "네온 크라운", Color = Color3.fromRGB(190, 110, 255), Accent = Color3.fromRGB(255, 220, 120), Unlock = { Kind = "Coins", Value = 2500 } },
+		{ Id = "crown_neon", Slot = "Head", Style = "Crown", Name = "네온 크라운", Color = Color3.fromRGB(190, 110, 255), Accent = Color3.fromRGB(255, 220, 120), Unlock = { Kind = "Coins", Value = 4500 } },
 		{ Id = "crown_royal", Slot = "Head", Style = "Crown", Name = "로열 다이아 크라운", Color = Color3.fromRGB(255, 205, 60), Accent = Color3.fromRGB(120, 230, 255), Rainbow = false, Unlock = { Kind = "Robux", Value = 0 } },
 		{ Id = "halo_angel", Slot = "Head", Style = "Halo", Name = "천사 링", Color = Color3.fromRGB(255, 245, 200), Unlock = { Kind = "Coins", Value = 1800 } },
 
@@ -1464,12 +1476,62 @@ Config.Items = {
 		{ Id = "fx_galaxy", Slot = "Aura", Style = "Swirl", Name = "갤럭시 소용돌이", Texture = "Sparkle", Color = Color3.fromRGB(130, 90, 255), Accent = Color3.fromRGB(80, 220, 255), Unlock = { Kind = "Coins", Value = 3500 } },
 		{ Id = "fx_flame", Slot = "Aura", Style = "Flame", Name = "보라 불꽃", Color = Color3.fromRGB(200, 90, 255), Accent = Color3.fromRGB(255, 120, 220), Unlock = { Kind = "Coins", Value = 2800 } },
 		{ Id = "fx_lightning", Slot = "Aura", Style = "Lightning", Name = "네온 번개", Color = Color3.fromRGB(120, 220, 255), Accent = Color3.fromRGB(255, 255, 255), Unlock = { Kind = "Coins", Value = 3200 } },
+
+		-- (4차) FD 상점 확장: 왕관·링·날개·마이크·오라·펫 (코인 구매)
+		{ Id = "crown_gold", Slot = "Head", Style = "Crown", Name = "황금 왕관", Color = Color3.fromRGB(255, 205, 60), Accent = Color3.fromRGB(255, 255, 255), Unlock = { Kind = "Coins", Value = 6000 } },
+		{ Id = "crown_cyan", Slot = "Head", Style = "Crown", Name = "사이버 크라운", Color = Color3.fromRGB(80, 230, 255), Accent = Color3.fromRGB(255, 255, 255), Unlock = { Kind = "Coins", Value = 5000 } },
+		{ Id = "crown_ruby", Slot = "Head", Style = "Crown", Name = "루비 크라운", Color = Color3.fromRGB(255, 70, 90), Accent = Color3.fromRGB(255, 210, 120), Unlock = { Kind = "Coins", Value = 5500 } },
+		{ Id = "crown_rainbow", Slot = "Head", Style = "Crown", Name = "무지개 크라운", Color = Color3.fromRGB(255, 255, 255), Accent = Color3.fromRGB(255, 255, 255), Rainbow = true, Unlock = { Kind = "Coins", Value = 12000 } },
+		{ Id = "halo_gold", Slot = "Head", Style = "Halo", Name = "황금 링", Color = Color3.fromRGB(255, 205, 60), Unlock = { Kind = "Coins", Value = 4000 } },
+		{ Id = "halo_purple", Slot = "Head", Style = "Halo", Name = "보라 네온 링", Color = Color3.fromRGB(190, 110, 255), Unlock = { Kind = "Coins", Value = 3500 } },
+		{ Id = "wings_white", Slot = "Back", Style = "Wings", Name = "화이트 엔젤 날개", Color = Color3.fromRGB(255, 255, 255), Accent = Color3.fromRGB(255, 220, 240), Unlock = { Kind = "Coins", Value = 7000 } },
+		{ Id = "wings_cyber", Slot = "Back", Style = "Wings", Name = "사이버 날개", Color = Color3.fromRGB(60, 230, 255), Accent = Color3.fromRGB(40, 90, 255), Unlock = { Kind = "Coins", Value = 8000 } },
+		{ Id = "wings_flame", Slot = "Back", Style = "Wings", Name = "불꽃 날개", Color = Color3.fromRGB(255, 120, 40), Accent = Color3.fromRGB(255, 40, 80), Unlock = { Kind = "Coins", Value = 9000 } },
+		{ Id = "wings_dark", Slot = "Back", Style = "Wings", Name = "다크 퍼플 날개", Color = Color3.fromRGB(90, 30, 160), Accent = Color3.fromRGB(200, 120, 255), Unlock = { Kind = "Coins", Value = 8500 } },
+		{ Id = "mic_pearl", Slot = "Prop", Style = "StandMic", Name = "펄 화이트 스탠드 마이크", Color = Color3.fromRGB(245, 240, 255), Accent = Color3.fromRGB(255, 190, 230), Unlock = { Kind = "Coins", Value = 4000 } },
+		{ Id = "mic_chrome", Slot = "Prop", Style = "StandMic", Name = "크롬 스탠드 마이크", Color = Color3.fromRGB(200, 220, 235), Accent = Color3.fromRGB(80, 230, 255), Unlock = { Kind = "Coins", Value = 4500 } },
+		{ Id = "mic_ruby", Slot = "Prop", Style = "StandMic", Name = "루비 스탠드 마이크", Color = Color3.fromRGB(255, 70, 90), Accent = Color3.fromRGB(40, 10, 20), Unlock = { Kind = "Coins", Value = 4500 } },
+		{ Id = "fx_rose", Slot = "Aura", Style = "Swirl", Name = "장미꽃잎 소용돌이", Texture = "HeartRed", Color = Color3.fromRGB(255, 90, 140), Accent = Color3.fromRGB(255, 200, 220), Unlock = { Kind = "Coins", Value = 5000 } },
+		{ Id = "fx_gold_flame", Slot = "Aura", Style = "Flame", Name = "황금 불꽃", Color = Color3.fromRGB(255, 200, 60), Accent = Color3.fromRGB(255, 120, 40), Unlock = { Kind = "Coins", Value = 7000 } },
+		{ Id = "fx_ice", Slot = "Aura", Style = "Lightning", Name = "아이스 스파크", Color = Color3.fromRGB(170, 240, 255), Accent = Color3.fromRGB(255, 255, 255), Unlock = { Kind = "Coins", Value = 6000 } },
+		{ Id = "aura_neon_ring", Slot = "Aura", Style = "VipRing", Name = "네온 퍼플 링 오라", Texture = "Sparkle", Color = Color3.fromRGB(190, 110, 255), Accent = Color3.fromRGB(80, 230, 255), Unlock = { Kind = "Coins", Value = 8000 } },
+		{ Id = "pet_gold_orb", Slot = "Pet", Style = "Pet", Shape = "Orb", Name = "황금 오브 펫", Color = Color3.fromRGB(255, 205, 60), Unlock = { Kind = "Coins", Value = 5000 } },
+		{ Id = "pet_neon_cube", Slot = "Pet", Style = "Pet", Shape = "Cube", Name = "네온 큐브 펫", Color = Color3.fromRGB(190, 110, 255), Unlock = { Kind = "Coins", Value = 4500 } },
+		{ Id = "pet_heart", Slot = "Pet", Style = "Pet", Shape = "Heart", Name = "하트 펫", Color = Color3.fromRGB(255, 110, 170), Unlock = { Kind = "Coins", Value = 4500 } },
+		{ Id = "pet_star", Slot = "Pet", Style = "Pet", Shape = "Star", Name = "별 펫", Color = Color3.fromRGB(80, 230, 255), Unlock = { Kind = "Coins", Value = 5500 } },
+		{ Id = "pet_flame_orb", Slot = "Pet", Style = "Pet", Shape = "Orb", Name = "불꽃 오브 펫", Color = Color3.fromRGB(255, 110, 50), Unlock = { Kind = "Coins", Value = 5500 } },
+		{ Id = "pet_diamond", Slot = "Pet", Style = "Pet", Shape = "Diamond", Name = "다이아 펫", Color = Color3.fromRGB(170, 240, 255), Unlock = { Kind = "DanceLevel", Value = 30 } },
+		{ Id = "none_pet", Slot = "Pet", Name = "펫 없음", Unlock = { Kind = "Free", Value = 0 } },
 	} :: { any },
-	SlotLabels = { Head = "머리", Back = "등", Prop = "소품", Aura = "오라" } :: { [string]: string },
-	SlotAttributes = { Head = "CosmeticHead", Back = "CosmeticBack", Prop = "CosmeticProp", Aura = "CosmeticAura" } :: { [string]: string },
-	SlotDefaults = { Head = "hb_pink", Back = "none_back", Prop = "none_prop", Aura = "none_aura" } :: { [string]: string },
+	SlotLabels = { Head = "머리", Back = "등", Prop = "소품", Aura = "오라", Pet = "펫" } :: { [string]: string },
+	SlotAttributes = { Head = "CosmeticHead", Back = "CosmeticBack", Prop = "CosmeticProp", Aura = "CosmeticAura", Pet = "CosmeticPet" } :: { [string]: string },
+	SlotDefaults = { Head = "hb_pink", Back = "none_back", Prop = "none_prop", Aura = "none_aura", Pet = "none_pet" } :: { [string]: string },
+	SlotOrder = { "Head", "Back", "Prop", "Aura", "Pet" } :: { string },
 	-- 캐릭터에 붙는 치장 모델 이름 (로비 쇼케이스가 이 이름들을 복사해 간다)
-	ModelNames = { "CosmeticHead", "CosmeticBack", "CosmeticProp", "CosmeticFx" } :: { string },
+	ModelNames = { "CosmeticHead", "CosmeticBack", "CosmeticProp", "CosmeticFx", "CosmeticPet" } :: { string },
+	-- 의상 세트: 한 번에 사서 전부 장착 (개별 가격 합보다 저렴). Items는 Cosmetics Id 목록
+	Sets = {
+		{ Id = "set_royal", Name = "로열 VIP 세트", Items = { "crown_gold", "wings_gold", "mic_gold", "aura_star", "pet_gold_orb" }, Coins = 22000, Color = Color3.fromRGB(255, 205, 60) },
+		{ Id = "set_neon", Name = "네온 클럽 세트", Items = { "crown_neon", "wings_holo", "mic_neon", "fx_galaxy", "pet_neon_cube" }, Coins = 18000, Color = Color3.fromRGB(190, 110, 255) },
+		{ Id = "set_angel", Name = "엔젤 아이돌 세트", Items = { "halo_angel", "wings_white", "mic_pearl", "aura_heart", "pet_heart" }, Coins = 16000, Color = Color3.fromRGB(255, 220, 240) },
+		{ Id = "set_cyber", Name = "사이버 스타 세트", Items = { "crown_cyan", "wings_cyber", "mic_chrome", "fx_lightning", "pet_star" }, Coins = 20000, Color = Color3.fromRGB(80, 230, 255) },
+		{ Id = "set_flame", Name = "인페르노 세트", Items = { "crown_ruby", "wings_flame", "mic_ruby", "fx_flame", "pet_flame_orb" }, Coins = 21000, Color = Color3.fromRGB(255, 90, 90) },
+	} :: { { Id: string, Name: string, Items: { string }, Coins: number, Color: Color3 } },
+	-- 방송 소모품·어그로/버프 아이템 (사서 바로 사용, 서버 ItemService "UseItem")
+	--  Kind: DonationBoost(시청자 AI 후원 배율, Seconds) / NextTurn(다음 시그 턴 내 차례, 착석 필요) / Intrude(남의 시그 턴에 마이크 난입: 호응 + 내 참여도)
+	--        Jam(대표석 보호 즉시 해제 + 진행 중 시그 호응 깎기) / Tension(스튜디오 텐션) / Hype(진행 중 시그 호응) / Shield(내 대표석 보호 연장)
+	Consumables = {
+		{ Id = "booster", Name = "후원 부스터", Desc = "10분 동안 시청자 후원 x1.5", Kind = "DonationBoost", Value = 1.5, Seconds = 600, Coins = 2500, Image = "StarBurst", Color = Color3.fromRGB(255, 205, 60) },
+		{ Id = "booster_super", Name = "슈퍼 부스터", Desc = "5분 동안 시청자 후원 x2", Kind = "DonationBoost", Value = 2, Seconds = 300, Coins = 6000, Image = "Firework", Color = Color3.fromRGB(255, 140, 60) },
+		{ Id = "cuesheet", Name = "황금 큐시트", Desc = "다음 시그 턴을 내 차례로 (착석 필요)", Kind = "NextTurn", Value = 0, Seconds = 0, Coins = 4000, Image = "Ticket", Color = Color3.fromRGB(255, 225, 120) },
+		{ Id = "mic_intrude", Name = "마이크 난입권", Desc = "남의 시그 턴에 난입: 호응 +15, 내 참여도 +8", Kind = "Intrude", Value = 15, Seconds = 0, Coins = 3000, Image = "Mic", Color = Color3.fromRGB(120, 230, 255) },
+		{ Id = "jammer", Name = "방송 방해 폭죽", Desc = "대표석 보호 즉시 해제 + 시그 호응 -10", Kind = "Jam", Value = 10, Seconds = 0, Coins = 3500, Image = "Firework", Color = Color3.fromRGB(255, 90, 120) },
+		{ Id = "tension_bomb", Name = "텐션 폭탄", Desc = "스튜디오 텐션 +35", Kind = "Tension", Value = 35, Seconds = 0, Coins = 1500, Image = "Sparkle", Color = Color3.fromRGB(220, 120, 255) },
+		{ Id = "megaphone", Name = "응원 메가폰", Desc = "진행 중 시그 호응 +12", Kind = "Hype", Value = 12, Seconds = 0, Coins = 1200, Image = "HeartRed", Color = Color3.fromRGB(255, 120, 170) },
+		{ Id = "throne_shield", Name = "대표석 방패", Desc = "내 대표석 도전 보호 +60초", Kind = "Shield", Value = 0, Seconds = 60, Coins = 5000, Image = "Crown", Color = Color3.fromRGB(255, 205, 60) },
+	} :: { { Id: string, Name: string, Desc: string, Kind: string, Value: number, Seconds: number, Coins: number, Image: string, Color: Color3 } },
+	BoostAttribute = "DonationBoost", -- Player Attribute: 현재 부스터 배율
+	BoostUntilAttribute = "DonationBoostUntil", -- Player Attribute: 부스터 종료 시각(workspace:GetServerTimeNow 기준)
 	EquippedHeadAttribute = "CosmeticHead",
 	EquippedAuraAttribute = "CosmeticAura",
 }
@@ -1541,8 +1603,9 @@ Config.Physique = {
 	LineAttribute = "PhysiqueLine", -- Player Attribute: "Male" | "Female"
 	LevelAttribute = "PhysiqueLevel", -- Player Attribute: 지금 라인의 총 단계 (뱃지·오라용)
 	StampAttribute = "PhysiqueStamp", -- Player Attribute: 외형이 바뀔 때마다 증가 (로비 쇼케이스 갱신 신호)
-	MaxLevel = 5,
-	Costs = { 150, 300, 500, 800, 1200 } :: { number }, -- 다음 단계 비용(코인). n단계 -> n+1단계 = Costs[n+1]
+	-- 트랙 3개 x 10단계 = 라인당 총 30단계. 단계가 오를수록 비용이 가파르게 오른다 (라인 1개 만렙 약 15만 코인)
+	MaxLevel = 10,
+	Costs = { 400, 700, 1100, 1700, 2500, 3600, 5000, 7000, 9500, 13000 } :: { number }, -- 다음 단계 비용(코인). n단계 -> n+1단계 = Costs[n+1]
 	RequestCooldown = 0.35,
 	SaveDebounce = 6, -- 강화 후 이 시간 뒤 한 번에 저장(초). 퇴장·서버 종료 때도 저장
 	-- Roblox 아바타 허용 범위 (AvatarBodyRules CustomBuild 기본값)
@@ -1556,39 +1619,46 @@ Config.Physique = {
 	-- 총 단계(3트랙 합) -> 등급 이름·오라 색
 	Grades = {
 		{ Min = 0, Name = "루키", Color = Color3.fromRGB(196, 170, 255) },
-		{ Min = 4, Name = "라이징", Color = Color3.fromRGB(170, 120, 255) },
-		{ Min = 8, Name = "스타", Color = Color3.fromRGB(220, 120, 255) },
-		{ Min = 12, Name = "톱클래스", Color = Color3.fromRGB(255, 190, 240) },
-		{ Min = 15, Name = "레전드", Color = Color3.fromRGB(255, 208, 110) },
+		{ Min = 5, Name = "라이징", Color = Color3.fromRGB(170, 120, 255) },
+		{ Min = 10, Name = "스타", Color = Color3.fromRGB(220, 120, 255) },
+		{ Min = 15, Name = "톱클래스", Color = Color3.fromRGB(255, 150, 230) },
+		{ Min = 20, Name = "슈퍼스타", Color = Color3.fromRGB(255, 190, 120) },
+		{ Min = 25, Name = "레전드", Color = Color3.fromRGB(255, 208, 110) },
+		{ Min = 30, Name = "갓피지컬", Color = Color3.fromRGB(255, 240, 170) },
 	} :: { { Min: number, Name: string, Color: Color3 } },
-	AuraMinLevel = 8, -- 총 단계가 이 이상이면 은은한 피지컬 오라
+	AuraMinLevel = 6, -- 총 단계가 이 이상이면 피지컬 오라 (등급이 오를수록 입자 수·크기·밝기 증가)
+	-- 남자 BJ 식스팩: 총 단계가 이 이상이면 사용자 지정 에셋 Six pack T-shirt(Decal 11679122170 -> 이미지 11679122138)를
+	-- 상체 앞면 ShirtGraphic으로 입힌다. 원래 입고 있던 티셔츠 그래픽은 기억해 두었다가 조건이 풀리면 되돌린다.
+	SixPack = { MinLevel = 12, Graphic = "rbxassetid://11679122138" },
 	-- 로비 쇼케이스 아바타: 서버가 내 캐릭터 외형(HumanoidDescription + 지금 바디 스케일)으로 깨끗한 R15 모델을 만들어
 	-- ReplicatedStorage[LobbyAvatarFolder]["u_<UserId>"]에 둔다. 클라이언트는 이것을 복제해 ViewportFrame에 세운다.
 	LobbyAvatarFolder = "LobbyAvatars",
 	-- 로비 쇼케이스 전용 연출(실제 캐릭터 스케일과 무관, 화면 연출만): 총 단계에 비례해 모델 전체를 균일 확대하고
 	-- 등급 색 오라 링·빛 번짐을 키운다. 카메라 프레이밍은 기준 키에 고정해 커지는 것이 화면에서 바로 보인다.
 	Showcase = {
-		MaxPresentScale = { Male = 1.18, Female = 1.1 }, -- 최대 단계일 때 쇼케이스 모델 배율
-		RingCountByGrade = { 0, 1, 2, 3, 3 }, -- Grades 순서별 회전 오라 링 수
+		MaxPresentScale = { Male = 1.25, Female = 1.12 }, -- 최대 단계일 때 쇼케이스 모델 배율
+		RingCountByGrade = { 0, 1, 1, 2, 2, 3, 3 }, -- Grades 순서별 회전 오라 링 수
 		UpgradeFlashSeconds = 0.9,
 	},
 	Lines = {
 		Male = {
 			Label = "남자 BJ",
 			Title = "피지컬 업그레이드",
+			-- 키(BodyHeight 최대 1.05) / 어깨·상체 덩치(BodyWidth·Depth 최대 1.0) / 근육형 체형(BodyType 1.0) + 12단계부터 식스팩
 			Tracks = {
 				{ Id = "Stature", Name = "키 성장", Desc = "키 비율", Icon = "Trophy", Targets = { BodyHeightScale = 1.05 } },
-				{ Id = "Frame", Name = "어깨·상체", Desc = "체격 폭·두께", Icon = "Crown", Targets = { BodyWidthScale = 1.0, BodyDepthScale = 1.0 } },
-				{ Id = "Athletic", Name = "피지컬 스타일", Desc = "탄탄한 체형", Icon = "StarBurst", Targets = { BodyTypeScale = 1.0, BodyProportionScale = 0 } },
+				{ Id = "Frame", Name = "어깨·상체 덩치", Desc = "체격 폭·두께", Icon = "Crown", Targets = { BodyWidthScale = 1.0, BodyDepthScale = 1.0 } },
+				{ Id = "Athletic", Name = "근육 피지컬", Desc = "근육형 체형", Icon = "StarBurst", Targets = { BodyTypeScale = 1.0, BodyProportionScale = 0 } },
 			} :: { PhysiqueTrack },
 		},
 		Female = {
 			Label = "여자 BJ",
 			Title = "스타일 업그레이드",
+			-- 키(BodyHeight 최대 1.05) / 슬림 라인(BodyWidth 0.76·Depth 0.85로 날씬하게) / 모델 비율(BodyProportion 1.0 = 길고 늘씬한 팔다리 비율)
 			Tracks = {
-				{ Id = "Stature", Name = "키 성장", Desc = "키 비율", Icon = "Trophy", Targets = { BodyHeightScale = 1.04 } },
-				{ Id = "Line", Name = "비율 밸런스", Desc = "슬림한 비율", Icon = "Sparkle", Targets = { BodyProportionScale = 1.0 } },
-				{ Id = "Silhouette", Name = "실루엣 라인", Desc = "우아한 체형", Icon = "Crown", Targets = { BodyTypeScale = 0.85 } },
+				{ Id = "Stature", Name = "키 성장", Desc = "키 비율", Icon = "Trophy", Targets = { BodyHeightScale = 1.05 } },
+				{ Id = "Line", Name = "슬림 라인", Desc = "날씬한 상체 라인", Icon = "Sparkle", Targets = { BodyWidthScale = 0.76, BodyDepthScale = 0.85 } },
+				{ Id = "Silhouette", Name = "모델 비율", Desc = "길고 늘씬한 비율", Icon = "Crown", Targets = { BodyProportionScale = 1.0, BodyTypeScale = 0.6 } },
 			} :: { PhysiqueTrack },
 		},
 	} :: { [string]: { Label: string, Title: string, Tracks: { PhysiqueTrack } } },

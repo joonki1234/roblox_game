@@ -50,7 +50,17 @@ local function isAlive(player: Player): boolean
 end
 
 -- 착석자 중 지난 퍼포머 다음 순서를 고른다.
+local priority: Player? = nil -- 황금 큐시트: 다음 시그 턴 우선권
+
 local function pickNext(): Player?
+	local first = priority
+	if first and (first.Parent == nil or not SeatService.GetSeatNumber(first)) then
+		priority = nil
+		first = nil
+	end
+	if first and isAlive(first) and not SeatService.IsAway(first) then
+		return first
+	end
 	local list = SeatService.GetSeatedInOrder()
 	if #list == 0 then
 		return nil
@@ -92,6 +102,9 @@ end
 local function runTurn(performer: Player, burst: boolean)
 	local cfg = Config.SigTurn
 	currentPerformer = performer
+	if priority == performer then
+		priority = nil -- 큐시트 사용 완료
+	end
 	if burst then
 		ChatHypeService.SpendTension(cfg.TensionSpendOnBurst)
 	end
@@ -171,7 +184,7 @@ local function runTurn(performer: Player, burst: boolean)
 	-- 퍼포머 본인 채팅은 호응에서 제외
 	local hype = 0
 	local function bump(amount: number)
-		hype += amount
+		hype = math.max(0, hype + amount)
 		StageThemeService.SetHype(hype)
 		StageThemeService.SetGrade(gradeForHype(baseGrade, hype))
 	end
@@ -276,6 +289,28 @@ function SigTurnService.AddHype(amount: number): boolean
 		return true
 	end
 	return false
+end
+
+-- 방송 방해 폭죽: 진행 중 시그 호응을 깎는다 (0 아래로는 안 내려감, 등급 테마는 그대로 유지)
+function SigTurnService.ReduceHype(amount: number): boolean
+	local fn = addHype
+	if fn and amount > 0 then
+		fn(-amount)
+		return true
+	end
+	return false
+end
+
+-- 황금 큐시트: 다음 시그 턴을 player에게 (이미 누가 잡았거나 지금 공연 중이면 false)
+function SigTurnService.Prioritize(player: Player): boolean
+	if priority ~= nil and priority ~= player and priority.Parent ~= nil then
+		return false
+	end
+	if currentPerformer == player then
+		return false
+	end
+	priority = player
+	return true
 end
 
 function SigTurnService.GetCurrentPerformer(): Player?

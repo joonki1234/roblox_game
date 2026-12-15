@@ -76,26 +76,77 @@ local function handle(result: any)
 	refreshHeader()
 end
 
+-- 카드 그리드 (4열). 상품 카드 공통 모양: 아이콘 · 이름 · 설명 · 버튼
+local function cardGrid(page: Frame, count: number, columns: number, heightScale: number?): Frame
+	local list = Instance.new("Frame")
+	list.Name = "Grid"
+	list.BackgroundTransparency = 1
+	list.BorderSizePixel = 0
+	list.Size = UDim2.fromScale(1, heightScale or 1)
+	list.Parent = page
+	local rows = math.max(1, math.ceil(count / columns))
+	local grid = Instance.new("UIGridLayout")
+	grid.CellSize = UDim2.fromScale(1 / columns - 0.012, 1 / rows - 0.03)
+	grid.CellPadding = UDim2.fromScale(0.012, 0.03)
+	grid.SortOrder = Enum.SortOrder.LayoutOrder
+	grid.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	grid.Parent = list
+	return list
+end
+
+local function productCard(list: Frame, order: number, image: string, color: Color3, title: string, desc: string, buttonText: string, style: string?): TextButton
+	local card = UIKit.Panel(list, { Name = "Card" .. order, Size = UDim2.fromScale(0.2, 0.6), Stroke = color, Dim = 0.2 })
+	card.LayoutOrder = order
+	local icon = UIKit.Image(card, { Image = image, Pos = UDim2.fromScale(0.5, 0.24), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.5, 0.3), Scale = Enum.ScaleType.Fit, Color = color:Lerp(Color3.new(1, 1, 1), 0.35), Fallback = { color } })
+	UIKit.Aspect(icon, 1)
+	UIKit.Label(card, { Text = title, Anchor = Vector2.new(0.5, 0.5), Pos = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.88, 0.11), Font = UI.FontBlack })
+	UIKit.Label(card, { Text = desc, Anchor = Vector2.new(0.5, 0.5), Pos = UDim2.fromScale(0.5, 0.65), Size = UDim2.fromScale(0.86, 0.14), Font = UI.FontBody, Color = UI.SubText })
+	return UIKit.Button(card, { Text = buttonText, Pos = UDim2.fromScale(0.5, 0.86), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.8, 0.14), Style = style or "Gold" })
+end
+
+-- [충전/교환]: 뽑기권 교환 + 등급 확정 뽑기 (희귀 이상 / 영웅 이상 / 신화)
 local function buildExchange(page: Frame)
-	for i, option in Items.Exchange do
-		local card = UIKit.Panel(page, { Pos = UDim2.fromScale((i - 1) * 0.5 + 0.01, 0.02), Size = UDim2.fromScale(0.48, 0.7), Image = "PanelBackground", Stroke = UI.Gold, Dim = 0.3 })
-		local icon = UIKit.Image(card, { Image = "Ticket", Pos = UDim2.fromScale(0.5, 0.28), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.4, 0.4), Scale = Enum.ScaleType.Fit, Color = Color3.fromRGB(255, 220, 120), Fallback = { UI.Gold } })
-		UIKit.Aspect(icon, 1)
-		UIKit.Label(card, { Text = option.Label, Pos = UDim2.fromScale(0.05, 0.52), Size = UDim2.fromScale(0.9, 0.13), Font = UI.FontBlack })
-		UIKit.Label(card, { Text = ("%s 코인"):format(UIKit.Comma(option.Coins)), Pos = UDim2.fromScale(0.05, 0.66), Size = UDim2.fromScale(0.9, 0.1), Color = UI.Gold })
-		local b = UIKit.Button(card, { Text = "교환하기", Pos = UDim2.fromScale(0.5, 0.88), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.7, 0.14), Style = "Gold" })
+	local total = #Items.Exchange + #Config.Gacha.GuaranteedRolls
+	local list = cardGrid(page, total, total, 0.78)
+	local order = 0
+	for _, option in Items.Exchange do
+		order += 1
+		local b = productCard(list, order, "Ticket", Color3.fromRGB(255, 220, 120), option.Label, ("%s 코인"):format(UIKit.Comma(option.Coins)), "교환하기")
 		local id = option.Id
 		b.Activated:Connect(function()
 			handle(ClientState.Item("Exchange", id))
 		end)
 	end
+	local gradeColors = { Rare = Color3.fromRGB(80, 200, 255), Epic = Color3.fromRGB(200, 110, 255), Mythic = Color3.fromRGB(255, 205, 60) }
+	for _, roll in Config.Gacha.GuaranteedRolls do
+		order += 1
+		local color = (gradeColors :: any)[roll.Grade] or UI.Gold
+		local b = productCard(list, order, "StarBurst", color, roll.Label, ("%s 코인 · 1장"):format(UIKit.Comma(roll.Coins)), "뽑기")
+		local id = roll.Id
+		b.Activated:Connect(function()
+			modal.Close()
+			ClientState.Do("GachaRollAtLeast", id)
+		end)
+	end
 	UIKit.Label(page, {
-		Text = "코인은 채팅 참여·시그 턴·접속 보상으로 모여요. 뽑기권은 [시그 가챠]에서 코인보다 먼저 사용돼요.\n대표석 즉시 착석·프리미엄 시그·한정 치장은 [VIP 상점(로벅스)] 탭에 있어요.",
-		Pos = UDim2.fromScale(0.02, 0.76),
-		Size = UDim2.fromScale(0.96, 0.2),
+		Text = "코인은 천천히 모여요(접속·채팅·시그 턴·출석). 뽑기권은 [시그 가챠]에서 코인보다 먼저 사용돼요.",
+		Pos = UDim2.fromScale(0.02, 0.82),
+		Size = UDim2.fromScale(0.96, 0.14),
 		Color = UI.SubText,
 		Font = UI.FontBody,
 	})
+end
+
+-- [방송 아이템]: 소모품·어그로/버프 (사는 즉시 사용)
+local function buildItems(page: Frame)
+	local list = cardGrid(page, #Items.Consumables, 4, 1)
+	for i, def in Items.Consumables do
+		local b = productCard(list, i, def.Image, def.Color, def.Name, def.Desc, ("%s코인"):format(UIKit.Comma(def.Coins)))
+		local id = def.Id
+		b.Activated:Connect(function()
+			handle(ClientState.Item("UseItem", id))
+		end)
+	end
 end
 
 -- 로벅스 상품 카드 상태 (영구 상품은 보유 시 "보유 중")
@@ -199,7 +250,7 @@ local function playGiftFx(raw: any)
 	if not def then
 		return
 	end
-	local big = def.Cost >= 200
+	local big = def.Cost >= 500
 	local icon = UIKit.Image(fxLayer, {
 		Image = def.Image,
 		Pos = UDim2.fromScale(0.5, 1.05),
@@ -257,10 +308,10 @@ local function build()
 
 	modal = UIKit.Modal(gui, { Name = "Shop", Title = "상점", Size = UDim2.fromScale(0.62, 0.7), Aspect = 1.6 })
 	local body = modal.Body
-	walletLabel = UIKit.Label(body, { Text = "", Pos = UDim2.fromScale(0.5, 0), Size = UDim2.fromScale(0.5, 0.07), Align = Enum.TextXAlignment.Right, Color = UI.Gold })
-	local tabDefs = { { Id = "Exchange", Text = "충전 / 교환" }, { Id = "Gift", Text = "선물하기" }, { Id = "Robux", Text = "VIP 상점" } }
+	walletLabel = UIKit.Label(body, { Text = "", Pos = UDim2.fromScale(0.62, 0), Size = UDim2.fromScale(0.38, 0.07), Align = Enum.TextXAlignment.Right, Color = UI.Gold })
+	local tabDefs = { { Id = "Exchange", Text = "충전 / 교환" }, { Id = "Gift", Text = "선물하기" }, { Id = "Items", Text = "방송 아이템" }, { Id = "Robux", Text = "VIP 상점" } }
 	for i, t in tabDefs do
-		local b = UIKit.Button(body, { Text = t.Text, Pos = UDim2.fromScale((i - 1) * 0.22, 0), Size = UDim2.fromScale(0.2, 0.08), Style = "Ghost" })
+		local b = UIKit.Button(body, { Text = t.Text, Pos = UDim2.fromScale((i - 1) * 0.15, 0), Size = UDim2.fromScale(0.14, 0.08), Style = "Ghost" })
 		local page = Instance.new("Frame")
 		page.Name = t.Id
 		page.BackgroundTransparency = 1
@@ -278,6 +329,7 @@ local function build()
 	buildExchange(tabs.Exchange.Page)
 	buildGift(tabs.Gift.Page)
 	buildRobux(tabs.Robux.Page)
+	buildItems(tabs.Items.Page)
 	messageLabel = UIKit.Label(body, { Text = "", Pos = UDim2.fromScale(0, 0.92), Size = UDim2.fromScale(1, 0.07), Font = UI.FontBody })
 end
 
@@ -287,7 +339,7 @@ function ShopUI.Open(tab: string?)
 	end
 	messageLabel.Text = ""
 	modal.Open()
-	local pick = if tab == "Gift" or tab == "Exchange" or tab == "Robux" then tab else currentTab
+	local pick = if tab == "Gift" or tab == "Exchange" or tab == "Robux" or tab == "Items" then tab else currentTab
 	showTab(pick)
 	if pick == "Robux" then
 		task.spawn(function()

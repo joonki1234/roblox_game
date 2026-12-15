@@ -29,6 +29,13 @@ local Items = Config.Items
 local started = false
 local lastRequestAt: { [Player]: number } = {}
 local giftRemote: RemoteEvent
+local notifyRemote: RemoteEvent
+
+local function notifyAll(text: string)
+	if notifyRemote then
+		notifyRemote:FireAllClients(text)
+	end
+end
 
 local RAINBOW_TAG = "RainbowCosmetic"
 local owned: { [Player]: { [string]: boolean } } = {} -- 코인·로벅스로 산 치장 (로벅스 구매분은 MonetizationService가 DataStore에서 다시 넣어 준다)
@@ -76,6 +83,7 @@ local function snapshot(player: Player, ok: boolean, message: string?): any
 		Aura = player:GetAttribute(Items.EquippedAuraAttribute) or "none_aura",
 		Back = player:GetAttribute(slotAttr("Back")) or "none_back",
 		Prop = player:GetAttribute(slotAttr("Prop")) or "none_prop",
+		Pet = player:GetAttribute(slotAttr("Pet")) or "none_pet",
 		Unlocked = unlocked,
 	}
 end
@@ -410,6 +418,57 @@ local function buildFx(character: Model, cosmetic: any)
 	emitter.Parent = attachment
 end
 
+-- 펫: 어깨 옆에 떠 있는 네온 컴패니언 (Orb / Cube / Diamond / Heart / Star) + 반짝이 + 빛
+local function buildPet(character: Model, cosmetic: any)
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not (root and root:IsA("BasePart")) then
+		return
+	end
+	local model = Instance.new("Model")
+	model.Name = "CosmeticPet"
+	local color = cosmetic.Color or Color3.new(1, 1, 1)
+	local center = root.CFrame * CFrame.new(2.2, 1.6, 0.6)
+	local shape = cosmetic.Shape or "Orb"
+	local core: Part
+	if shape == "Cube" then
+		core = neonPart(model, "Core", Vector3.new(0.8, 0.8, 0.8), color, center * CFrame.Angles(math.rad(35), math.rad(45), 0), root)
+	elseif shape == "Diamond" then
+		core = neonPart(model, "Core", Vector3.new(0.75, 0.75, 0.75), color, center * CFrame.Angles(math.rad(45), 0, math.rad(45)), root)
+		core.Material = Enum.Material.Glass
+		core.Transparency = 0.15
+	elseif shape == "Heart" then
+		core = neonPart(model, "Core", Vector3.new(0.6, 0.6, 0.35), color, center * CFrame.Angles(0, 0, math.rad(45)), root)
+		for _, side in { -1, 1 } do
+			local lobe = neonPart(model, "Lobe", Vector3.new(0.62, 0.62, 0.35), color, center * CFrame.new(side * 0.22, 0.24, 0), root)
+			lobe.Shape = Enum.PartType.Cylinder
+			lobe.CFrame = center * CFrame.new(side * 0.22, 0.24, 0) * CFrame.Angles(0, math.rad(90), 0)
+		end
+	elseif shape == "Star" then
+		core = neonPart(model, "Core", Vector3.new(0.9, 0.22, 0.22), color, center, root)
+		neonPart(model, "Arm1", Vector3.new(0.9, 0.22, 0.22), color, center * CFrame.Angles(0, 0, math.rad(72)), root)
+		neonPart(model, "Arm2", Vector3.new(0.9, 0.22, 0.22), color, center * CFrame.Angles(0, 0, math.rad(144)), root)
+	else
+		core = neonPart(model, "Core", Vector3.new(0.8, 0.8, 0.8), color, center, root)
+		core.Shape = Enum.PartType.Ball
+	end
+	local sparkle = Instance.new("ParticleEmitter")
+	sparkle.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	sparkle.Color = ColorSequence.new(color, Color3.new(1, 1, 1))
+	sparkle.LightEmission = 0.8
+	sparkle.Rate = 6
+	sparkle.Lifetime = NumberRange.new(0.6, 1)
+	sparkle.Speed = NumberRange.new(0.3, 0.8)
+	sparkle.SpreadAngle = Vector2.new(180, 180)
+	sparkle.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 0) })
+	sparkle.Parent = core
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Range = 5
+	light.Brightness = 0.8
+	light.Parent = core
+	model.Parent = character
+end
+
 local function applyCosmetics(player: Player)
 	local character = player.Character
 	if not character then
@@ -448,6 +507,10 @@ local function applyCosmetics(player: Player)
 	local prop = equipped("Prop")
 	if prop and prop.Style == "StandMic" then
 		buildStandMic(character, prop)
+	end
+	local pet = equipped("Pet")
+	if pet and pet.Style == "Pet" then
+		buildPet(character, pet)
 	end
 	local aura = equipped("Aura")
 	if aura and aura.Style then
@@ -532,6 +595,107 @@ local function equip(player: Player, id: any): any
 	return snapshot(player, true, ("[%s] 장착!"):format(cosmetic.Name))
 end
 
+-- 의상 세트 구매: 세트 안 치장을 전부 소유 + 장착 (이미 가진 것은 장착만)
+local function buySet(player: Player, id: any): any
+	local set = nil
+	for _, s in Items.Sets do
+		if s.Id == id then
+			set = s
+		end
+	end
+	if not set then
+		return snapshot(player, false, "없는 세트예요.")
+	end
+	local mine = owned[player] or {}
+	owned[player] = mine
+	local missing = false
+	for _, itemId in set.Items do
+		local c = findCosmetic(itemId)
+		if c and not isUnlocked(player, c) then
+			missing = true
+		end
+	end
+	if missing and not EconomyService.TrySpendCoins(player, set.Coins) then
+		return snapshot(player, false, ("코인이 부족해요. 세트는 %s코인이에요."):format(tostring(set.Coins)))
+	end
+	for _, itemId in set.Items do
+		local c = findCosmetic(itemId)
+		if c then
+			mine[itemId] = true
+			player:SetAttribute(slotAttr(c.Slot), itemId)
+		end
+	end
+	applyCosmetics(player)
+	return snapshot(player, true, ("[%s] %s!"):format(set.Name, if missing then "구매 + 전부 장착" else "전부 장착"))
+end
+
+-- 방송 소모품 사용 (사는 즉시 효과). 효과를 못 쓰는 상황이면 코인을 쓰지 않는다
+local function useItem(player: Player, id: any): any
+	local def = nil
+	for _, c in Items.Consumables do
+		if c.Id == id then
+			def = c
+		end
+	end
+	if not def then
+		return snapshot(player, false, "없는 아이템이에요.")
+	end
+	local kind = def.Kind
+	local performer = SigTurnService.GetCurrentPerformer()
+	-- 사용 가능 여부 먼저 확인
+	if kind == "NextTurn" and not SeatService.GetSeatNumber(player) then
+		return snapshot(player, false, "좌석에 앉아 있어야 쓸 수 있어요.")
+	elseif (kind == "Intrude" or kind == "Hype") and not performer then
+		return snapshot(player, false, "지금 진행 중인 시그 턴이 없어요.")
+	elseif kind == "Intrude" and performer == player then
+		return snapshot(player, false, "내 시그 턴에는 난입할 수 없어요.")
+	elseif kind == "Shield" and SeatService.GetThroneOwner() ~= player then
+		return snapshot(player, false, "대표석 주인만 쓸 수 있어요.")
+	elseif kind == "Jam" and SeatService.GetThroneOwner() == player and not performer then
+		return snapshot(player, false, "내 대표석에는 쓸 수 없어요.")
+	end
+	if not EconomyService.TrySpendCoins(player, def.Coins) then
+		return snapshot(player, false, ("코인이 부족해요. %s코인이 필요해요."):format(tostring(def.Coins)))
+	end
+	local ok = true
+	local text = ""
+	if kind == "DonationBoost" then
+		player:SetAttribute(Items.BoostAttribute, def.Value)
+		player:SetAttribute(Items.BoostUntilAttribute, workspace:GetServerTimeNow() + def.Seconds)
+		text = ("%s님 %s 발동! %d분 동안 후원 x%s"):format(player.DisplayName, def.Name, math.floor(def.Seconds / 60), tostring(def.Value))
+	elseif kind == "NextTurn" then
+		ok = SigTurnService.Prioritize(player)
+		text = ("%s님이 황금 큐시트로 다음 시그 턴을 잡았어요!"):format(player.DisplayName)
+	elseif kind == "Intrude" then
+		ok = SigTurnService.AddHype(def.Value)
+		ChatHypeService.AddPoints(player, 8)
+		ChatHypeService.AddTension(10)
+		text = ("%s님 마이크 난입!! (호응 +%d)"):format(player.DisplayName, def.Value)
+	elseif kind == "Jam" then
+		local broke = SeatService.BreakThroneProtection()
+		local cut = SigTurnService.ReduceHype(def.Value)
+		ok = broke or cut
+		text = ("%s님 방송 방해 폭죽!! %s"):format(player.DisplayName, if broke then "대표석 보호 해제!" else "시그 호응 감소!")
+	elseif kind == "Tension" then
+		ChatHypeService.AddTension(def.Value)
+		text = ("%s님 텐션 폭탄!! 스튜디오 텐션 +%d"):format(player.DisplayName, def.Value)
+	elseif kind == "Hype" then
+		ok = SigTurnService.AddHype(def.Value)
+		text = ("%s님 응원 메가폰! 시그 호응 +%d"):format(player.DisplayName, def.Value)
+	elseif kind == "Shield" then
+		ok = SeatService.ExtendThroneProtection(player, def.Seconds)
+		text = ("%s님 대표석 방패! 보호 +%d초"):format(player.DisplayName, def.Seconds)
+	else
+		ok = false
+	end
+	if not ok then
+		EconomyService.AddCoins(player, def.Coins) -- 효과가 안 들어갔으면 환불
+		return snapshot(player, false, "지금은 효과를 쓸 수 없어 코인을 돌려드렸어요.")
+	end
+	notifyAll(text)
+	return snapshot(player, true, ("[%s] 사용!"):format(def.Name))
+end
+
 -- 코인으로 치장 1회 구매 (구매 즉시 장착)
 local function buy(player: Player, id: any): any
 	local cosmetic = if typeof(id) == "string" then findCosmetic(id) else nil
@@ -568,6 +732,10 @@ local function onInvoke(player: Player, action: any, arg: any): any
 		return equip(player, arg)
 	elseif action == "Buy" then
 		return buy(player, arg)
+	elseif action == "BuySet" then
+		return buySet(player, arg)
+	elseif action == "UseItem" then
+		return useItem(player, arg)
 	end
 	return snapshot(player, false, "잘못된 요청이에요.")
 end
@@ -582,6 +750,7 @@ function ItemService.Init()
 	end
 	started = true
 	giftRemote = Remotes.GetEvent(Remotes.Names.GiftFx)
+	notifyRemote = Remotes.GetEvent(Remotes.Names.Notify)
 	Remotes.GetFunction(Remotes.Functions.ItemRequest).OnServerInvoke = onInvoke
 
 	local function setup(player: Player)
