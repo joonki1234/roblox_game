@@ -244,8 +244,9 @@ local function addBackWallDecor(wall: BasePart, board: BasePart?, folder: Folder
 	local hw, hh = wall.Size.X / 2, wall.Size.Y / 2
 	local frontZ = -wall.Size.Z / 2 - 0.25 -- 벽 앞면(로컬 -Z) 바로 앞
 
-	-- 세로 네온 이퀄라이저 (ExcelBoard 양옆, 좌우 대칭)
-	for _, side in { -1, 1 } do
+	-- (9차) 뒤쪽 벽은 무대 뒤 대형 스크린 3개(Config.SigScreens)가 덮는다: 이퀄라이저·가로 네온 라인은 만들지 않는다
+	local legacyBackWallLED = false
+	for _, side in (if legacyBackWallLED then { -1, 1 } else {}) :: { number } do
 		for c = 1, eq.Columns do
 			local x = side * (eq.InnerX + (c - 1) * (eq.ColumnWidth + eq.ColumnGap) + eq.ColumnWidth / 2)
 			if math.abs(x) + eq.ColumnWidth / 2 > hw then
@@ -270,8 +271,10 @@ local function addBackWallDecor(wall: BasePart, board: BasePart?, folder: Folder
 	end
 
 	-- 벽 위/아래 가로 네온 라인
-	ledPart("BackWallTopLine", Vector3.new(wall.Size.X, 0.4, 0.3), wall.CFrame * CFrame.new(0, hh - 0.6, frontZ), "Primary", 0, folder)
-	ledPart("BackWallBottomLine", Vector3.new(wall.Size.X, 0.4, 0.3), wall.CFrame * CFrame.new(0, -hh + 1.2, frontZ), "Primary", 0.5, folder)
+	if legacyBackWallLED then
+		ledPart("BackWallTopLine", Vector3.new(wall.Size.X, 0.4, 0.3), wall.CFrame * CFrame.new(0, hh - 0.6, frontZ), "Primary", 0, folder)
+		ledPart("BackWallBottomLine", Vector3.new(wall.Size.X, 0.4, 0.3), wall.CFrame * CFrame.new(0, -hh + 1.2, frontZ), "Primary", 0.5, folder)
+	end
 
 	-- ExcelBoard 네온 프레임
 	if board then

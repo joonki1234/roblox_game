@@ -240,7 +240,7 @@ end
 -- ============================================================
 
 -- 무대 뒤 3분할 대형 시그 스크린 (Config.SigScreens). Workspace에 같은 이름 폴더가 있으면 그대로 둔다.
--- 파트는 투명(평소 = 기본 무대 화면이 보임). 시그 이미지는 클라이언트 SigScreenController가 SurfaceGui로 띄운다.
+-- 파트 자체는 투명, 그림(평소 = 보라·골드 무대, 시그 = 핑크/골드/블루)은 클라이언트 SigScreenController가 SurfaceGui로 띄운다.
 local function ensureSigScreens()
 	local cfg = Config.SigScreens
 	local folder = workspace:FindFirstChild(cfg.FolderName)
@@ -255,7 +255,7 @@ local function ensureSigScreens()
 		local pos = Vector3.new(spec.X, cfg.CenterY, cfg.Z)
 		local part = Instance.new("Part")
 		part.Name = spec.Name
-		part.Size = Vector3.new(spec.Width, cfg.Height, 0.2)
+		part.Size = Vector3.new(spec.Width, cfg.Height, cfg.Depth)
 		-- 앞면(Front)이 무대 쪽(+Z)을 향하게
 		part.CFrame = CFrame.lookAt(pos, pos + Vector3.new(0, 0, 1))
 		part.Anchored = true
@@ -270,12 +270,30 @@ local function ensureSigScreens()
 	created.Parent = workspace
 end
 
+-- 예전 뒤쪽 LED 벽 화면·장식(이퀄라이저 기둥, 가로 네온 라인)을 치운다. 스크린 3개가 그 자리를 채운다.
+-- (저장된 플레이스에 이미 만들어진 StudioDecor가 있어도 지운다. ExcelBoard 네온 프레임은 남긴다)
+local function clearBackWallLED(parts: { [string]: BasePart })
+	local wall = parts.BackLEDWall
+	if wall then
+		local old = wall:FindFirstChild("LEDWallScreen")
+		if old then
+			old:Destroy()
+		end
+	end
+	local decor = workspace:FindFirstChild(Config.Studio.DecorFolderName)
+	if decor then
+		for _, d in decor:GetDescendants() do
+			if d:IsA("BasePart") and (string.match(d.Name, "^Eq[LR]%d+_%d+$") or d.Name == "BackWallTopLine" or d.Name == "BackWallBottomLine") then
+				d:Destroy()
+			end
+		end
+	end
+end
+
 function StudioScreenService.Init(parts: { [string]: BasePart })
 	table.clear(panels)
+	clearBackWallLED(parts)
 	ensureSigScreens()
-	if parts.BackLEDWall then
-		makeSurface(parts.BackLEDWall, "LEDWallScreen", 4)
-	end
 	if parts.LeftLEDWall then
 		buildSideWall(parts.LeftLEDWall, buildTensionIdle)
 	end

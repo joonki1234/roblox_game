@@ -1147,33 +1147,31 @@ local function thumb(decalId: number): string
 	return "rbxthumb://type=Asset&id=" .. tostring(decalId) .. "&w=420&h=420"
 end
 
--- 시그 발동 무대 뒤 3분할 대형 스크린 (9차 수정). 화면 전체를 덮는 2D가 아니라 BJ 등 뒤 3D 스크린 파트 3개.
---  - 서버 StudioScreenService가 BackLEDWall 앞에 좌·중·우 스크린 파트를 세운다(Workspace에 같은 이름 폴더가 있으면 그대로 쓴다).
---    평소에는 투명(기본 무대 화면: LED 벽·이퀄라이저·ExcelBoard가 그대로 보임).
---  - 시그 시작 때 서버 SigTurnService가 Images 중 하나를 무작위로 뽑아 SigTurn "Start" info.Backdrop으로 보내고,
---    클라이언트 SigScreenController가 세 스크린에 동시에 띄운다. "End"(2배로 늘어난 시그 시간 끝)에 원래 화면으로 복귀.
+-- 무대 뒤 좌·중·우 대형 스크린 3개 (9차 수정 2). BJ 등 뒤 3D 스크린 파트 3개에 이미지 1장씩 100% 꽉 채운다.
+--  - 서버 StudioScreenService가 BackLEDWall 바로 앞(ExcelBoard 뒤)에 스크린 파트를 세우고, 예전 뒤쪽 LED 벽 화면·장식은 숨긴다.
+--  - 평소: 세 스크린 모두 Default(문구 없는 보라·골드 무대). 엑셀 순위판은 가운데 스크린 앞에 그대로 보인다.
+--  - 시그: 서버 SigTurnService가 Images(핑크/골드/블루) 중 하나를 무작위로 골라 info.Backdrop으로 보내고,
+--    클라이언트 SigScreenController가 세 스크린을 동시에 그 그림으로 바꾼다. "End"(2배로 늘어난 시그 시간 끝)에 Default로 복귀.
 Config.SigScreens = {
 	FolderName = "SigScreens",
+	Default = asset(126561372080948), -- 문구 없는 보라·골드 무대
 	Images = {
-		asset(126561372080948), -- 핑크
+		asset(134134390337529), -- 핑크
 		asset(77348689045086), -- 골드
-		asset(134134390337529), -- 블루
+		asset(83240682924845), -- 블루
 	},
-	-- 뒤쪽 벽 앞면(z = -34)보다 살짝 앞. ExcelBoard(z -33.4)보다도 앞에 서서 시그 중에는 가운데 스크린이 덮는다.
-	Z = -32.6,
-	CenterY = 19,
-	Height = 26,
+	-- 뒤쪽 벽 앞면(z = -34)과 ExcelBoard 뒷면(z = -33.9) 사이. 순위판(불투명 파트)이 가운데 스크린 앞을 가린다.
+	Z = -33.96,
+	Depth = 0.04,
+	CenterY = 18,
+	Height = 32,
 	Screens = {
-		{ Name = "SigScreenLeft", X = -30.5, Width = 24 },
-		{ Name = "SigScreenCenter", X = 0, Width = 34 },
-		{ Name = "SigScreenRight", X = 30.5, Width = 24 },
+		{ Name = "SigScreenLeft", X = -31, Width = 26 },
+		{ Name = "SigScreenCenter", X = 0, Width = 35 },
+		{ Name = "SigScreenRight", X = 31, Width = 26 },
 	} :: { { Name: string, X: number, Width: number } },
 	PixelsPerStud = 40,
-	FadeSeconds = 0.6,
-	ZoomSeconds = 5, -- 천천히 확대 ↔ 원래 크기 (반 주기)
-	ZoomScale = 1.12,
-	SwayDegrees = 3, -- 아주 살짝 좌우로 기울며 흔들림
-	SwaySeconds = 4,
+	FadeSeconds = 0.5, -- 기본 ↔ 시그 그림 전환 크로스페이드
 	FrameColor = Color3.fromRGB(255, 215, 120), -- 시그 중 스크린 테두리(금색 네온)
 }
 
@@ -1181,13 +1179,14 @@ Config.Assets = {
 	Images = {
 		-- 배경 (Decal 번호 -> 이미지 번호)
 		-- 사용자 배경 일러스트 (9차)
-		-- 받은 ID 설명과 실제 그림이 반대여서(Studio 확인) 그림 내용 기준으로 맞췄다:
-		--   105475675842407 = 왕관 + "엑셀 직급전 시그의 신" 타이틀이 박힌 그림, 83240682924845 = 문구 없는 빛 폭발 무대 그림
+		-- 받은 ID 설명과 실제 그림이 달라서 Studio에서 5장을 나란히 띄워 그림 내용 기준으로 맞췄다:
+		--   105475675842407 = 타이틀 박힌 왕관 무대, 126561372080948 = 문구 없는 보라·골드 왕관 무대,
+		--   134134390337529 = 핑크 소용돌이, 77348689045086 = 골드 소용돌이, 83240682924845 = 블루 빛 폭발
 		StartScene = asset(105475675842407), -- 스타트 씬 (타이틀 로고 포함, 전체 화면)
-		LobbyScene = asset(83240682924845), -- 로비·대기·전환 화면 배경 (문구 없음)
-		SigBgPink = asset(126561372080948), -- 시그 발동 풀스크린 배경 (핑크)
-		SigBgGold = asset(77348689045086), -- 시그 발동 풀스크린 배경 (골드)
-		SigBgBlue = asset(134134390337529), -- 시그 발동 풀스크린 배경 (블루)
+		LobbyScene = asset(126561372080948), -- 로비·대기 화면 + 무대 뒤 스크린 기본 배경 (문구 없는 보라·골드 무대)
+		SigBgPink = asset(134134390337529), -- 시그 배경 (핑크 소용돌이)
+		SigBgGold = asset(77348689045086), -- 시그 배경 (골드 소용돌이)
+		SigBgBlue = asset(83240682924845), -- 시그 배경 (블루 빛 폭발)
 		LoadingBackground = asset(101141416341092), -- 네온 원형 무대 (Decal 94121169437625)
 		LobbyBackground = asset(95620423696055), -- 보라 네온 셰브론 터널 (Decal 109735756213097)
 		PanelBackground = asset(13125052508), -- 블루·퍼플 다이아몬드 네온 (Decal 13125052539)
