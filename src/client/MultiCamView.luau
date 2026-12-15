@@ -1,7 +1,7 @@
 --!strict
 -- src/client/MultiCamView.luau
 -- 3분할 멀티캠 (CameraDirector 전용 하위 모듈. 다른 모듈은 CameraDirector.SetMode("Split")으로만 켠다).
---  - 세로 3칸 ViewportFrame: CAM 1 정면 / CAM 2 측면 / CAM 3 전신 (Config.Camera.Split)
+--  - 세로 3칸 ViewportFrame: 모두 정면캠 (클로즈업 / 로어앵글 / 전신, Config.Camera.Split)
 --  - 각 칸에 무대 파트(형태만) 복제 + 주인공 캐릭터 미러(매 프레임 실제 캐릭터 자세 동기화)
 --  - 주인공: 시그 퍼포머 -> 없으면 대표석 주인 -> 없으면 나
 

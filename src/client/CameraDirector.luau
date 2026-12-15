@@ -2,9 +2,11 @@
 -- src/client/CameraDirector.luau
 -- 방송 카메라 감독. 카메라 이동·줌(FOV)·쉐이크는 반드시 이 모듈로만 제어한다 (CLAUDE.md Camera Director Separation).
 --  모드
---   Auto  : 평소에는 스튜디오 전경을 천천히 패닝/줌인하는 아이들 샷 순환(Config.Camera.AutoIdle)
---           시그 턴이 시작되면 DanceFloor의 퍼포머를 추적하며 정면 -> 로어앵글 -> 좌/우 클로즈업 -> 전신 와이드를
---           BPM 박자(BeatsPerShot)마다 컷 전환, 박자마다 FOV 펌핑, 등급별 카메라 쉐이크
+--   Auto  : 시청자 모드(모니터로 방송 보기). Scriptable 카메라.
+--           평소: 앉아 있거나 활동 중인 BJ들을 정면 / 45도로 번갈아 비추는 방송 컷 순환(Config.Camera.ViewerCuts).
+--                 BJ가 한 명도 없으면 스튜디오 전경 패닝(Config.Camera.AutoIdle).
+--           시그: 정면캠 3분할 멀티캠(MultiCamView)으로 전환해 춤추는 퍼포머를 비춘다(뒤에서는 퍼포머 박자 추적).
+--                 시그가 끝나면 3분할을 끄고 BJ 다각도 컷으로 돌아온다.
 --   Wide / Left / Right / Stage : 고정 앵글 (TweenService로 부드럽게 이동)
 --   Split : 3분할 멀티캠 (MultiCamView) + 뒤는 와이드 샷
 --   Free  : 기본 Roblox 카메라 (내 캐릭터 3인칭)
@@ -108,10 +110,71 @@ end
 -- AUTO 아이들 패닝
 -- ============================================================
 
+-- 지금 방송에 나와 있는 BJ (역할 Player + 캐릭터 있음), 순서가 흔들리지 않게 UserId 순
+local function liveBJs(): { Player }
+	local list: { Player } = {}
+	for _, p in Players:GetPlayers() do
+		if p:GetAttribute(Config.Role.Attribute) == "Player" then
+			local character = p.Character
+			local head = character and character:FindFirstChild("Head")
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if head and head:IsA("BasePart") and root and root:IsA("BasePart") then
+				table.insert(list, p)
+			end
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.UserId < b.UserId
+	end)
+	return list
+end
+
+-- BJ 한 명을 비추는 컷: BJ가 바라보는 방향 기준 angleDeg(0 = 정면, ±45 = 사선) 위치에서 상반신을 본다.
+-- (시작 CFrame, 컷 동안 천천히 다가간 끝 CFrame)
+local function bjCut(p: Player, angleDeg: number): (CFrame?, CFrame?)
+	local V = Cam.ViewerCuts
+	local character = p.Character
+	local head = character and character:FindFirstChild("Head")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not (head and head:IsA("BasePart") and root and root:IsA("BasePart")) then
+		return nil, nil
+	end
+	local look = root.CFrame.LookVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	if flat.Magnitude < 0.1 then
+		flat = Vector3.new(0, 0, 1)
+	end
+	local dir = CFrame.Angles(0, math.rad(angleDeg), 0):VectorToWorldSpace(flat.Unit)
+	local aim = head.Position - Vector3.new(0, V.AimDrop, 0)
+	local from = head.Position + dir * V.Distance + Vector3.new(0, V.Height, 0)
+	local to = from - dir * V.DollyIn
+	return CFrame.lookAt(from, aim), CFrame.lookAt(to, aim)
+end
+
 local function runAutoIdle(token: number)
 	task.spawn(function()
 		local index = 1
+		local cut = 0
 		while moveToken == token and mode == "Auto" and not sig.Active do
+			-- BJ 다각도 방송 컷 (하드 컷 후 천천히 달리 인)
+			local bjs = liveBJs()
+			if #bjs > 0 then
+				local V = Cam.ViewerCuts
+				cut += 1
+				local n = #bjs
+				local bjIndex = (cut - 1) % n + 1
+				local round = math.floor((cut - 1) / n)
+				local angle = V.Angles[(round + bjIndex - 1) % #V.Angles + 1]
+				local startCF, endCF = bjCut(bjs[bjIndex], angle)
+				if startCF and endCF then
+					cancelTweens()
+					baseCF.Value = startCF
+					baseFov.Value = V.Fov
+					tweenBase(endCF, V.Fov - 2, V.ShotSeconds, Enum.EasingStyle.Linear)
+					task.wait(V.ShotSeconds)
+					continue
+				end
+			end
 			local shot = Cam.AutoIdle[index]
 			local hold = Cam.AutoIdleShotSeconds
 			cancelTweens()
@@ -240,7 +303,8 @@ function CameraDirector.SetMode(nextMode: Mode)
 	local token = moveToken
 	cancelTweens()
 
-	MultiCamView.SetActive(nextMode == "Split")
+	-- 3분할: Split 모드, 또는 시청자 모드(Auto)에서 시그가 진행 중일 때
+	MultiCamView.SetActive(nextMode == "Split" or (nextMode == "Auto" and sig.Active))
 
 	if nextMode == "Free" then
 		setCameraType(false)
@@ -314,6 +378,8 @@ function CameraDirector.OnSigTurn(phase: string, performer: Player?, info: any)
 		if mode == "Auto" then
 			moveToken += 1
 			cancelTweens()
+			-- 시청자 모드: 정면캠 3분할로 전환
+			MultiCamView.SetActive(true)
 		end
 		local grade = sig.Grade
 		if grade == "Mythic" or grade == "Epic" then
@@ -324,6 +390,8 @@ function CameraDirector.OnSigTurn(phase: string, performer: Player?, info: any)
 		sig.Performer = nil
 		MultiCamView.SetPerformer(nil)
 		if mode == "Auto" then
+			-- 3분할을 끄고 BJ 다각도 방송 컷으로 복귀
+			MultiCamView.SetActive(false)
 			local camera = Workspace.CurrentCamera
 			if camera then
 				baseCF.Value = camera.CFrame

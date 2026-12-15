@@ -452,7 +452,9 @@ local function ensureDecor(parts: { [string]: BasePart })
 	if parts.BackLEDWall then
 		addBackWallDecor(parts.BackLEDWall, parts.ExcelBoard, folder)
 	end
-	for _, name in { "LeftLEDWall", "RightLEDWall" } do
+	-- (9차 수정 3) 좌우 벽은 ㄷ자 3면 스크린(Config.SigScreens)이 덮는다: 위아래 네온 라인은 만들지 않는다
+	local legacySideWallDecor = false
+	for _, name in (if legacySideWallDecor then { "LeftLEDWall", "RightLEDWall" } else {}) :: { string } do
 		local wall = parts[name]
 		if wall then
 			addSideWallDecor(wall, folder)

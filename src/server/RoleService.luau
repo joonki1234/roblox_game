@@ -272,7 +272,84 @@ local function onInvoke(player: Player, action: any, arg: any): any
 	return response(player, false, "잘못된 요청이에요.")
 end
 
+-- ============================================================
+-- 시청자 캐릭터 숨김 (시청자는 모니터로 방송을 보는 사람: 무대·객석에 아바타가 보이면 안 된다)
+--  Viewer: 모든 파트·데칼 Transparency = 1 (원래 값은 Attribute로 보관), 이름표 숨김, 시청자 대기 구역(ViewerStandCFrame)으로 이동
+--  Player(BJ): 원래 Transparency로 되돌리고 이름표를 다시 보인다
+-- ============================================================
+
+local hideConns: { [Player]: RBXScriptConnection } = {}
+local HIDE_ATTR = RoleCfg.HiddenTransparencyAttribute
+
+local function hideInstance(d: Instance)
+	if d:IsA("BasePart") or d:IsA("Decal") then
+		if d:GetAttribute(HIDE_ATTR) == nil then
+			d:SetAttribute(HIDE_ATTR, d.Transparency)
+		end
+		d.Transparency = 1
+	end
+end
+
+local function showInstance(d: Instance)
+	if d:IsA("BasePart") or d:IsA("Decal") then
+		local original = d:GetAttribute(HIDE_ATTR)
+		if typeof(original) == "number" then
+			d.Transparency = original
+			d:SetAttribute(HIDE_ATTR, nil)
+		end
+	end
+end
+
+local function applyViewerVisibility(player: Player)
+	if not RoleCfg.HideViewerCharacter then
+		return
+	end
+	local character = player.Character
+	local old = hideConns[player]
+	if old then
+		old:Disconnect()
+		hideConns[player] = nil
+	end
+	if not character then
+		return
+	end
+	local hidden = player:GetAttribute(RoleCfg.Attribute) ~= "Player"
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if hidden then
+		for _, d in character:GetDescendants() do
+			hideInstance(d)
+		end
+		-- 외형이 늦게 로딩되거나 액세서리가 새로 붙어도 계속 숨긴다
+		hideConns[player] = character.DescendantAdded:Connect(hideInstance)
+		if humanoid then
+			humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		end
+		-- 무대·좌석 근처에 서 있지 않게 시청자 대기 구역(카메라 존 뒤)으로 격리
+		task.delay(0.15, function()
+			if character.Parent and player:GetAttribute(RoleCfg.Attribute) ~= "Player" then
+				character:PivotTo(RoleCfg.ViewerStandCFrame)
+			end
+		end)
+	else
+		for _, d in character:GetDescendants() do
+			showInstance(d)
+		end
+		if humanoid then
+			humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
+		end
+	end
+end
+
 local function setupPlayer(player: Player)
+	player:GetAttributeChangedSignal(RoleCfg.Attribute):Connect(function()
+		applyViewerVisibility(player)
+	end)
+	player.CharacterAdded:Connect(function()
+		task.defer(applyViewerVisibility, player)
+	end)
+	if player.Character then
+		task.defer(applyViewerVisibility, player)
+	end
 	player:SetAttribute(RoleCfg.Attribute, "Viewer")
 	player:SetAttribute(RoleCfg.QueueAttribute, 0)
 	player:SetAttribute(RoleCfg.OfferAttribute, 0)
@@ -316,6 +393,11 @@ function RoleService.Init()
 		setupPlayer(player)
 	end
 	Players.PlayerRemoving:Connect(function(player)
+		local hideConn = hideConns[player]
+		if hideConn then
+			hideConn:Disconnect()
+			hideConns[player] = nil
+		end
 		lastRequestAt[player] = nil
 		lastChannelAt[player] = nil
 		local current = offer

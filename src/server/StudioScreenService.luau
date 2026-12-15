@@ -5,7 +5,8 @@
 --  - LeftLEDWall / RightLEDWall: 벽 전체 면적 대형 스크린
 --      평소(IdlePanel): 왼쪽 = 스튜디오 텐션 게이지, 오른쪽 = 현재/다음 시그 턴 안내
 --      시그 중(SigPanel): 양쪽 모두 퍼포머 닉네임 + 시그 이름/등급 배너 + 이퀄라이저 + 리액션 + 호응/남은 시간
--- (9차) 무대 뒤 3분할 시그 스크린 파트(Config.SigScreens)도 여기서 세운다. 이미지는 클라이언트 SigScreenController.
+-- (9차 수정 3) 지금은 ㄷ자 벽 3면 스크린 파트(Config.SigScreens)만 세운다. 그림은 클라이언트 SigScreenController.
+--  아래 좌우 벽 패널 코드는 legacySidePanels = false로 꺼져 있다.
 -- 배경 그라데이션 색·회전, 이퀄라이저 막대 높이, 리액션 이모지는 클라이언트 StudioLEDController가 태그
 -- (Config.Studio.Tags.Screen / ScreenEq / Reaction)를 보고 테마에 맞춰 로컬로 애니메이션한다.
 
@@ -252,12 +253,12 @@ local function ensureSigScreens()
 	created.Name = cfg.FolderName
 	created.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	for i, spec in cfg.Screens do
-		local pos = Vector3.new(spec.X, cfg.CenterY, cfg.Z)
+		local pos = spec.Center
 		local part = Instance.new("Part")
 		part.Name = spec.Name
-		part.Size = Vector3.new(spec.Width, cfg.Height, cfg.Depth)
-		-- 앞면(Front)이 무대 쪽(+Z)을 향하게
-		part.CFrame = CFrame.lookAt(pos, pos + Vector3.new(0, 0, 1))
+		part.Size = Vector3.new(spec.Width, spec.Height, cfg.Depth)
+		-- 앞면(Front)이 무대 쪽을 향하게
+		part.CFrame = CFrame.lookAt(pos, pos + spec.Facing)
 		part.Anchored = true
 		part.CanCollide = false
 		part.CanQuery = false
@@ -270,20 +271,31 @@ local function ensureSigScreens()
 	created.Parent = workspace
 end
 
--- 예전 뒤쪽 LED 벽 화면·장식(이퀄라이저 기둥, 가로 네온 라인)을 치운다. 스크린 3개가 그 자리를 채운다.
+-- 예전 ㄷ자 벽(뒤·왼쪽·오른쪽) LED 화면·패널·장식(이퀄라이저 기둥, 위아래 네온 라인)을 치운다. 3면 스크린이 그 자리를 채운다.
 -- (저장된 플레이스에 이미 만들어진 StudioDecor가 있어도 지운다. ExcelBoard 네온 프레임은 남긴다)
-local function clearBackWallLED(parts: { [string]: BasePart })
-	local wall = parts.BackLEDWall
-	if wall then
-		local old = wall:FindFirstChild("LEDWallScreen")
-		if old then
-			old:Destroy()
+local OLD_WALL_DECOR = {
+	BackWallTopLine = true,
+	BackWallBottomLine = true,
+	LeftLEDWallTopLine = true,
+	LeftLEDWallBottomLine = true,
+	RightLEDWallTopLine = true,
+	RightLEDWallBottomLine = true,
+}
+local function clearWallLED(parts: { [string]: BasePart })
+	for _, name in { "BackLEDWall", "LeftLEDWall", "RightLEDWall" } do
+		local wall = parts[name]
+		if wall then
+			for _, child in wall:GetChildren() do
+				if child:IsA("SurfaceGui") or child:IsA("Decal") or child:IsA("Texture") then
+					child:Destroy()
+				end
+			end
 		end
 	end
 	local decor = workspace:FindFirstChild(Config.Studio.DecorFolderName)
 	if decor then
 		for _, d in decor:GetDescendants() do
-			if d:IsA("BasePart") and (string.match(d.Name, "^Eq[LR]%d+_%d+$") or d.Name == "BackWallTopLine" or d.Name == "BackWallBottomLine") then
+			if d:IsA("BasePart") and (string.match(d.Name, "^Eq[LR]%d+_%d+$") or OLD_WALL_DECOR[d.Name]) then
 				d:Destroy()
 			end
 		end
@@ -292,12 +304,15 @@ end
 
 function StudioScreenService.Init(parts: { [string]: BasePart })
 	table.clear(panels)
-	clearBackWallLED(parts)
+	clearWallLED(parts)
 	ensureSigScreens()
-	if parts.LeftLEDWall then
+	-- (9차 수정 3) 좌우 벽의 텐션/다음 시그/퍼포머 패널은 만들지 않는다. 3면 모두 SigScreens 그림만.
+	-- SetTension / SetTurnText / SetSigGrade 등은 패널이 없으면 아무것도 하지 않는다.
+	local legacySidePanels = false
+	if legacySidePanels and parts.LeftLEDWall then
 		buildSideWall(parts.LeftLEDWall, buildTensionIdle)
 	end
-	if parts.RightLEDWall then
+	if legacySidePanels and parts.RightLEDWall then
 		buildSideWall(parts.RightLEDWall, buildTurnIdle)
 	end
 end

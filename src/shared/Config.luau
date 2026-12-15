@@ -1147,11 +1147,12 @@ local function thumb(decalId: number): string
 	return "rbxthumb://type=Asset&id=" .. tostring(decalId) .. "&w=420&h=420"
 end
 
--- 무대 뒤 좌·중·우 대형 스크린 3개 (9차 수정 2). BJ 등 뒤 3D 스크린 파트 3개에 이미지 1장씩 100% 꽉 채운다.
---  - 서버 StudioScreenService가 BackLEDWall 바로 앞(ExcelBoard 뒤)에 스크린 파트를 세우고, 예전 뒤쪽 LED 벽 화면·장식은 숨긴다.
---  - 평소: 세 스크린 모두 Default(문구 없는 보라·골드 무대). 엑셀 순위판은 가운데 스크린 앞에 그대로 보인다.
+-- 무대 뒤 ㄷ자 벽 3면 스크린 (9차 수정 3). 왼쪽 벽 / 가운데(뒤) 벽 / 오른쪽 벽 각 면에 온전한 그림 1장씩(UDim2.fromScale(1, 1)) 꽉 채운다.
+--  - 서버 StudioScreenService가 각 벽 바로 앞에 스크린 파트를 세우고, 예전 LED 벽 화면·패널·네온 라인·이퀄라이저는 지운다.
+--  - 평소: 3면 모두 Default(문구 없는 보라·골드 무대). 엑셀 순위판은 가운데 면 앞(배경 위)에 보인다.
 --  - 시그: 서버 SigTurnService가 Images(핑크/골드/블루) 중 하나를 무작위로 골라 info.Backdrop으로 보내고,
---    클라이언트 SigScreenController가 세 스크린을 동시에 그 그림으로 바꾼다. "End"(2배로 늘어난 시그 시간 끝)에 Default로 복귀.
+--    클라이언트 SigScreenController가 3면을 동시에 그 그림으로 바꾼다. "End"(2배로 늘어난 시그 시간 끝)에 Default로 복귀.
+--  - 면 하나 = Center(중심) + Facing(앞면이 바라보는 방향) + Width x Height
 Config.SigScreens = {
 	FolderName = "SigScreens",
 	Default = asset(126561372080948), -- 문구 없는 보라·골드 무대
@@ -1160,17 +1161,34 @@ Config.SigScreens = {
 		asset(77348689045086), -- 골드
 		asset(83240682924845), -- 블루
 	},
-	-- 뒤쪽 벽 앞면(z = -34)과 ExcelBoard 뒷면(z = -33.9) 사이. 순위판(불투명 파트)이 가운데 스크린 앞을 가린다.
-	Z = -33.96,
 	Depth = 0.04,
-	CenterY = 18,
-	Height = 32,
 	Screens = {
-		{ Name = "SigScreenLeft", X = -31, Width = 26 },
-		{ Name = "SigScreenCenter", X = 0, Width = 35 },
-		{ Name = "SigScreenRight", X = 31, Width = 26 },
-	} :: { { Name: string, X: number, Width: number } },
-	PixelsPerStud = 40,
+		-- 왼쪽 벽 안쪽 면(x = -44) 바로 앞, 무대 쪽(+X)을 본다
+		{
+			Name = "SigScreenLeft",
+			Center = Vector3.new(-ROOM_HALF_WIDTH + 0.04, ROOM_HEIGHT / 2, (LED_FRONT_Z + ROOM_BACK_Z) / 2),
+			Facing = Vector3.new(1, 0, 0),
+			Width = LED_FRONT_Z - ROOM_BACK_Z,
+			Height = ROOM_HEIGHT,
+		},
+		-- 가운데(뒤) 벽 앞면(z = -34)과 ExcelBoard 뒷면(z = -33.9) 사이. 순위판이 그 앞을 덮는다
+		{
+			Name = "SigScreenCenter",
+			Center = Vector3.new(0, ROOM_HEIGHT / 2, ROOM_BACK_Z + 0.04),
+			Facing = Vector3.new(0, 0, 1),
+			Width = ROOM_HALF_WIDTH * 2,
+			Height = ROOM_HEIGHT,
+		},
+		-- 오른쪽 벽 안쪽 면(x = 44) 바로 앞, 무대 쪽(-X)을 본다
+		{
+			Name = "SigScreenRight",
+			Center = Vector3.new(ROOM_HALF_WIDTH - 0.04, ROOM_HEIGHT / 2, (LED_FRONT_Z + ROOM_BACK_Z) / 2),
+			Facing = Vector3.new(-1, 0, 0),
+			Width = LED_FRONT_Z - ROOM_BACK_Z,
+			Height = ROOM_HEIGHT,
+		},
+	} :: { { Name: string, Center: Vector3, Facing: Vector3, Width: number, Height: number } },
+	PixelsPerStud = 20,
 	FadeSeconds = 0.5, -- 기본 ↔ 시그 그림 전환 크로스페이드
 	FrameColor = Color3.fromRGB(255, 215, 120), -- 시그 중 스크린 테두리(금색 네온)
 }
@@ -1423,6 +1441,9 @@ Config.Role = {
 	Attribute = "Role", -- Player Attribute: "Viewer" | "Player" (착석 여부로 서버가 정한다)
 	QueueAttribute = "QueuePosition", -- Player Attribute: 참가 대기 순번 (0 = 대기 안 함)
 	OfferAttribute = "QueueOfferSeat", -- Player Attribute: 지금 제안받은 좌석 번호 (0 = 없음)
+	-- 시청자(Viewer)는 모니터로 방송을 보는 사람: 캐릭터를 완전히 투명하게 숨겨 무대·객석·카메라를 가리지 않게 한다
+	HideViewerCharacter = true,
+	HiddenTransparencyAttribute = "ViewerHideT", -- 숨기기 전 원래 Transparency (BJ가 되면 되돌린다)
 	ViewerLabel = "시청자",
 	PlayerLabel = "플레이어",
 	RequestCooldown = 0.4,
@@ -1652,6 +1673,17 @@ Config.Camera = {
 		{ Pos = Vector3.new(0, 30, 50), Look = Vector3.new(0, 18, -30), Fov = 50, Drift = Vector3.new(0, -8, -14) },
 	} :: { CameraShot },
 	AutoIdleShotSeconds = 7,
+	-- 시청자 모드(AUTO) 평소: 앉아 있거나 활동 중인 BJ를 정면 / 45도로 번갈아 비추는 방송 컷 (BJ가 없으면 AutoIdle)
+	--  BJ마다 Angles 순서대로 컷 하나씩(정면 -> 왼쪽 45도 -> 정면 -> 오른쪽 45도 ...), 컷마다 다음 BJ로 넘어간다
+	ViewerCuts = {
+		ShotSeconds = 5,
+		Angles = { 0, 45, 0, -45 } :: { number }, -- BJ가 바라보는 방향 기준 카메라 각도(도)
+		Distance = 10, -- BJ 머리에서 카메라까지 (스터드)
+		Height = 1.6, -- 카메라가 머리보다 이만큼 위
+		AimDrop = 0.8, -- 머리보다 이만큼 아래를 본다 (상반신 프레이밍)
+		DollyIn = 1.6, -- 컷 동안 천천히 다가가는 거리
+		Fov = 38,
+	},
 	-- AUTO 시그 추적: 퍼포머 루트 기준 오프셋 (퍼포머 정면 = 관객 쪽 +Z). 박자(BeatsPerShot)마다 컷
 	SigShots = {
 		{ Name = "정면", Offset = Vector3.new(0, 1.5, 9), Aim = Vector3.new(0, 1, 0), Fov = 44 },
@@ -1665,9 +1697,10 @@ Config.Camera = {
 	Shake = { Common = 0, Rare = 0.04, Epic = 0.12, Mythic = 0.22 } :: { [string]: number },
 	-- 3분할 멀티캠 (ViewportFrame 3개): 퍼포머(없으면 대표석 주인 -> 나) 기준
 	Split = {
-		{ Label = "CAM 1 · 정면", Offset = Vector3.new(0, 1.8, 8), Aim = Vector3.new(0, 1, 0), Fov = 42 },
-		{ Label = "CAM 2 · 측면", Offset = Vector3.new(8, 1.5, 2), Aim = Vector3.new(0, 1, 0), Fov = 42 },
-		{ Label = "CAM 3 · 전신", Offset = Vector3.new(0, 4, 16), Aim = Vector3.new(0, 0, 0), Fov = 48 },
+		-- 세 칸 모두 퍼포머 정면(관객 쪽 +Z)에서 찍는다: 클로즈업 / 로어앵글 / 전신
+		{ Label = "CAM 1 · 정면 클로즈업", Offset = Vector3.new(0, 1.8, 7), Aim = Vector3.new(0, 1.2, 0), Fov = 40 },
+		{ Label = "CAM 2 · 정면 로어앵글", Offset = Vector3.new(0, -1.2, 8), Aim = Vector3.new(0, 1.6, 0), Fov = 48 },
+		{ Label = "CAM 3 · 정면 전신", Offset = Vector3.new(0, 4, 16), Aim = Vector3.new(0, 0, 0), Fov = 48 },
 	} :: { { Label: string, Offset: Vector3, Aim: Vector3, Fov: number } },
 	-- 멀티캠 뷰포트에 복제할 무대 파트 (SurfaceGui·조명은 뷰포트에 안 보이므로 형태만)
 	SplitSetParts = { "FloorLEDStage", "MainStage", "DanceFloor", "CenterThrone", "LeftWingTable", "RightWingTable", "BackLEDWall" } :: { string },
