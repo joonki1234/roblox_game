@@ -41,7 +41,7 @@ local DonationFeedUI = require(script:WaitForChild("DonationFeedUI"))
 local MicControlUI = require(script:WaitForChild("MicControlUI"))
 local SigGachaUI = require(script:WaitForChild("SigGachaUI"))
 local SigDanceController = require(script:WaitForChild("SigDanceController"))
-local SigBackdropUI = require(script:WaitForChild("SigBackdropUI"))
+local SigScreenController = require(script:WaitForChild("SigScreenController"))
 local DanceFxUI = require(script:WaitForChild("DanceFxUI"))
 local PhysiqueUI = require(script:WaitForChild("PhysiqueUI"))
 local UIKit = require(script:WaitForChild("UIKit"))
@@ -116,7 +116,7 @@ DonationFeedUI.Init()
 task.spawn(MicControlUI.Init) -- MicBoard 폴더를 기다리는 동안 다른 초기화를 막지 않는다
 task.spawn(SigGachaUI.Init) -- RemoteFunction을 기다리는 동안 다른 초기화를 막지 않는다
 SigDanceController.Init()
-SigBackdropUI.Init()
+SigScreenController.Init()
 task.spawn(DanceFxUI.Init)
 
 -- 화면 전환 동작 (모듈끼리 직접 require하지 않고 이름으로 호출)
@@ -217,7 +217,7 @@ sigTurnRemote.OnClientEvent:Connect(function(phase: string, performer: Player?, 
 	local name = if typeof(performer) == "Instance" then performer.DisplayName else ""
 	SigDanceController.OnSigTurn(phase, performer, info)
 	CameraDirector.OnSigTurn(phase, performer, info)
-	SigBackdropUI.OnSigTurn(phase, performer, info)
+	SigScreenController.OnSigTurn(phase, performer, info)
 	if phase == "Start" then
 		local premium = typeof(info) == "table" and info.Premium == true
 		StudioSoundController.StartSigMusic(if premium then Config.Monetization.PremiumSig.MusicGrade else grade)

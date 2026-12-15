@@ -1147,21 +1147,34 @@ local function thumb(decalId: number): string
 	return "rbxthumb://type=Asset&id=" .. tostring(decalId) .. "&w=420&h=420"
 end
 
--- 시그 발동 풀스크린 배경 (클라이언트 SigBackdropUI). 등급 매칭, 매칭이 없으면(Common) 세 장 순환
-Config.SigBackdrop = {
-	ByGrade = {
-		Mythic = asset(77348689045086), -- 골드
-		Epic = asset(126561372080948), -- 핑크
-		Rare = asset(134134390337529), -- 블루
-	} :: { [string]: string },
-	Cycle = { asset(126561372080948), asset(77348689045086), asset(134134390337529) },
-	DisplayOrder = 5, -- 방송 HUD(10)보다 아래 → 순위표·게이지·채팅은 항상 위
+-- 시그 발동 무대 뒤 3분할 대형 스크린 (9차 수정). 화면 전체를 덮는 2D가 아니라 BJ 등 뒤 3D 스크린 파트 3개.
+--  - 서버 StudioScreenService가 BackLEDWall 앞에 좌·중·우 스크린 파트를 세운다(Workspace에 같은 이름 폴더가 있으면 그대로 쓴다).
+--    평소에는 투명(기본 무대 화면: LED 벽·이퀄라이저·ExcelBoard가 그대로 보임).
+--  - 시그 시작 때 서버 SigTurnService가 Images 중 하나를 무작위로 뽑아 SigTurn "Start" info.Backdrop으로 보내고,
+--    클라이언트 SigScreenController가 세 스크린에 동시에 띄운다. "End"(2배로 늘어난 시그 시간 끝)에 원래 화면으로 복귀.
+Config.SigScreens = {
+	FolderName = "SigScreens",
+	Images = {
+		asset(126561372080948), -- 핑크
+		asset(77348689045086), -- 골드
+		asset(134134390337529), -- 블루
+	},
+	-- 뒤쪽 벽 앞면(z = -34)보다 살짝 앞. ExcelBoard(z -33.4)보다도 앞에 서서 시그 중에는 가운데 스크린이 덮는다.
+	Z = -32.6,
+	CenterY = 19,
+	Height = 26,
+	Screens = {
+		{ Name = "SigScreenLeft", X = -30.5, Width = 24 },
+		{ Name = "SigScreenCenter", X = 0, Width = 34 },
+		{ Name = "SigScreenRight", X = 30.5, Width = 24 },
+	} :: { { Name: string, X: number, Width: number } },
+	PixelsPerStud = 40,
 	FadeSeconds = 0.6,
-	ImageTransparency = 0.08,
-	RotateSeconds = 90, -- 한 바퀴 도는 시간 (천천히)
-	ZoomSeconds = 6, -- 확대 ↔ 원래 크기 반복 주기의 절반
-	ZoomScale = 1.18,
-	DancerSwayDegrees = 18,
+	ZoomSeconds = 5, -- 천천히 확대 ↔ 원래 크기 (반 주기)
+	ZoomScale = 1.12,
+	SwayDegrees = 3, -- 아주 살짝 좌우로 기울며 흔들림
+	SwaySeconds = 4,
+	FrameColor = Color3.fromRGB(255, 215, 120), -- 시그 중 스크린 테두리(금색 네온)
 }
 
 Config.Assets = {

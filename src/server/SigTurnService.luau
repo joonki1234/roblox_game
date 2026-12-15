@@ -167,7 +167,10 @@ local function runTurn(performer: Player, burst: boolean)
 		end)),
 	}
 	BroadcastService.SetStage(performer, card)
+	-- 무대 뒤 3분할 스크린에 띄울 시그 배경 (핑크/골드/블루 중 무작위, 모든 클라이언트가 같은 그림)
+	local backdrops = Config.SigScreens.Images
 	sigTurnRemote:FireAllClients("Start", performer, {
+		Backdrop = backdrops[math.random(1, #backdrops)],
 		Duration = duration,
 		Burst = burst,
 		Grade = baseGrade,

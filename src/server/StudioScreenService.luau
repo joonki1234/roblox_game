@@ -5,6 +5,7 @@
 --  - LeftLEDWall / RightLEDWall: 벽 전체 면적 대형 스크린
 --      평소(IdlePanel): 왼쪽 = 스튜디오 텐션 게이지, 오른쪽 = 현재/다음 시그 턴 안내
 --      시그 중(SigPanel): 양쪽 모두 퍼포머 닉네임 + 시그 이름/등급 배너 + 이퀄라이저 + 리액션 + 호응/남은 시간
+-- (9차) 무대 뒤 3분할 시그 스크린 파트(Config.SigScreens)도 여기서 세운다. 이미지는 클라이언트 SigScreenController.
 -- 배경 그라데이션 색·회전, 이퀄라이저 막대 높이, 리액션 이모지는 클라이언트 StudioLEDController가 태그
 -- (Config.Studio.Tags.Screen / ScreenEq / Reaction)를 보고 테마에 맞춰 로컬로 애니메이션한다.
 
@@ -238,8 +239,40 @@ end
 -- Public API
 -- ============================================================
 
+-- 무대 뒤 3분할 대형 시그 스크린 (Config.SigScreens). Workspace에 같은 이름 폴더가 있으면 그대로 둔다.
+-- 파트는 투명(평소 = 기본 무대 화면이 보임). 시그 이미지는 클라이언트 SigScreenController가 SurfaceGui로 띄운다.
+local function ensureSigScreens()
+	local cfg = Config.SigScreens
+	local folder = workspace:FindFirstChild(cfg.FolderName)
+	if folder then
+		return
+	end
+	-- StreamingEnabled에서도 클라이언트가 항상 받도록 Persistent 모델로 묶는다
+	local created = Instance.new("Model")
+	created.Name = cfg.FolderName
+	created.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	for i, spec in cfg.Screens do
+		local pos = Vector3.new(spec.X, cfg.CenterY, cfg.Z)
+		local part = Instance.new("Part")
+		part.Name = spec.Name
+		part.Size = Vector3.new(spec.Width, cfg.Height, 0.2)
+		-- 앞면(Front)이 무대 쪽(+Z)을 향하게
+		part.CFrame = CFrame.lookAt(pos, pos + Vector3.new(0, 0, 1))
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.CastShadow = false
+		part.Transparency = 1
+		part:SetAttribute("Order", i)
+		part.Parent = created
+	end
+	created.Parent = workspace
+end
+
 function StudioScreenService.Init(parts: { [string]: BasePart })
 	table.clear(panels)
+	ensureSigScreens()
 	if parts.BackLEDWall then
 		makeSurface(parts.BackLEDWall, "LEDWallScreen", 4)
 	end
