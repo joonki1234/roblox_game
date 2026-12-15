@@ -39,6 +39,7 @@ local ItemService = require(Server.ItemService)
 local PhysiqueService = require(Server.PhysiqueService)
 local LobbyAvatarService = require(Server.LobbyAvatarService)
 local MonetizationService = require(Server.MonetizationService)
+local LeaderboardService = require(Server.LeaderboardService)
 
 local parts = WorldSetup.EnsureParts()
 
@@ -80,5 +81,6 @@ ItemService.Init()
 PhysiqueService.Init() -- 로비 피지컬 강화 (R15 표준 바디 스케일 + DataStore 저장)
 LobbyAvatarService.Init() -- 로비 쇼케이스 아바타 (서버에서 깨끗한 R15 모델 생성 -> ReplicatedStorage)
 MonetizationService.Init() -- 로벅스 상품 (대표석 즉시 착석 · 프리미엄 시그 · FD 한정 치장), ProcessReceipt
+LeaderboardService.Init() -- 무대 양옆 리더보드 2종 (별풍선 후원 / 방송 참여)
 
 print("[init.server] 초기화 완료: LED 스튜디오 + 크루/통제실 + ExcelBoard + 회사 간판 + Economy + Seats + ChatHype + Donation + SigTurn + 무대 테마 + 책상 마이크·명패 + 시그 가챠·댄스 EXP + 역할/채널/참가 대기 + 방송 회차·큰손 + 접속 보상 + 교환·선물·치장 + 피지컬 강화")

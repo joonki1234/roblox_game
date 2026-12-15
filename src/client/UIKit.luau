@@ -523,9 +523,11 @@ function UIKit.Button(parent: Instance, props: ButtonProps): TextButton
 	text.TextXAlignment = Enum.TextXAlignment.Center
 	text.TextYAlignment = Enum.TextYAlignment.Center
 	local textStroke = Instance.new("UIStroke")
-	textStroke.Thickness = 1
-	textStroke.Transparency = if skin then 0.3 elseif props.Style == "Gold" then 0.85 else 0.6
-	textStroke.Color = UI.DeepPurple
+	-- 이미지 스킨(특히 실버 buttons_6) 위 흰 글자는 진한 외곽선으로 또렷하게
+	textStroke.Thickness = if skin then 2.2 else 1
+	textStroke.Transparency = if skin then 0 elseif props.Style == "Gold" then 0.85 else 0.6
+	textStroke.Color = if skin then Color3.fromRGB(20, 8, 36) else UI.DeepPurple
+	textStroke.LineJoinMode = Enum.LineJoinMode.Round
 	textStroke.Parent = text
 
 	local scale = Instance.new("UIScale")
@@ -570,6 +572,12 @@ function UIKit.Button(parent: Instance, props: ButtonProps): TextButton
 			UIKit.PlaySound("UIClick")
 		end
 	end)
+	-- 스킨·아이콘·광택 오버레이가 버튼 클릭을 가로채지 않게 (자식 장식은 전부 입력 통과)
+	for _, d in b:GetDescendants() do
+		if d:IsA("GuiObject") and not d:IsA("GuiButton") then
+			d.Active = false
+		end
+	end
 	return b
 end
 
@@ -819,6 +827,20 @@ function UIKit.TitleLogo(parent: Instance, props: { Pos: UDim2, Size: UDim2, Anc
 end
 
 -- 럭셔리 엠블럼: 이미지 + 뒤쪽 빛 번짐 + 숨쉬는 크기 + 대각선 광택이 주기적으로 훑고 지나감
+-- 장식용 GuiObject(엠블럼·광택·아이콘 오버레이)가 클릭을 먹지 않게 한다. 버튼 자신은 건드리지 않는다.
+function UIKit.PassThrough(root: GuiObject)
+	local function clear(o: Instance)
+		if o:IsA("GuiObject") and not o:IsA("GuiButton") and not o:IsA("TextBox") then
+			o.Active = false
+			o.Selectable = false
+		end
+	end
+	clear(root)
+	for _, d in root:GetDescendants() do
+		clear(d)
+	end
+end
+
 function UIKit.Emblem(parent: Instance, props: { Image: string, Pos: UDim2, Size: UDim2, Anchor: Vector2?, Z: number?, GlowColor: Color3? }): ImageLabel?
 	local id = UIKit.Asset(props.Image)
 	if id == "" then
@@ -875,6 +897,7 @@ function UIKit.Emblem(parent: Instance, props: { Image: string, Pos: UDim2, Size
 	if glow:IsA("ImageLabel") then
 		TweenService:Create(glow, TweenInfo.new(1.3, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { ImageTransparency = 0.6 }):Play()
 	end
+	UIKit.PassThrough(holder) -- 장식이 아래 카드·버튼 클릭을 가로막지 않게
 	return img
 end
 

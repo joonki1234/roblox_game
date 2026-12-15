@@ -24,7 +24,7 @@ local UI = Config.UI
 local Seats = Config.Seats
 local player = Players.LocalPlayer
 
-type SeatButton = { Button: TextButton, Number: number, NumLabel: TextLabel, NameLabel: TextLabel, Dot: Frame, Stroke: UIStroke }
+type SeatButton = { Button: TextButton, Number: number, NumLabel: TextLabel, NameLabel: TextLabel, Dot: Frame, Stroke: UIStroke? }
 
 local function slotTitle(number: number): string
 	return Seats.SlotTitles[number] or ""
@@ -125,8 +125,15 @@ local function refreshSeat(sb: SeatButton)
 	sb.NumLabel.TextColor3 = if isThrone then UI.DeepPurple else UI.Gold
 	sb.NameLabel.TextColor3 = if isThrone then UI.DeepPurple else UI.Text
 	local mine = owner == player
-	sb.Stroke.Color = if mine or reservedFor == player.UserId then UI.Gold else UI.Line
-	sb.Stroke.Thickness = if mine or reservedFor == player.UserId then 3 else 1.5
+	local highlight = mine or reservedFor == player.UserId
+	if sb.Stroke then
+		sb.Stroke.Color = if highlight then UI.Gold else UI.Line
+		sb.Stroke.Thickness = if highlight then 3 else 1.5
+	end
+	local skin = sb.Button:FindFirstChild("Skin")
+	if skin and skin:IsA("ImageLabel") then
+		skin.ImageColor3 = if highlight then Color3.fromRGB(255, 225, 140) else Color3.new(1, 1, 1)
+	end
 end
 
 local function refreshAll()
@@ -163,7 +170,8 @@ local function makeSeatButton(parent: Instance, number: number, pos: Vector2, si
 		Style = if isThrone then "Gold" else "Ghost",
 		Z = 56,
 	})
-	local stroke = UIKit.FillOf(b):FindFirstChildOfClass("UIStroke") :: UIStroke
+	-- 이미지 스킨 버튼에는 UIStroke가 없다 (nil 허용)
+	local stroke = UIKit.FillOf(b):FindFirstChildOfClass("UIStroke")
 	local num = UIKit.Label(b, { Name = "Num", Text = ("%02d  %s"):format(number, slotTitle(number)), Pos = UDim2.fromScale(0.08, 0.1), Size = UDim2.fromScale(0.84, 0.38), Font = UI.FontBlack, Color = UI.Gold, Z = 58 })
 	local name = UIKit.Label(b, { Name = "Who", Text = "공석", Pos = UDim2.fromScale(0.06, 0.54), Size = UDim2.fromScale(0.88, 0.34), Font = UI.FontBody, Z = 58 })
 	local dot = Instance.new("Frame")

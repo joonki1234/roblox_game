@@ -37,5 +37,11 @@
 - 설정 모달(SettingsUI, 로비 메뉴 [설정]): 배경 음악·효과음·카메라 흔들림 켜기/끄기
 
 ## 남은 일
-- 리더보드 모델 2종을 무대 옆에 실제로 세울지 사용자 결정 필요 (세우면 Name1~10/Score1~10/Photo1~10만 우리 순위 데이터로 채움)
 - F5로 확인: 채널 카드 엠블럼 크기, 로비 실버 버튼 위 흰 글자 가독성, EditableImage 권한이 없으면 프레임은 1024 가정값 사용
+
+## 7차: 입장 불가 긴급 수정 + 리더보드
+- 원인: RoleSelectUI 좌석 버튼이 이미지 스킨이라 UIStroke가 없는데 `:: UIStroke`로 강제 → refreshSeat에서 nil.Color 에러, 좌석 선택 창이 열리다 멈춤. Stroke를 선택형으로 바꾸고 스킨 색으로 강조
+- 장식 입력 통과: `UIKit.PassThrough`(엠블럼), Button 자식 장식 전부 Active=false. 채널 카드는 카드 전체가 클릭 영역(CardHit)
+- 실버 버튼 글자: 이미지 스킨 버튼 UIStroke 두께 2.2, 진한 남보라, 불투명
+- LeaderboardService: ServerStorage/UserAssets의 ActiveBoards(별풍선 후원 순위)·TimePlayedLeaderboard(방송 참여 분) 복제 → 스크립트 전부 제거 → 무대 좌우 x=±37, z=22에 관객석을 보게 세움 → 5초마다 갱신. Workspace에 직접 꺼내 둔 사본은 시작 시 지움. 1번 보드 옆 NPC는 별풍선 1위 아바타·태그로 바뀜
+- Studio 실측: 방송 입장 → 여자엑셀 카드 → 플레이어(BJ) → 4번 좌석 → 무대 진입 성공, 보드 2종 표시·데이터 확인

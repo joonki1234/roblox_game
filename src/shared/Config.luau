@@ -1914,4 +1914,14 @@ Config.Settings = {
 	} :: { { Attribute: string, Label: string, Icon: string } },
 }
 
+-- 무대 양옆 리더보드 (사용자 모델: ServerStorage/UserAssets, 원래 스크립트는 전부 제거하고 우리 데이터로 채움)
+Config.Leaderboards = {
+	RefreshSeconds = 5,
+	FaceToward = Vector3.new(0, 6, 56), -- 보드 화면이 바라보는 지점 (관객석 쪽)
+	Boards = {
+		{ Model = "ActiveBoards", Screen = "Screen", Kind = "Balloons", Title = "별풍선 후원 순위", Position = Vector3.new(-37, 0, 22) },
+		{ Model = "TimePlayedLeaderboard", Screen = "ScoreBlock", Kind = "Playtime", Title = "방송 참여 순위", Position = Vector3.new(37, 0, 22) },
+	} :: { { Model: string, Screen: string, Kind: string, Title: string, Position: Vector3 } },
+}
+
 return Config

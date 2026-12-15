@@ -577,7 +577,16 @@ local function buildEntryModal()
 		local count = UIKit.Label(card, { Text = "0명", Anchor = Vector2.new(0.5, 0.5), Pos = UDim2.fromScale(0.5, 0.6), Size = UDim2.fromScale(0.7, 0.08), Font = UI.FontBody, Color = UI.SubText })
 		local b = UIKit.Button(card, { Name = "Channel_" .. ch.Id, Text = "입장", Pos = UDim2.fromScale(0.5, 0.82), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.7, 0.16), Style = "Ghost" })
 		channelCards[ch.Id] = { Button = b, Count = count }
-		b.Activated:Connect(function()
+		-- 카드 어디를 눌러도 선택되게: 엠블럼·라벨 아래에 투명 히트 버튼을 깐다
+		local hit = Instance.new("TextButton")
+		hit.Name = "CardHit"
+		hit.Text = ""
+		hit.BackgroundTransparency = 1
+		hit.Size = UDim2.fromScale(1, 1)
+		hit.ZIndex = card.ZIndex + 1
+		hit.AutoButtonColor = false
+		hit.Parent = card
+		local function pick()
 			local result = ClientState.Seat("SetChannel", ch.Id)
 			if typeof(result) == "table" and result.Message and not result.Ok then
 				UIKit.Toast(tostring(result.Message), UI.Pink)
@@ -586,7 +595,9 @@ local function buildEntryModal()
 			refreshChannelCounts()
 			refreshChips()
 			showEntryStep(2)
-		end)
+		end
+		b.Activated:Connect(pick)
+		hit.Activated:Connect(pick)
 	end
 
 	-- [2] 역할 선택
