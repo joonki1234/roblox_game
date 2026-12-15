@@ -197,6 +197,10 @@ function LoadingScreen.Run(onDone: () -> ())
 	fill.Parent = barBack
 	UIKit.Corner(fill, 1)
 	local fillGradient = UIKit.Gradient(fill, { UI.Violet, UI.NeonPurple, UI.Gold }, 0)
+	if UIKit.Asset("GaugeFillGrowth") ~= "" then
+		fillGradient.Enabled = false
+		UIKit.SkinGauge(barBack, fill, "Growth")
+	end
 	local sparkle = UIKit.Image(fill, { Name = "Spark", Image = "Sparkle", Anchor = Vector2.new(0.5, 0.5), Pos = UDim2.fromScale(1, 0.5), Size = UDim2.fromScale(0.08, 3), Scale = Enum.ScaleType.Fit, Fallback = { Color3.new(1, 1, 1) } })
 	UIKit.Aspect(sparkle, 1)
 	local percent = UIKit.Label(root, { Name = "Percent", Text = "0%", Pos = UDim2.fromScale(0.5, 0.815), Anchor = Vector2.new(0.5, 0), Size = UDim2.fromScale(0.2, 0.03), Color = UI.SubText })

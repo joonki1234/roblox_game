@@ -1160,10 +1160,44 @@ Config.Assets = {
 		-- 럭셔리 퍼플·골드 프레임 (무료·승인·인증 크리에이터 Decal). rbxthumb 420x420으로 불러와 9-slice 좌표(SliceCenter)가 항상 일정하다.
 		OrnateFrame = thumb(102641568305218), -- 보라 석재 + 금빛 장식 테두리 (모든 버튼·패널·모달 9-slice)
 		GoldFrame = thumb(86420233318294), -- 얇은 금빛 덩굴 장식 프레임 (로고·카드 액자)
-		CloseIcon = thumb(110622871695108), -- 닫기 X 아이콘 (GA_Cancel)
+		CloseIcon = asset(126583409446377), -- 원형 골드 X 버튼 (UI 키트 buttons_5)
 		Emblem = thumb(17012008331), -- 보라 문장 엠블럼 (로딩 로고)
 		LuxuryBackground = thumb(10566228804), -- 보라 실크 곡선 배경 (로딩·로비)
 		LuxuryBackgroundHD = asset(10566228795), -- 같은 배경의 원본 해상도 이미지 (Decal 10566228804 안의 이미지, 전체 화면용)
+
+		-- ===== 사용자 지정 퍼플·골드 UI 키트 29종 (ServerStorage/UserAssets T_MCU_*, 이미지 번호) =====
+		-- 패널·버튼·게이지 10종 (T_MCU_Panels)
+		KitFrame = asset(131203190521126), -- kit_panels_1 보라 네온 + 금빛 코너 프레임 (후원 배너·시그 카드·채널/역할 카드, Slice)
+		BtnPremium = asset(131465487309609), -- buttons_1 검정 + 굵은 금장식 (로벅스 대표석·현질 시그·충전)
+		BtnMain = asset(109990566498554), -- buttons_2 핑크·퍼플 글로우 (방송 입장·시그 출격·피지컬 강화 등 메인 액션)
+		BtnSecondary = asset(110564918974415), -- buttons_3 골드·청록 글로우 (상점·치장·역할 변경·카메라 등 보조 메뉴)
+		BtnAggro = asset(98654005608508), -- buttons_4 마젠타·핑크 테두리 (선물·마이크 난입·방송 방해)
+		BtnClose = asset(126583409446377), -- buttons_5 원형 골드 X (모든 팝업 닫기)
+		BtnDisabled = asset(133701314334685), -- buttons_6 실버·회색 (코인 부족·미해금·쿨타임·만석)
+		GaugeTrack = asset(126500508115339), -- phone_parts_1 네이비 바 (게이지 빈 트랙·머리 위 네임택 배경)
+		GaugeFillGrowth = asset(85154213921833), -- kit_panels_6 초록·골드 바 (피지컬 경험치·방송 목표 채움)
+		GaugeFillTimer = asset(121733285781963), -- phone_parts_2 청록·골드 바 (시그 남은 시간·피버 카운트다운 채움)
+		-- 아이콘 11종 (T_MCU_Icons)
+		IconStar = asset(140030124047472), -- icons_c_2 입체 금빛 별 (별풍선·코인)
+		IconPhysique = asset(106688339437432), -- icons_a_1 파란 별 월계수 방패 (피지컬 레벨)
+		IconHeart = asset(131822585851403), -- icons_d_3 광택 하트 (팬덤·호감도)
+		GradeMythic = asset(72341046474242), -- icons_a_2 보라 스페이드 방패
+		GradeEpic = asset(119477969367933), -- icons_a_3 금색 다이아 방패
+		GradeRare = asset(71814594106398), -- icons_a_5 빨간 하트 방패
+		GradeCommon = asset(120952931186447), -- icons_a_6 초록 클로버 방패
+		IconTrophy = asset(84396004494255), -- phone_apps_8 금빛 트로피 (순위표 열기)
+		IconFire = asset(125327953752065), -- icons_c_9 불꽃 (피버·강화 콤보)
+		IconSiren = asset(133478862571956), -- icons_c_11 사이렌 (마이크 난입·돌발 경고)
+		IconCheck = asset(115900945380999), -- icons_c_3 초록 체크 (보상 수령·달성·보유 완료)
+		-- 직급·티어 랭크 8종 (T_MCU_Ranks)
+		RankThrone = asset(77233285973078), -- ranks_1 왕관 + 날개 핑크보석 (대표석 1위)
+		RankWing = asset(107039883871192), -- ranks_3 왕관 + 월계수 (부대표·날개석 2~3위)
+		RankTop = asset(117872945226979), -- ranks_4 블랙·골드 핑크보석 방패 (4~5위)
+		TierEmblem = asset(82157077010956), -- ranks_6 독수리 원형 엠블럼 (피지컬 21~30)
+		TierEagle = asset(113865107505010), -- ranks_7 독수리 + 금별 6개 (피지컬 11~20)
+		TierSenior = asset(77647275669382), -- ranks_8 파란 방패 금별 2개 (선임 BJ 6~10)
+		TierJunior = asset(98852815427767), -- ranks_9 파란 방패 갈매기 3줄 (신입 BJ 2~5)
+		TierIntern = asset(70784453511964), -- ranks_10 파란 방패 금별 1개 (인턴 BJ 1)
 
 		-- 파티클·연출
 		Sparkle = asset(78807031729676), -- 4각 반짝임 (Decal 130507205045866)
@@ -1173,15 +1207,15 @@ Config.Assets = {
 		LightCone = asset(84068321534381), -- 스포트라이트 빔 (Decal 84068321534381)
 
 		-- 아이콘
-		Coin = asset(99051818597913), -- 금화 (Decal 89043974367538)
-		Balloon = asset(12850564019), -- 별풍선 = 황금 별 풍선 (Decal 12850564019)
+		Coin = asset(140030124047472), -- 코인 = UI 키트 입체 금빛 별
+		Balloon = asset(140030124047472), -- 별풍선 = UI 키트 입체 금빛 별
 		Ticket = asset(17480213324), -- 뽑기권 (Decal 17480213324, 흰색이라 색 입힘)
-		Heart = asset(13321877099), -- 흰 하트 (Decal 13321877099)
+		Heart = asset(131822585851403), -- UI 키트 광택 하트
 		HeartRed = asset(137198161554722), -- 빨간 하트 (Decal 137198161554722)
 		Gift = asset(78555525796228), -- 선물 상자 (Decal 78555525796228)
 		Crown = asset(74794459445760), -- 보석 왕관 (Decal 74794459445760)
 		CrownWhite = asset(11322089611), -- 흰 왕관 (Decal 11322089611)
-		Trophy = asset(125894807445889), -- 트로피 (Decal 125894807445889)
+		Trophy = asset(84396004494255), -- UI 키트 금빛 트로피
 		Mic = asset(14333877451), -- 마이크 (Decal 14333877451)
 		Camera = asset(14333878755), -- 카메라 (Decal 14333878755)
 
@@ -1521,10 +1555,10 @@ Config.Items = {
 	--  Kind: DonationBoost(시청자 AI 후원 배율, Seconds) / NextTurn(다음 시그 턴 내 차례, 착석 필요) / Intrude(남의 시그 턴에 마이크 난입: 호응 + 내 참여도)
 	--        Jam(대표석 보호 즉시 해제 + 진행 중 시그 호응 깎기) / Tension(스튜디오 텐션) / Hype(진행 중 시그 호응) / Shield(내 대표석 보호 연장)
 	Consumables = {
-		{ Id = "booster", Name = "후원 부스터", Desc = "10분 동안 시청자 후원 x1.5", Kind = "DonationBoost", Value = 1.5, Seconds = 600, Coins = 2500, Image = "StarBurst", Color = Color3.fromRGB(255, 205, 60) },
-		{ Id = "booster_super", Name = "슈퍼 부스터", Desc = "5분 동안 시청자 후원 x2", Kind = "DonationBoost", Value = 2, Seconds = 300, Coins = 6000, Image = "Firework", Color = Color3.fromRGB(255, 140, 60) },
+		{ Id = "booster", Name = "후원 부스터", Desc = "10분 동안 시청자 후원 x1.5", Kind = "DonationBoost", Value = 1.5, Seconds = 600, Coins = 2500, Image = "IconFire", Color = Color3.fromRGB(255, 205, 60) },
+		{ Id = "booster_super", Name = "슈퍼 부스터", Desc = "5분 동안 시청자 후원 x2", Kind = "DonationBoost", Value = 2, Seconds = 300, Coins = 6000, Image = "IconFire", Color = Color3.fromRGB(255, 140, 60) },
 		{ Id = "cuesheet", Name = "황금 큐시트", Desc = "다음 시그 턴을 내 차례로 (착석 필요)", Kind = "NextTurn", Value = 0, Seconds = 0, Coins = 4000, Image = "Ticket", Color = Color3.fromRGB(255, 225, 120) },
-		{ Id = "mic_intrude", Name = "마이크 난입권", Desc = "남의 시그 턴에 난입: 호응 +15, 내 참여도 +8", Kind = "Intrude", Value = 15, Seconds = 0, Coins = 3000, Image = "Mic", Color = Color3.fromRGB(120, 230, 255) },
+		{ Id = "mic_intrude", Name = "마이크 난입권", Desc = "남의 시그 턴에 난입: 호응 +15, 내 참여도 +8", Kind = "Intrude", Value = 15, Seconds = 0, Coins = 3000, Image = "IconSiren", Color = Color3.fromRGB(120, 230, 255) },
 		{ Id = "jammer", Name = "방송 방해 폭죽", Desc = "대표석 보호 즉시 해제 + 시그 호응 -10", Kind = "Jam", Value = 10, Seconds = 0, Coins = 3500, Image = "Firework", Color = Color3.fromRGB(255, 90, 120) },
 		{ Id = "tension_bomb", Name = "텐션 폭탄", Desc = "스튜디오 텐션 +35", Kind = "Tension", Value = 35, Seconds = 0, Coins = 1500, Image = "Sparkle", Color = Color3.fromRGB(220, 120, 255) },
 		{ Id = "megaphone", Name = "응원 메가폰", Desc = "진행 중 시그 호응 +12", Kind = "Hype", Value = 12, Seconds = 0, Coins = 1200, Image = "HeartRed", Color = Color3.fromRGB(255, 120, 170) },
@@ -1748,5 +1782,42 @@ Config.UserAssets = {
 	BurstSeconds = 2.5,
 	BurstEmitCount = 40,
 }
+
+-- UI 키트 매핑 (이미지 이름은 Config.UI.Images 키)
+Config.UIKitMap = {
+	-- 버튼 스타일 -> 버튼 이미지
+	ButtonSkins = {
+		Primary = "BtnMain",
+		Gold = "BtnMain",
+		Main = "BtnMain",
+		Ghost = "BtnSecondary",
+		Secondary = "BtnSecondary",
+		Danger = "BtnAggro",
+		Aggro = "BtnAggro",
+		Premium = "BtnPremium",
+		Disabled = "BtnDisabled",
+	} :: { [string]: string },
+	GradeIcons = { Common = "GradeCommon", Rare = "GradeRare", Epic = "GradeEpic", Mythic = "GradeMythic", Premium = "GradeMythic" } :: { [string]: string },
+	-- 순위(1위부터) -> 랭크 휘장
+	PlaceRanks = { "RankThrone", "RankWing", "RankWing", "RankTop", "RankTop" } :: { string },
+	-- 피지컬 총 단계 -> 티어 휘장 (MinLevel 이상, 위에서부터 검사)
+	PhysiqueTiers = {
+		{ MinLevel = 21, Image = "TierEmblem" },
+		{ MinLevel = 11, Image = "TierEagle" },
+		{ MinLevel = 6, Image = "TierSenior" },
+		{ MinLevel = 2, Image = "TierJunior" },
+		{ MinLevel = 0, Image = "TierIntern" },
+	} :: { { MinLevel: number, Image: string } },
+	KitFrameSlice = Rect.new(64, 64, 192, 192), -- KitFrame 9-slice 중앙 영역 (이미지가 256px 기준; 다르면 여기만 조정)
+}
+
+function Config.PhysiqueTierImage(total: number): string
+	for _, t in Config.UIKitMap.PhysiqueTiers do
+		if total >= t.MinLevel then
+			return t.Image
+		end
+	end
+	return "TierIntern"
+end
 
 return Config

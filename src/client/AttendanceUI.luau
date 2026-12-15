@@ -79,7 +79,11 @@ local function render(data: any)
 			check.ZIndex = 60
 			check.Parent = card
 			UIKit.Corner(check, 0.12)
-			UIKit.Label(check, { Text = "받음", Pos = UDim2.fromScale(0.1, 0.3), Size = UDim2.fromScale(0.8, 0.4), Color = UI.Gold, Font = UI.FontBlack, Z = 61 })
+			-- UI 키트 초록 체크 (없으면 글자)
+			local mark = UIKit.Image(check, { Name = "Check", Image = "IconCheck", Anchor = Vector2.new(0.5, 0.5), Pos = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(0.6, 0.6), Scale = Enum.ScaleType.Fit, Fallback = { UI.Gold } })
+			UIKit.Aspect(mark, 1)
+			mark.ZIndex = 61
+			UIKit.Label(check, { Text = "받음", Pos = UDim2.fromScale(0.1, 0.74), Size = UDim2.fromScale(0.8, 0.2), Color = UI.Gold, Font = UI.FontBlack, Z = 62 })
 		elseif isToday then
 			local s = Instance.new("UIScale")
 			s.Parent = card

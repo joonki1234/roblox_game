@@ -330,6 +330,7 @@ local function buildHud()
 	expFill.BackgroundColor3 = Color3.fromRGB(120, 255, 170)
 	expFill.Parent = bar
 	corner(expFill, 0.5)
+	UIKit.SkinGauge(bar, expFill, "Growth")
 
 	expLabel = Instance.new("TextLabel")
 	expLabel.BackgroundTransparency = 1

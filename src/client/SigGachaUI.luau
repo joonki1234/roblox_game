@@ -229,6 +229,11 @@ local function renderResults(snapshot: Snapshot)
 			cardScale.Scale = 0
 			cardScale.Parent = card
 
+			UIKit.KitFrame(card)
+			-- 등급 방패 아이콘 (Common 클로버 · Rare 하트 · Epic 다이아 · Mythic 스페이드)
+			local gradeIcon = UIKit.Image(card, { Name = "GradeIcon", Image = UIKit.GradeIcon(if def.Premium then "Premium" else def.Rarity), Anchor = Vector2.new(1, 0), Pos = UDim2.fromScale(0.97, 0.03), Size = UDim2.fromScale(0.3, 0.3), Scale = Enum.ScaleType.Fit, Fallback = { gradeColor(def.Rarity) } })
+			UIKit.Aspect(gradeIcon, 1)
+			gradeIcon.ZIndex = card.ZIndex + 3
 			label(card, "Grade", gradeLabel(def.Rarity), UDim2.fromScale(0.05, 0.04), UDim2.fromScale(0.9, 0.24), gradeColor(def.Rarity))
 			local nameLabel = label(card, "Name", def.Name, UDim2.fromScale(0.05, 0.3), UDim2.fromScale(0.9, 0.4), WHITE)
 			nameLabel.TextWrapped = true

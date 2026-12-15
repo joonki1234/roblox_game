@@ -184,6 +184,19 @@ local function ensureThroneBillboard(thronePart: BasePart)
 	panel.BackgroundColor3 = Config.Seats.BillboardColor
 	panel.BackgroundTransparency = 0.1
 	panel.Parent = gui
+	-- UI 키트 네이비 바 네임택 배경
+	local tagImage = (Config.Assets.Images :: any).GaugeTrack
+	if typeof(tagImage) == "string" and tagImage ~= "" then
+		panel.BackgroundTransparency = 1
+		local bg = Instance.new("ImageLabel")
+		bg.Name = "NameTagSkin"
+		bg.BackgroundTransparency = 1
+		bg.Size = UDim2.fromScale(1, 1)
+		bg.Image = tagImage
+		bg.ScaleType = Enum.ScaleType.Stretch
+		bg.ZIndex = 0
+		bg.Parent = panel
+	end
 
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0.15, 0)

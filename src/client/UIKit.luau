@@ -206,6 +206,7 @@ export type ButtonProps = {
 	Font: Enum.Font?,
 	Z: number?,
 	Silent: boolean?,
+	Skin: string?, -- UI 키트 버튼 이미지 직접 지정 ("Premium" | "Aggro" | "Disabled" | "Main" | "Secondary"). 없으면 Style로 고른다
 }
 
 local BLACK = Color3.new(0, 0, 0)
@@ -374,8 +375,32 @@ local function gloss(parent: GuiObject)
 	}))
 end
 
+-- UI 키트 버튼 이미지 (Config.UIKitMap.ButtonSkins). 없으면 ""
+local function skinImage(skin: string?): string
+	local map = Config.UIKitMap.ButtonSkins
+	local key = skin and map[skin] or map.Primary
+	return UIKit.Asset(key)
+end
+
+-- 이미지 버튼 몸통: 사용자 UI 키트 이미지를 버튼 전체에 깐다 (글자는 그 위 정중앙)
+local function addSkin(b: GuiObject, id: string): ImageLabel
+	local img = Instance.new("ImageLabel")
+	img.Name = "Skin"
+	img.BackgroundTransparency = 1
+	img.Size = UDim2.fromScale(1, 1)
+	img.Image = id
+	img.ScaleType = Enum.ScaleType.Stretch
+	img.ZIndex = b.ZIndex
+	img.Parent = b
+	return img
+end
+
 function UIKit.Button(parent: Instance, props: ButtonProps): TextButton
 	local top, bottom, strokeColor, textColor = palette(props.Style, props.Color)
+	local skinId = skinImage(props.Skin or props.Style)
+	if skinId ~= "" then
+		textColor = WHITE
+	end
 	local b = Instance.new("TextButton")
 	b.Name = props.Name or "Button"
 	b.Position = props.Pos or UDim2.fromScale(0, 0)
@@ -390,25 +415,38 @@ function UIKit.Button(parent: Instance, props: ButtonProps): TextButton
 		b.ZIndex = props.Z
 	end
 	b:SetAttribute("UIStyle", props.Style or "Primary")
-	b.Parent = parent
-	local ornate, fill = UIKit.Ornate(b, {
-		MaxScale = 0.3,
-		FillTransparency = if props.Style == "Ghost" then 0.2 else 0.04,
-		Tint = ornateTint(props.Style),
-	})
-	local body: GuiObject = fill or b
-	if ornate then
-		b.BackgroundTransparency = 1
-		UIKit.Corner(b, 0, 6)
-	else
-		UIKit.Corner(b, 0.28)
+	if props.Skin then
+		b:SetAttribute("UISkin", props.Skin)
 	end
-	local gradient = UIKit.Gradient(body, { top, bottom }, 90)
-	-- 테두리 선은 안쪽 채움(Fill)에만 둔다. 바깥 버튼에 UIStroke를 두면 장식 프레임 밖으로 네모난 선이 보인다.
-	local restStroke = if ornate then 0.55 else 0.2
-	local stroke = UIKit.Stroke(body, props.Stroke or strokeColor, if ornate then 1.2 else 1.6, restStroke)
-	texture(body, "ButtonTexture", 0.88, if props.Style == "Gold" then WHITE else UI.Lavender)
-	gloss(body)
+	b.Parent = parent
+	local skin: ImageLabel? = nil
+	local gradient: UIGradient? = nil
+	local stroke: UIStroke? = nil
+	local restStroke = 0.2
+	if skinId ~= "" then
+		-- UI 키트 이미지 버튼 (도형 그라데이션·장식 프레임 대신)
+		b.BackgroundTransparency = 1
+		skin = addSkin(b, skinId)
+	else
+		local ornate, fill = UIKit.Ornate(b, {
+			MaxScale = 0.3,
+			FillTransparency = if props.Style == "Ghost" then 0.2 else 0.04,
+			Tint = ornateTint(props.Style),
+		})
+		local body: GuiObject = fill or b
+		if ornate then
+			b.BackgroundTransparency = 1
+			UIKit.Corner(b, 0, 6)
+		else
+			UIKit.Corner(b, 0.28)
+		end
+		gradient = UIKit.Gradient(body, { top, bottom }, 90)
+		-- 테두리 선은 안쪽 채움(Fill)에만 둔다. 바깥 버튼에 UIStroke를 두면 장식 프레임 밖으로 네모난 선이 보인다.
+		restStroke = if ornate then 0.55 else 0.2
+		stroke = UIKit.Stroke(body, props.Stroke or strokeColor, if ornate then 1.2 else 1.6, restStroke)
+		texture(body, "ButtonTexture", 0.88, if props.Style == "Gold" then WHITE else UI.Lavender)
+		gloss(body)
+	end
 
 	local iconId = UIKit.Asset(props.Icon)
 	local hasIcon = false
@@ -420,7 +458,9 @@ function UIKit.Button(parent: Instance, props: ButtonProps): TextButton
 		icon.Position = UDim2.fromScale(0.05, 0.5)
 		icon.Size = UDim2.fromScale(0.66, 0.66)
 		icon.Image = iconId
-		icon.ImageColor3 = props.IconColor or (if props.Style == "Gold" then WHITE else UI.Gold:Lerp(WHITE, 0.35))
+		-- UI 키트 컬러 아이콘(Icon*/Grade*/Rank*/Tier*)은 원래 색 그대로
+		local kitIcon = typeof(props.Icon) == "string" and (string.match(props.Icon, "^Icon") or string.match(props.Icon, "^Grade") or string.match(props.Icon, "^Rank") or string.match(props.Icon, "^Tier")) ~= nil
+		icon.ImageColor3 = props.IconColor or (if kitIcon or skinId ~= "" or props.Style == "Gold" then WHITE else UI.Gold:Lerp(WHITE, 0.35))
 		icon.ScaleType = Enum.ScaleType.Fit
 		UIKit.Aspect(icon, 1)
 		icon.ZIndex = b.ZIndex + 1
@@ -443,7 +483,7 @@ function UIKit.Button(parent: Instance, props: ButtonProps): TextButton
 	text.TextYAlignment = Enum.TextYAlignment.Center
 	local textStroke = Instance.new("UIStroke")
 	textStroke.Thickness = 1
-	textStroke.Transparency = if props.Style == "Gold" then 0.85 else 0.6
+	textStroke.Transparency = if skin then 0.3 elseif props.Style == "Gold" then 0.85 else 0.6
 	textStroke.Color = UI.DeepPurple
 	textStroke.Parent = text
 
@@ -455,8 +495,15 @@ function UIKit.Button(parent: Instance, props: ButtonProps): TextButton
 	b.MouseEnter:Connect(function()
 		if b.Active then
 			tweenScale(1.04, 0.12)
-			stroke.Transparency = 0
-			gradient.Offset = Vector2.new(0, -0.15)
+			if stroke then
+				stroke.Transparency = 0
+			end
+			if gradient then
+				gradient.Offset = Vector2.new(0, -0.15)
+			end
+			if skin then
+				skin.ImageColor3 = Color3.fromRGB(255, 240, 255)
+			end
 			if not props.Silent then
 				UIKit.PlaySound("UIHover")
 			end
@@ -464,8 +511,12 @@ function UIKit.Button(parent: Instance, props: ButtonProps): TextButton
 	end)
 	b.MouseLeave:Connect(function()
 		tweenScale(1, 0.15)
-		stroke.Transparency = restStroke
-		gradient.Offset = Vector2.zero
+		if stroke then
+			stroke.Transparency = restStroke
+		end
+		if gradient then
+			gradient.Offset = Vector2.zero
+		end
 	end)
 	b.MouseButton1Down:Connect(function()
 		tweenScale(0.95, 0.06)
@@ -511,6 +562,17 @@ end
 
 -- 버튼 스타일 바꾸기 ("Primary" | "Gold" | "Ghost" | "Danger")
 function UIKit.SetStyle(button: GuiObject, style: string)
+	local skin = button:FindFirstChild("Skin")
+	if skin and skin:IsA("ImageLabel") then
+		-- 직접 지정한 스킨(Premium/Aggro)은 Disabled로 바꿀 때만 덮어쓴다
+		local fixed = button:GetAttribute("UISkin")
+		local id = skinImage(if typeof(fixed) == "string" and style ~= "Disabled" then fixed else style)
+		if id ~= "" then
+			skin.Image = id
+		end
+		button:SetAttribute("UIStyle", style)
+		return
+	end
 	local top, bottom, strokeColor, textColor = palette(style, nil)
 	paint(button, top, bottom, strokeColor)
 	button:SetAttribute("UIStyle", style)
@@ -526,6 +588,12 @@ end
 
 -- 선택 상태 (탭·채널·카메라): 선택 = 밝은 바이올렛 + 금테, 해제 = 어두운 유리
 function UIKit.SetSelected(button: GuiObject, selected: boolean)
+	local skin = button:FindFirstChild("Skin")
+	if skin and skin:IsA("ImageLabel") then
+		skin.Image = skinImage(if selected then "Main" else "Secondary")
+		skin.ImageColor3 = if selected then WHITE else Color3.fromRGB(200, 195, 215)
+		return
+	end
 	local ornate = button:FindFirstChild("Ornate")
 	if ornate and ornate:IsA("ImageLabel") then
 		ornate.ImageColor3 = if selected then ornateTint("Gold") else ornateTint("Ghost")
@@ -721,6 +789,17 @@ end
 function UIKit.CloseIcon(button: GuiObject)
 	local label = button:FindFirstChild("Text")
 	local id = UIKit.Asset("CloseIcon")
+	-- UI 키트 원형 골드 X: 버튼 자체를 X 이미지로 (정사각형으로 맞춤)
+	local skin = button:FindFirstChild("Skin")
+	if skin and skin:IsA("ImageLabel") and id ~= "" then
+		skin.Image = id
+		skin.ScaleType = Enum.ScaleType.Fit
+		button:SetAttribute("UISkin", "Close")
+		if label and label:IsA("TextLabel") then
+			label.Text = ""
+		end
+		return
+	end
 	if id == "" then
 		if label and label:IsA("TextLabel") then
 			label.Text = "X"
@@ -747,6 +826,75 @@ function UIKit.CloseIcon(button: GuiObject)
 	icon.ScaleType = Enum.ScaleType.Fit
 	icon.ZIndex = button.ZIndex + 2
 	icon.Parent = button
+end
+
+-- UI 키트 보라 네온 + 금빛 코너 프레임 (후원 배너·시그 카드·채널/역할 카드 배경). 9-slice
+function UIKit.KitFrame(parent: GuiObject, transparency: number?): ImageLabel?
+	local id = UIKit.Asset("KitFrame")
+	if id == "" then
+		return nil
+	end
+	local img = Instance.new("ImageLabel")
+	img.Name = "KitFrame"
+	img.BackgroundTransparency = 1
+	img.Size = UDim2.fromScale(1, 1)
+	img.Image = id
+	img.ImageTransparency = transparency or 0
+	img.ScaleType = Enum.ScaleType.Slice
+	img.SliceCenter = Config.UIKitMap.KitFrameSlice
+	img.ZIndex = parent.ZIndex
+	img.Parent = parent
+	local function fit()
+		local minSide = math.min(parent.AbsoluteSize.X, parent.AbsoluteSize.Y)
+		if minSide > 1 then
+			img.SliceScale = math.clamp(minSide / 256 * 0.6, 0.05, 1)
+		end
+	end
+	parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	fit()
+	return img
+end
+
+-- 게이지 스킨: track = 네이비 빈 트랙, fill = 채움 바 ("Growth" 피지컬·목표 / "Timer" 시그 시간·피버)
+function UIKit.SkinGauge(track: GuiObject, fill: GuiObject, kind: string?)
+	local trackId = UIKit.Asset("GaugeTrack")
+	local fillId = UIKit.Asset(if kind == "Timer" then "GaugeFillTimer" else "GaugeFillGrowth")
+	if trackId ~= "" then
+		track.BackgroundTransparency = 1
+		local t = Instance.new("ImageLabel")
+		t.Name = "TrackSkin"
+		t.BackgroundTransparency = 1
+		t.Size = UDim2.fromScale(1, 1)
+		t.Image = trackId
+		t.ScaleType = Enum.ScaleType.Stretch
+		t.ZIndex = track.ZIndex
+		t.Parent = track
+	end
+	if fillId ~= "" then
+		fill.BackgroundTransparency = 1
+		for _, c in fill:GetChildren() do
+			if c:IsA("UIGradient") or c:IsA("UIStroke") then
+				c:Destroy()
+			end
+		end
+		local f = Instance.new("ImageLabel")
+		f.Name = "FillSkin"
+		f.BackgroundTransparency = 1
+		f.Size = UDim2.fromScale(1, 1)
+		f.Image = fillId
+		f.ScaleType = Enum.ScaleType.Stretch
+		f.ZIndex = fill.ZIndex + 1
+		f.Parent = fill
+	end
+end
+
+-- 시그 등급 아이콘 이름 / 순위 휘장 이름 / 피지컬 티어 휘장 이름
+function UIKit.GradeIcon(grade: string): string
+	return Config.UIKitMap.GradeIcons[grade] or "GradeCommon"
+end
+
+function UIKit.PlaceRank(place: number): string?
+	return Config.UIKitMap.PlaceRanks[place]
 end
 
 -- ============================================================

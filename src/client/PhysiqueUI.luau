@@ -23,6 +23,7 @@ local started = false
 local gui: ScreenGui
 local modal: UIKit.Modal
 local lineTabs: { [string]: TextButton } = {}
+local tierBadge: ImageLabel? = nil
 local gradeLabel: TextLabel
 local coinsLabel: TextLabel
 local messageLabel: TextLabel
@@ -42,6 +43,9 @@ local function render(data: any)
 	end
 	modal.Title.Text = spec.Title
 	gradeLabel.Text = ("%s · 총 %d단계"):format(tostring(data.Grade or ""), tonumber(data.Total) or 0)
+	if tierBadge then
+		tierBadge.Image = UIKit.Asset(Config.PhysiqueTierImage(tonumber(data.Total) or 0))
+	end
 	coinsLabel.Text = UIKit.Comma(tonumber(data.Coins) or 0)
 	if data.Message then
 		messageLabel.Text = tostring(data.Message)
@@ -121,7 +125,17 @@ local function build()
 		end)
 	end
 	coinsLabel = UIKit.Chip(body, { Pos = UDim2.fromScale(0.8, 0.01), Size = UDim2.fromScale(0.2, 0.08), Icon = "Coin", Z = 56 })
-	gradeLabel = UIKit.Label(body, { Text = "", Pos = UDim2.fromScale(0, 0.13), Size = UDim2.fromScale(0.6, 0.06), Align = Enum.TextXAlignment.Left, Font = UI.FontBlack, Color = UI.Gold, Z = 55 })
+	-- 피지컬 티어 휘장 (인턴 → 신입 → 선임 → 독수리 → 엠블럼)
+	tierBadge = Instance.new("ImageLabel")
+	tierBadge.Name = "TierBadge"
+	tierBadge.BackgroundTransparency = 1
+	tierBadge.Position = UDim2.fromScale(0, 0.115)
+	tierBadge.Size = UDim2.fromScale(0.09, 0.09)
+	tierBadge.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	tierBadge.ScaleType = Enum.ScaleType.Fit
+	tierBadge.ZIndex = 56
+	tierBadge.Parent = body
+	gradeLabel = UIKit.Label(body, { Text = "", Pos = UDim2.fromScale(0.07, 0.13), Size = UDim2.fromScale(0.55, 0.06), Align = Enum.TextXAlignment.Left, Font = UI.FontBlack, Color = UI.Gold, Z = 55 })
 
 	for i = 1, 3 do
 		local x = (i - 1) * 0.34

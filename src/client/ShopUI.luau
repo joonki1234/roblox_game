@@ -94,14 +94,14 @@ local function cardGrid(page: Frame, count: number, columns: number, heightScale
 	return list
 end
 
-local function productCard(list: Frame, order: number, image: string, color: Color3, title: string, desc: string, buttonText: string, style: string?): TextButton
+local function productCard(list: Frame, order: number, image: string, color: Color3, title: string, desc: string, buttonText: string, style: string?, skin: string?): TextButton
 	local card = UIKit.Panel(list, { Name = "Card" .. order, Size = UDim2.fromScale(0.2, 0.6), Stroke = color, Dim = 0.2 })
 	card.LayoutOrder = order
 	local icon = UIKit.Image(card, { Image = image, Pos = UDim2.fromScale(0.5, 0.24), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.5, 0.3), Scale = Enum.ScaleType.Fit, Color = color:Lerp(Color3.new(1, 1, 1), 0.35), Fallback = { color } })
 	UIKit.Aspect(icon, 1)
 	UIKit.Label(card, { Text = title, Anchor = Vector2.new(0.5, 0.5), Pos = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.88, 0.11), Font = UI.FontBlack })
 	UIKit.Label(card, { Text = desc, Anchor = Vector2.new(0.5, 0.5), Pos = UDim2.fromScale(0.5, 0.65), Size = UDim2.fromScale(0.86, 0.14), Font = UI.FontBody, Color = UI.SubText })
-	return UIKit.Button(card, { Text = buttonText, Pos = UDim2.fromScale(0.5, 0.86), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.8, 0.14), Style = style or "Gold" })
+	return UIKit.Button(card, { Text = buttonText, Pos = UDim2.fromScale(0.5, 0.86), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.8, 0.14), Style = style or "Gold", Skin = skin })
 end
 
 -- [충전/교환]: 뽑기권 교환 + 등급 확정 뽑기 (희귀 이상 / 영웅 이상 / 신화)
@@ -141,7 +141,9 @@ end
 local function buildItems(page: Frame)
 	local list = cardGrid(page, #Items.Consumables, 4, 1)
 	for i, def in Items.Consumables do
-		local b = productCard(list, i, def.Image, def.Color, def.Name, def.Desc, ("%s코인"):format(UIKit.Comma(def.Coins)))
+		-- 어그로 아이템(마이크 난입·방송 방해)은 마젠타 테두리 버튼
+		local aggro = def.Kind == "Intrude" or def.Kind == "Jam"
+		local b = productCard(list, i, def.Image, def.Color, def.Name, def.Desc, ("%s코인"):format(UIKit.Comma(def.Coins)), nil, if aggro then "Aggro" else nil)
 		local id = def.Id
 		b.Activated:Connect(function()
 			handle(ClientState.Item("UseItem", id))
@@ -157,7 +159,7 @@ local function refreshRobux(result: any)
 		local product = card.Product
 		if product.Kind ~= "CeoSeat" and owned[key] then
 			UIKit.SetText(card.Button, "보유 중")
-			UIKit.SetStyle(card.Button, "Ghost")
+			UIKit.SetStyle(card.Button, "Disabled")
 		elseif product.ProductId == 0 then
 			UIKit.SetText(card.Button, if studio then ("테스트 R$%d"):format(product.Robux) else "준비 중")
 			UIKit.SetStyle(card.Button, if studio then "Gold" else "Ghost")
@@ -206,7 +208,7 @@ local function buildRobux(page: Frame)
 		UIKit.Label(card, { Text = (kindLabel :: any)[product.Kind] or "", Anchor = Vector2.new(0.5, 0.5), Pos = UDim2.fromScale(0.5, 0.44), Size = UDim2.fromScale(0.86, 0.07), Font = UI.FontBody, Color = product.Color })
 		UIKit.Label(card, { Text = product.Name, Anchor = Vector2.new(0.5, 0.5), Pos = UDim2.fromScale(0.5, 0.54), Size = UDim2.fromScale(0.88, 0.1), Font = UI.FontBlack })
 		UIKit.Label(card, { Text = product.Desc, Anchor = Vector2.new(0.5, 0.5), Pos = UDim2.fromScale(0.5, 0.67), Size = UDim2.fromScale(0.86, 0.12), Font = UI.FontBody, Color = UI.SubText })
-		local b = UIKit.Button(card, { Text = ("R$ %d"):format(product.Robux), Pos = UDim2.fromScale(0.5, 0.86), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.8, 0.14), Style = "Gold" })
+		local b = UIKit.Button(card, { Text = ("R$ %d"):format(product.Robux), Pos = UDim2.fromScale(0.5, 0.86), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.8, 0.14), Style = "Gold", Skin = "Premium" })
 		robuxCards[product.Key] = { Button = b, Product = product }
 		b.Activated:Connect(function()
 			buyRobux(product)
@@ -221,7 +223,7 @@ local function buildGift(page: Frame)
 		UIKit.Aspect(icon, 1)
 		UIKit.Label(card, { Text = g.Name, Pos = UDim2.fromScale(0.05, 0.48), Size = UDim2.fromScale(0.9, 0.11), Font = UI.FontBlack, Color = g.Color })
 		UIKit.Label(card, { Text = ("텐션 +%d · 기여도 +%d"):format(g.Tension, g.Contribution), Pos = UDim2.fromScale(0.05, 0.6), Size = UDim2.fromScale(0.9, 0.09), Color = UI.SubText, Font = UI.FontBody })
-		local b = UIKit.Button(card, { Text = ("%s코인"):format(UIKit.Comma(g.Cost)), Pos = UDim2.fromScale(0.5, 0.85), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.8, 0.15), Color = g.Color, Icon = "Coin" })
+		local b = UIKit.Button(card, { Text = ("%s코인"):format(UIKit.Comma(g.Cost)), Pos = UDim2.fromScale(0.5, 0.85), Anchor = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.8, 0.15), Color = g.Color, Icon = "Coin", Skin = "Aggro" })
 		local id = g.Id
 		b.Activated:Connect(function()
 			handle(ClientState.Item("Gift", id))

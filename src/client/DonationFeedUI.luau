@@ -134,7 +134,9 @@ local function build()
 	bigBanner.Visible = false
 	bigBanner.Parent = gui
 	dress(bigBanner, 0.4, 0.2)
-	stroke(bigBanner, GOLD, 2)
+	if not UIKit.KitFrame(bigBanner) then
+		stroke(bigBanner, GOLD, 2)
+	end
 	local ratio = Instance.new("UIAspectRatioConstraint")
 	ratio.AspectRatio = 5
 	ratio.Parent = bigBanner

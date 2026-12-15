@@ -50,7 +50,7 @@ local coinsLabel: TextLabel
 local ticketsLabel: TextLabel
 local viewersLabel: TextLabel
 local donorRows: { TextLabel } = {}
-local rankRows: { { Frame: Frame, Cells: { TextLabel }, Face: ImageLabel? } } = {}
+local rankRows: { { Frame: Frame, Cells: { TextLabel }, Face: ImageLabel?, Badge: ImageLabel? } } = {}
 local sigCard: Frame
 local sigArt: GuiObject? = nil
 local sigGrade: TextLabel
@@ -315,18 +315,18 @@ local function buildBottom()
 	local tag = panel(root, "HostTag", UDim2.fromScale(0.33, 0.82), UDim2.fromScale(0.34, 0.05), UI.Gold)
 	hostLabel = UIKit.Label(tag, { Text = "", Pos = UDim2.fromScale(0.03, 0.12), Size = UDim2.fromScale(0.94, 0.76), Font = UI.FontBlack })
 	local defs = {
-		{ Text = "충전/교환", Style = "Primary", Icon = "Coin", Action = function()
+		{ Text = "충전/교환", Style = "Primary", Skin = "Premium", Icon = "Coin", Action = function()
 			ClientState.Do("OpenShop", "Exchange")
 		end },
-		{ Text = "선물하기", Style = "Gold", Icon = "Gift", Action = function()
+		{ Text = "선물하기", Style = "Gold", Skin = "Aggro", Icon = "Gift", Action = function()
 			ClientState.Do("OpenShop", "Gift")
 		end },
-		{ Text = "좌석 · 역할", Style = "Primary", Icon = "Mic", Action = function()
+		{ Text = "좌석 · 역할", Style = "Ghost", Icon = "Mic", Action = function()
 			ClientState.Do("OpenRoleSelect")
 		end },
 	}
 	for i, d in defs do
-		local b = UIKit.Button(root, { Text = d.Text, Pos = UDim2.fromScale(0.315 + (i - 1) * BOTTOM_GAP, BOTTOM_Y), Size = UDim2.fromScale(BOTTOM_W, 0.065), Style = d.Style, Icon = d.Icon })
+		local b = UIKit.Button(root, { Text = d.Text, Pos = UDim2.fromScale(0.315 + (i - 1) * BOTTOM_GAP, BOTTOM_Y), Size = UDim2.fromScale(BOTTOM_W, 0.065), Style = d.Style, Skin = (d :: any).Skin, Icon = d.Icon })
 		b.Activated:Connect(d.Action)
 		if i == 3 then
 			roleButton = b
@@ -334,7 +334,7 @@ local function buildBottom()
 			table.insert(viewerOnlyButtons, b)
 		end
 	end
-	local vip = UIKit.Button(root, { Text = "VIP 상점", Pos = UDim2.fromScale(0.5, BOTTOM_Y), Size = UDim2.fromScale(BOTTOM_W, 0.065), Style = "Gold", Icon = "Crown" })
+	local vip = UIKit.Button(root, { Text = "VIP 상점", Pos = UDim2.fromScale(0.5, BOTTOM_Y), Size = UDim2.fromScale(BOTTOM_W, 0.065), Style = "Gold", Skin = "Premium", Icon = "Crown" })
 	vip.Activated:Connect(function()
 		ClientState.Do("OpenShop", "Robux")
 	end)
@@ -416,7 +416,19 @@ local function buildRight()
 		face.Parent = row
 		UIKit.Corner(face, 1)
 		UIKit.Stroke(face, UI.Gold, 1.2, 0.2)
-		table.insert(rankRows, { Frame = row, Cells = cells, Face = face })
+		-- 순위 휘장 (1위 왕관+날개, 2~3위 왕관+월계수, 4~5위 블랙골드 방패). 6위부터는 숫자
+		local badge = Instance.new("ImageLabel")
+		badge.Name = "RankBadge"
+		badge.BackgroundTransparency = 1
+		badge.AnchorPoint = Vector2.new(0.5, 0.5)
+		badge.Position = UDim2.fromScale((cols[1][2] :: number) + (cols[1][3] :: number) / 2, 0.5)
+		badge.Size = UDim2.fromScale(1.15, 1.15)
+		badge.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		badge.ScaleType = Enum.ScaleType.Fit
+		badge.ZIndex = row.ZIndex + 2
+		badge.Visible = false
+		badge.Parent = row
+		table.insert(rankRows, { Frame = row, Cells = cells, Face = face, Badge = badge })
 	end
 end
 
@@ -492,6 +504,14 @@ local function refreshRank()
 		cells[1].Text = tostring(i)
 		UIKit.Script(cells[1])
 		cells[1].TextColor3 = if i <= 3 then UI.Gold else UI.Text
+		local badgeName = UIKit.PlaceRank(i)
+		local badgeId = UIKit.Asset(badgeName)
+		local badge = row.Badge
+		if badge then
+			badge.Image = badgeId
+			badge.Visible = badgeId ~= ""
+			cells[1].TextTransparency = if badgeId ~= "" then 1 else 0
+		end
 		cells[2].Text = tierText
 		cells[2].TextColor3 = if isCeo then UI.Gold else UI.Gold:Lerp(UI.Lavender, 0.45)
 		cells[3].Text = p.DisplayName
