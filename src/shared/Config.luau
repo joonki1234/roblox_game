@@ -1723,4 +1723,30 @@ Config.Monetization = {
 	},
 }
 
+-- ============================================================
+-- 사용자 지정 VFX 에셋 (ServerStorage/UserAssets, Studio에서 직접 넣은 모델)
+-- 폴더가 없거나 이름이 다르면 조용히 건너뛰고 코드 기본 연출만 쓴다.
+-- 경로는 "모델/파트" 형식 (UserAssets 기준)
+-- ============================================================
+Config.UserAssets = {
+	Folder = "UserAssets",
+	-- 피지컬 등급(Config.Physique.Grades 순서)별 몸 오라 모델 (Auras 안의 R15 더미, 부위 이름대로 붙인다)
+	PhysiqueAuras = {
+		[4] = "Auras/Water-Aura-01",
+		[5] = "Auras/RNG-Aura-01",
+		[6] = "Auras/Fire-Aura-01",
+		[7] = "Auras/RNG-Aura-03",
+	} :: { [number]: string },
+	-- 시그 출격 순간 댄스 플로어에서 터지는 이펙트 (등급별)
+	SigBurst = {
+		Common = "Anime/Shiny-01",
+		Rare = "Anime/Charge-01",
+		Epic = "Big/Lighting-01",
+		Mythic = "Big/Explosion-01",
+	} :: { [string]: string },
+	PremiumBurst = "Big/Tornado-01",
+	BurstSeconds = 2.5,
+	BurstEmitCount = 40,
+}
+
 return Config

@@ -12,3 +12,4 @@ sourcemap.json
 
 # macOS
 .DS_Store
+/UserAssets.rbxmx

@@ -15,6 +15,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local UserAssetService = require(script.Parent.UserAssetService)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local EconomyService = require(script.Parent.EconomyService)
 
@@ -146,6 +147,7 @@ local function applyAura(character: Model, total: number)
 	end
 	local existing = root:FindFirstChild("PhysiqueAura")
 	if total < P.AuraMinLevel then
+		UserAssetService.ApplyAura(character, nil)
 		if existing then
 			existing:Destroy()
 		end
@@ -154,6 +156,8 @@ local function applyAura(character: Model, total: number)
 	local grade = gradeFor(total)
 	local gradeIndex = table.find(P.Grades, grade) or 1
 	local power = gradeIndex / #P.Grades -- 0~1: 등급이 높을수록 진한 오라
+	-- 사용자 지정 VFX 오라 (UserAssets/Auras): 높은 등급에서 몸 전체에 붙는다
+	UserAssetService.ApplyAura(character, Config.UserAssets.PhysiqueAuras[gradeIndex])
 	local emitter: ParticleEmitter
 	if existing and existing:IsA("ParticleEmitter") then
 		emitter = existing

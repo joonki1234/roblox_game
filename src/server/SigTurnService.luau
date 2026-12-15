@@ -18,6 +18,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local UserAssetService = require(script.Parent.UserAssetService)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SeatService = require(script.Parent.SeatService)
 local ChatHypeService = require(script.Parent.ChatHypeService)
@@ -116,6 +117,9 @@ local function runTurn(performer: Player, burst: boolean)
 		baseGrade = cfg.BurstGrade
 	end
 
+	-- 사용자 지정 VFX: 등급별 출격 이펙트 (에셋 없으면 건너뜀)
+	local ua = Config.UserAssets
+	UserAssetService.Burst(if sig.Premium then ua.PremiumBurst else ua.SigBurst[baseGrade], floorMarkCFrame())
 	-- 시그 출격 시퀀스: 시청자 후원(에어혼·전자음성·멘트) -> "앞으로 나가서 춤을 추세요!" 안내 -> 시그(곡·LED 전환)
 	local callBalloons = DonationService.GrantSigCallDonation(performer, baseGrade, burst)
 	local premium = Config.Monetization.PremiumSig
