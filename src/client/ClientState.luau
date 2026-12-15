@@ -118,7 +118,7 @@ end
 -- 방송에 들어간 뒤 HUD가 고른 출연진 필터 ("All" | 채널 Id)
 ClientState.CastFilter = "All"
 
--- 좌석 배치판(SeatBoard)에서 지금 앉아 있는 BJ 목록. Team = "Throne" | "Blue" | "Red", Number = 0~10
+-- 좌석 배치판(SeatBoard)에서 지금 앉아 있는 BJ 목록. Team = "Throne" | "Left" | "Right" (자리 구역, 팀 아님), Number = 0~10
 export type SeatedBJ = { Number: number, Team: string, Player: Player }
 function ClientState.SeatedBJs(): { SeatedBJ }
 	local list: { SeatedBJ } = {}
@@ -132,7 +132,7 @@ function ClientState.SeatedBJs(): { SeatedBJ }
 			local team = v:GetAttribute("Team")
 			table.insert(list, {
 				Number = number,
-				Team = if typeof(team) == "string" then team elseif number == 0 then "Throne" elseif number <= 5 then "Blue" else "Red",
+				Team = if typeof(team) == "string" then team elseif number == 0 then "Throne" elseif number <= 5 then "Left" else "Right",
 				Player = v.Value,
 			})
 		end

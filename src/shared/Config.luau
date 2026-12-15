@@ -592,7 +592,7 @@ Config.Leaderboard = {
 -- ============================================================
 
 Config.Seats = {
-	WingSeatCount = 5, -- 날개 테이블 1개당 좌석 수 (좌우 합계 10석: 왼쪽 01~05 블루팀, 오른쪽 06~10 레드팀)
+	WingSeatCount = 5, -- 날개 테이블 1개당 좌석 수 (좌우 합계 10석: 왼쪽 01~05, 오른쪽 06~10). 팀 없음, 100% 개인전
 	SeatBackOffset = 3, -- 테이블 중심에서 뒤편(착석 위치)까지 거리(스터드)
 	SeatSpacingMargin = 2.5, -- 테이블 양 끝에서 첫 좌석까지 여유(스터드)
 	PromptDistance = 10, -- 좌석 ProximityPrompt 활성 거리
@@ -610,21 +610,23 @@ Config.Seats = {
 	ThroneEmptyName = "빈 대표석",
 	ThroneEmptyHint = "E: 대표석 착석",
 
-	-- 좌석 번호·팀 (역할 변경 좌석 배치도 UI와 같은 번호). 대표석 = 0번.
+	-- 좌석 번호 (역할 변경 좌석 배치도 UI와 같은 번호). 대표석 = 0번. 팀 구분 없음(개인 직급전)
 	-- 왼쪽 날개: 바깥쪽부터 01~05(05가 대표석 옆), 오른쪽 날개: 대표석 옆부터 06~10(10이 바깥쪽)
-	Teams = {
-		Blue = { Label = "블루팀", Range = "01 ~ 05", Color = Color3.fromRGB(110, 150, 255) },
-		Red = { Label = "레드팀", Range = "06 ~ 10", Color = Color3.fromRGB(255, 110, 130) },
+	Wings = {
+		Left = { Label = "왼쪽 날개석", Range = "01 ~ 05", Color = Color3.fromRGB(200, 170, 255) },
+		Right = { Label = "오른쪽 날개석", Range = "06 ~ 10", Color = Color3.fromRGB(200, 170, 255) },
 	},
-	BlueSeatColor = Color3.fromRGB(40, 70, 150),
-	RedSeatColor = Color3.fromRGB(150, 40, 70),
-	-- ReplicatedStorage 폴더: 좌석별 ObjectValue("00"~"10", Value = 착석자) + Attribute(Team, Away, Kind)
+	WingSeatPurple = Color3.fromRGB(88, 52, 140), -- 날개석 의자 색 (퍼플, 좌우 동일)
+	-- ReplicatedStorage 폴더: 좌석별 ObjectValue("00"~"10", Value = 착석자) + Attribute(Team = "Throne"|"Left"|"Right", Away, Kind)
 	BoardFolderName = "SeatBoard",
 	-- 빈 좌석이 생겼을 때 참가 대기 1순위에게 자리를 잡아 두는 시간(초)
 	ReserveSeconds = 12,
 
 	-- 좌석 배치도·순위 슬롯에 고정으로 박히는 자리 직급 (표시용. 실제 개인 직급은 RankService가 순위로 산정)
 	-- 대표석 옆(05·06)이 가장 높고 바깥쪽으로 갈수록 내려간다.
+	-- 서열 좌석(9차): 별풍선 순위가 바뀌면 착석 BJ를 순위대로 SeatPriority 순서의 좌석에 즉시 다시 앉힌다.
+	SeatPriority = { 0, 5, 6, 4, 7, 3, 8, 2, 9, 1, 10 },
+	RankArrangeDebounce = 0.4, -- 후원이 몰릴 때 재배치를 묶는 시간(초)
 	SlotTitles = {
 		[0] = "대표",
 		[5] = "부대표",
@@ -702,7 +704,8 @@ Config.Donation = {
 
 Config.SigTurn = {
 	TurnInterval = 30, -- 텐션이 안 차도 이 간격마다 다음 착석자에게 턴(초)
-	TurnDuration = 12, -- 한 턴 길이(초)
+	TurnDuration = 12, -- 한 턴 기본 길이(초, 시그별 Duration이 있으면 그 값)
+	DurationMultiplier = 2, -- 시그 공연·카메라·배경 연출 길이 배율 (9차: 2배). 상단 시그 게이지도 이 길이에 맞춰진다
 	IntroDelay = 2, -- 턴 안내 후 실제 카운트 시작까지(초)
 	ChatHypePerMessage = 1, -- 턴 중 다른 플레이어의 인정된 채팅 1개당 호응 점수
 
@@ -1144,9 +1147,34 @@ local function thumb(decalId: number): string
 	return "rbxthumb://type=Asset&id=" .. tostring(decalId) .. "&w=420&h=420"
 end
 
+-- 시그 발동 풀스크린 배경 (클라이언트 SigBackdropUI). 등급 매칭, 매칭이 없으면(Common) 세 장 순환
+Config.SigBackdrop = {
+	ByGrade = {
+		Mythic = asset(77348689045086), -- 골드
+		Epic = asset(126561372080948), -- 핑크
+		Rare = asset(134134390337529), -- 블루
+	} :: { [string]: string },
+	Cycle = { asset(126561372080948), asset(77348689045086), asset(134134390337529) },
+	DisplayOrder = 5, -- 방송 HUD(10)보다 아래 → 순위표·게이지·채팅은 항상 위
+	FadeSeconds = 0.6,
+	ImageTransparency = 0.08,
+	RotateSeconds = 90, -- 한 바퀴 도는 시간 (천천히)
+	ZoomSeconds = 6, -- 확대 ↔ 원래 크기 반복 주기의 절반
+	ZoomScale = 1.18,
+	DancerSwayDegrees = 18,
+}
+
 Config.Assets = {
 	Images = {
 		-- 배경 (Decal 번호 -> 이미지 번호)
+		-- 사용자 배경 일러스트 (9차)
+		-- 받은 ID 설명과 실제 그림이 반대여서(Studio 확인) 그림 내용 기준으로 맞췄다:
+		--   105475675842407 = 왕관 + "엑셀 직급전 시그의 신" 타이틀이 박힌 그림, 83240682924845 = 문구 없는 빛 폭발 무대 그림
+		StartScene = asset(105475675842407), -- 스타트 씬 (타이틀 로고 포함, 전체 화면)
+		LobbyScene = asset(83240682924845), -- 로비·대기·전환 화면 배경 (문구 없음)
+		SigBgPink = asset(126561372080948), -- 시그 발동 풀스크린 배경 (핑크)
+		SigBgGold = asset(77348689045086), -- 시그 발동 풀스크린 배경 (골드)
+		SigBgBlue = asset(134134390337529), -- 시그 발동 풀스크린 배경 (블루)
 		LoadingBackground = asset(101141416341092), -- 네온 원형 무대 (Decal 94121169437625)
 		LobbyBackground = asset(95620423696055), -- 보라 네온 셰브론 터널 (Decal 109735756213097)
 		PanelBackground = asset(13125052508), -- 블루·퍼플 다이아몬드 네온 (Decal 13125052539)
@@ -1818,6 +1846,20 @@ Config.UIKitMap = {
 	GradeIcons = { Common = "GradeCommon", Rare = "GradeRare", Epic = "GradeEpic", Mythic = "GradeMythic", Premium = "GradeMythic" } :: { [string]: string },
 	-- 순위(1위부터) -> 랭크 휘장
 	PlaceRanks = { "RankThrone", "RankWing", "RankWing", "RankTop", "RankTop" } :: { string },
+	-- 개인 직급 -> 직급 휘장 (방송 HUD 직급 서열표, 9차)
+	TierBadges = {
+		["대표"] = "RankThrone",
+		["부대표"] = "RankWing",
+		["이사"] = "RankWing",
+		["실장"] = "RankTop",
+		["부장"] = "RankTop",
+		["차장"] = "TierEmblem",
+		["과장"] = "TierEagle",
+		["대리"] = "TierSenior",
+		["주임"] = "TierSenior",
+		["사원"] = "TierJunior",
+		["인턴"] = "TierIntern",
+	} :: { [string]: string },
 	-- 피지컬 총 단계 -> 티어 휘장 (MinLevel 이상, 위에서부터 검사)
 	PhysiqueTiers = {
 		{ MinLevel = 21, Image = "TierEmblem" },

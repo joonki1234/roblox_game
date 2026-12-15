@@ -294,8 +294,8 @@ function refreshGiftTargets()
 	for idx, s in list do
 		local col = (idx - 1) % 6
 		local rowIdx = math.floor((idx - 1) / 6)
-		local team = Config.Seats.Teams[s.Team]
-		local teamColor = if team then team.Color else UI.Gold
+		-- 개인전: 대표석은 금색, 날개석은 라벤더 테두리
+		local teamColor = if s.Number == 0 then UI.Gold else UI.Lavender
 		local selected = table.find(giftTargets, s.Player.UserId) ~= nil
 		local chip = Instance.new("TextButton")
 		chip.Name = "BJ_" .. s.Player.UserId

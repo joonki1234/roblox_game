@@ -867,7 +867,9 @@ local function build()
 	root.Visible = false
 	root.Parent = gui
 
-	local bg = UIKit.Image(root, { Name = "Background", Image = "LobbyBackground", Transparency = 0.35, Color = UI.Lavender, Fallback = { UI.Plum, UI.PanelDark } })
+	-- 배경: 문구 없는 무대 일러스트(LobbyScene)를 화면 꽉 차게(Crop), 아주 천천히 숨쉬듯 확대. 맨 아래 레이어(ZIndex 0)
+	local bg = UIKit.Image(root, { Name = "Background", Image = "LobbyScene", Transparency = 0, Scale = Enum.ScaleType.Crop, Fallback = { UI.Plum, UI.PanelDark } })
+	bg.ZIndex = 0
 	local bgScale = Instance.new("UIScale")
 	bgScale.Parent = bg
 	TweenService:Create(bgScale, TweenInfo.new(10, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Scale = 1.06 }):Play()
@@ -876,11 +878,13 @@ local function build()
 	shade.BorderSizePixel = 0
 	shade.BackgroundColor3 = UI.DeepPurple
 	shade.Parent = root
+	-- 좌우 메뉴·카드 쪽만 살짝 어둡게, 가운데(쇼케이스 아바타)는 일러스트가 그대로 보이게
+	shade.ZIndex = 0
 	UIKit.Gradient(shade, { UI.PanelDark, UI.DeepPurple }, 0, NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.15),
-		NumberSequenceKeypoint.new(0.35, 0.7),
-		NumberSequenceKeypoint.new(0.65, 0.7),
-		NumberSequenceKeypoint.new(1, 0.15),
+		NumberSequenceKeypoint.new(0, 0.35),
+		NumberSequenceKeypoint.new(0.3, 0.9),
+		NumberSequenceKeypoint.new(0.7, 0.9),
+		NumberSequenceKeypoint.new(1, 0.35),
 	}))
 
 	-- 상단: Roblox 기본 상단 바(메뉴·채팅 버튼) 아래로 내린다
@@ -1088,8 +1092,19 @@ function LobbyUI.Init()
 	started = true
 	build()
 
+	-- 대기·전환 화면(접속 보상 등 로비 전 단계)에도 같은 무대 일러스트를 깐다 (모달 아래 레이어)
+	local waitGui = UIKit.Screen("WaitBackdrop", 35, true)
+	local waitBg = UIKit.Image(waitGui, { Name = "Background", Image = "LobbyScene", Transparency = 0, Scale = Enum.ScaleType.Crop, Fallback = { UI.Plum, UI.PanelDark } })
+	local waitShade = Instance.new("Frame")
+	waitShade.Size = UDim2.fromScale(1, 1)
+	waitShade.BackgroundColor3 = Color3.new(0, 0, 0)
+	waitShade.BackgroundTransparency = 0.55
+	waitShade.BorderSizePixel = 0
+	waitShade.Parent = waitBg
+	waitGui.Enabled = ClientState.Get() == "Attendance"
 	ClientState.Changed:Connect(function(screen: string)
 		setVisible(screen == "Lobby")
+		waitGui.Enabled = screen == "Attendance"
 	end)
 	ClientState.Register("OpenEntry", function()
 		openEntry()

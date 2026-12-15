@@ -35,7 +35,7 @@ local lines: { Line } = {}
 local function nameColor(p: Player): Color3
 	local role = p:GetAttribute(Config.Role.Attribute)
 	if role == "Player" then
-		-- 좌석 번호로 팀 색 (01~05 블루 / 06~10 레드 / 00 대표 금색)
+		-- 좌석 서열 색 (00 대표 금색 / 날개석 라벤더, 팀 구분 없음)
 		local board = ReplicatedStorage:FindFirstChild(Config.Seats.BoardFolderName)
 		if board then
 			for _, v in board:GetChildren() do
@@ -44,8 +44,7 @@ local function nameColor(p: Player): Color3
 					if n == 0 then
 						return UI.Gold
 					end
-					local team = if n <= 5 then Config.Seats.BlueSeatColor else Config.Seats.RedSeatColor
-					return team:Lerp(Color3.new(1, 1, 1), 0.45)
+					return UI.Lavender
 				end
 			end
 		end

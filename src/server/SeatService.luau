@@ -10,7 +10,9 @@
 --    "진행 중" 예약 상태가 된다. 다시 E 또는 좌석을 밟아 복귀하고, Config.Mic.HostingMaxSeconds가 지나면 비워진다.
 -- 대표석 위 BillboardGui에 대표 이름·직급·누적 별풍선을 표시한다.
 -- (3단계) 대표석 주인의 장착 시그가 Epic 이상이면 "대표석 방어": 보호 시간 추가 + 코인 스틸 비용 배율(Config.SigPerks).
--- (방송 HUD 단계) 날개 테이블 5+5석. 좌석 번호 00(대표석)·01~05(블루팀, 왼쪽)·06~10(레드팀, 오른쪽)을 매기고
+-- (9차) 서열 좌석: ArrangeByRank(순위 목록)가 착석 BJ를 순위대로 Config.Seats.SeatPriority 좌석(대표석→부대표→…)에
+--   즉시 다시 앉힌다. 시그·진행 중(Away)인 자리와 로벅스 보호 중인 대표석은 그대로 두고, 대기열이 예약한 빈자리는 쓰지 않는다.
+-- (방송 HUD 단계) 날개 테이블 5+5석. 좌석 번호 00(대표석)·01~05(왼쪽)·06~10(오른쪽)을 매기고 (팀 없음, 개인전)
 --   ReplicatedStorage.SeatBoard(ObjectValue)로 착석 현황을 공개해 역할 변경 좌석 배치도 UI가 그린다.
 --   RoleService가 UI 요청(번호로 착석·빠른 출연·시청자 전환)과 참가 대기 큐의 좌석 예약(Reserve)을 여기로 보낸다.
 
@@ -26,7 +28,7 @@ local SigGachaService = require(script.Parent.SigGachaService)
 local SeatService = {}
 
 export type SeatKind = "Throne" | "Wing"
-export type SeatTeam = "Throne" | "Blue" | "Red"
+export type SeatTeam = "Throne" | "Left" | "Right"
 
 type SeatRecord = {
 	Id: string,
@@ -628,7 +630,8 @@ end
 local function finalizeSeat(record: SeatRecord, number: number, team: SeatTeam)
 	record.Number = number
 	record.Team = team
-	record.Prompt.ObjectText = if record.Kind == "Throne" then "대표석" else ("%02d번 %s석"):format(number, if team == "Blue" then "블루팀" else "레드팀")
+	local slot = Config.Seats.SlotTitles[number]
+	record.Prompt.ObjectText = if record.Kind == "Throne" then "대표석" else ("%02d번 %s석"):format(number, slot or "멤버")
 	local folder = boardFolder
 	if folder then
 		local name = ("%02d"):format(number)
@@ -701,17 +704,17 @@ function SeatService.Init(parts: { [string]: BasePart })
 	end
 
 	-- 턴 순서: 대표석 -> 왼쪽 날개(안쪽부터) -> 오른쪽 날개
-	-- 번호: 왼쪽 날개 바깥쪽 01 ~ 대표석 옆 05 (블루팀), 오른쪽 날개 대표석 옆 06 ~ 바깥쪽 10 (레드팀)
+	-- 번호: 왼쪽 날개 바깥쪽 01 ~ 대표석 옆 05, 오른쪽 날개 대표석 옆 06 ~ 바깥쪽 10 (팀 없음, 서열 좌석)
 	if parts.LeftWingTable then
-		local wing = buildWing(parts.LeftWingTable, "Left", Config.Seats.BlueSeatColor, throneAt)
+		local wing = buildWing(parts.LeftWingTable, "Left", Config.Seats.WingSeatPurple, throneAt)
 		for rank, record in wing do
-			finalizeSeat(record, Config.Seats.WingSeatCount + 1 - rank, "Blue")
+			finalizeSeat(record, Config.Seats.WingSeatCount + 1 - rank, "Left")
 		end
 	end
 	if parts.RightWingTable then
-		local wing = buildWing(parts.RightWingTable, "Right", Config.Seats.RedSeatColor, throneAt)
+		local wing = buildWing(parts.RightWingTable, "Right", Config.Seats.WingSeatPurple, throneAt)
 		for rank, record in wing do
-			finalizeSeat(record, Config.Seats.WingSeatCount + rank, "Red")
+			finalizeSeat(record, Config.Seats.WingSeatCount + rank, "Right")
 		end
 	end
 
@@ -786,6 +789,148 @@ local function recordByNumber(number: number): SeatRecord?
 end
 
 -- 내 좌석 번호 (없으면 nil)
+-- ============================================================
+-- 서열 좌석 (9차): 순위가 바뀌면 착석 BJ를 순위대로 다시 앉힌다
+-- ============================================================
+
+-- 재배치용 조용한 착석: 좌석 주인만 바꾸고(착석 상태 유지) SeatedChanged는 보내지 않는다.
+local function occupyQuiet(record: SeatRecord, player: Player)
+	record.Owner = player
+	record.OwnerSince = os.clock()
+	record.ProtectUntil = 0
+	record.Away = false
+	record.Hosting = false
+	record.ReservedFor = nil
+	record.ReservedUntil = 0
+	seatOf[player] = record
+	ExcelBoardService.SetPlayerStatus(player, seatedStatus(record))
+	if record.Kind == "Throne" then
+		local stats = player:FindFirstChild("leaderstats")
+		local balloonStat = stats and stats:FindFirstChild(Config.Leaderboard.StatName)
+		if balloonStat and balloonStat:IsA("NumberValue") then
+			table.insert(record.Connections, balloonStat.Changed:Connect(refreshThroneBillboard))
+		end
+		table.insert(record.Connections, player:GetAttributeChangedSignal("Tier"):Connect(refreshThroneBillboard))
+	end
+	refreshPrompt(record)
+	seatOwnerChanged:Fire(record.Id, player)
+end
+
+-- order: 순위 1위부터의 플레이어 목록 (RankService.Compute 결과 순서).
+-- 돌려주는 값: 자리가 바뀐 BJ 목록 { Player, From, To } (좌석 번호)
+function SeatService.ArrangeByRank(order: { Player }): { { Player: Player, From: number, To: number } }
+	local moves: { { Player: Player, From: number, To: number } } = {}
+	local rankOf: { [Player]: number } = {}
+	for i, p in order do
+		rankOf[p] = i
+	end
+	local now = os.clock()
+
+	-- 움직일 BJ와 쓸 수 있는 좌석 모으기
+	local movers: { Player } = {}
+	local usable: { [SeatRecord]: boolean } = {}
+	for _, record in seats do
+		local owner = record.Owner
+		if owner then
+			local fixed = record.Away
+				or record.Hosting
+				or rankOf[owner] == nil
+				or (record.Kind == "Throne" and now < record.ProtectUntil)
+				or getHumanoid(owner) == nil
+			if not fixed then
+				table.insert(movers, owner)
+				usable[record] = true
+			end
+		else
+			local reserved = record.ReservedFor
+			if not (reserved and reserved.Parent ~= nil and now < record.ReservedUntil) then
+				usable[record] = true
+			end
+		end
+	end
+	if #movers == 0 then
+		return moves
+	end
+	table.sort(movers, function(a, b)
+		return rankOf[a] < rankOf[b]
+	end)
+	local targets: { SeatRecord } = {}
+	for _, number in Config.Seats.SeatPriority do
+		local record = recordByNumber(number)
+		if record and usable[record] then
+			table.insert(targets, record)
+		end
+	end
+
+	-- 목표 배치 계산 (순위 i번째 BJ -> i번째 좌석)
+	local plan: { [Player]: SeatRecord } = {}
+	local changed = false
+	for i, p in movers do
+		local target = targets[i]
+		if not target then
+			break
+		end
+		plan[p] = target
+		if seatOf[p] ~= target then
+			changed = true
+		end
+	end
+	if not changed then
+		return moves
+	end
+
+	-- 1) 바뀌는 BJ들을 원래 자리에서 조용히 뺀다 (착석 상태·역할은 유지)
+	local from: { [Player]: SeatRecord } = {}
+	for p, target in plan do
+		local old = seatOf[p]
+		if old and old ~= target then
+			from[p] = old
+			disconnectOwner(old)
+			old.Owner = nil
+			old.PendingSitUntil = 0
+			seatOf[p] = nil
+			local weld = old.Seat:FindFirstChild("SeatWeld")
+			if weld then
+				weld:Destroy()
+			end
+			local h = getHumanoid(p)
+			if h then
+				h.Sit = false
+			end
+		end
+	end
+	-- 2) 새 자리 주인으로 지정 + 실제로 앉히기
+	for p, old in from do
+		local target = plan[p]
+		target.PendingSitUntil = os.clock() + Config.Seats.SitTimeout
+		occupyQuiet(target, p)
+		table.insert(moves, { Player = p, From = old.Number, To = target.Number })
+		task.defer(function()
+			local h = getHumanoid(p)
+			if h and target.Owner == p then
+				local weld = target.Seat:FindFirstChild("SeatWeld")
+				if weld then
+					weld:Destroy()
+				end
+				target.Seat:Sit(h)
+				verifySitLater(target, p)
+			end
+		end)
+	end
+	-- 3) 주인이 없어진 자리는 빈 좌석으로 공개
+	for _, old in from do
+		if old.Owner == nil then
+			refreshPrompt(old)
+			seatOwnerChanged:Fire(old.Id, nil)
+		end
+	end
+	refreshThroneBillboard()
+	table.sort(moves, function(a, b)
+		return (rankOf[a.Player] or 99) < (rankOf[b.Player] or 99)
+	end)
+	return moves
+end
+
 function SeatService.GetSeatNumber(player: Player): number?
 	local record = seatOf[player]
 	return record and record.Number

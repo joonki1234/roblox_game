@@ -55,3 +55,12 @@
 - 선물하기 창: 받는 BJ(좌석 착석자) 최대 3명 선택 → 선물 카드 1종 → +1/+10/+100 → 보내기. 서버 ItemService가 {Id, Targets, Count}를 검증하고 코인 차감(별풍선 이동 없음), 텐션 상한 GiftMaxTension
 - 댄스 Lv 박스는 [로비로] 옆으로 이동
 - 남은 확인: 여러 명 접속 시 팀표·선물 BJ 칩 동작, 목표 수치 밸런스
+
+## 9차: 100% 개인전 서열표 + 배경 일러스트 5종 + 시그 2배
+- 블루·레드 팀전 완전 제거: 팀 순위표 2개·팀 점수 바 삭제, `Config.Seats.Teams` → `Config.Seats.Wings`(왼쪽/오른쪽 날개석, 표시용), 좌석 색 퍼플 통일, 좌석 프롬프트는 "05번 부대표석"처럼 자리 직급으로.
+- 방송 HUD 왼쪽 아래: 단일 "직급 서열표"(순위 휘장 · 직급 휘장(`UIKitMap.TierBadges`) · 얼굴+BJ · 누적 별풍선 · 기여도, 10줄 + 내 순위 줄). 시그 카드는 오른쪽 아래에서 슬라이드, 무대 태그·액션 바는 가운데 아래.
+- 서열 좌석: 서버 `RankSeatService`가 `ExcelBoardService.Ranked`/`SeatedChanged`를 받아 `SeatService.ArrangeByRank` 호출 → 착석 BJ를 순위대로 `Config.Seats.SeatPriority`(00 → 05 → 06 → 04 …) 좌석에 즉시 재착석. 시그·진행 중(Away) 자리, 로벅스 보호 중 대표석, 대기열 예약 빈자리는 건드리지 않음. 역전 시 `RankShift` 리모트 → "순위 역전!" 배너 + 서열표 줄 금빛 플래시.
+- 배경: 스타트 씬 `StartScene`(타이틀 박힌 그림, 코드 타이틀 제거, 로딩 후 GAME START 버튼), 로비·대기 `LobbyScene`(LobbyUI + 접속 보상 단계 `WaitBackdrop`). 받은 설명과 ID 그림이 반대여서 그림 내용 기준으로 매칭(Config 주석).
+- 시그 풀스크린: 클라이언트 `SigBackdropUI`(DisplayOrder 5, HUD 아래). Mythic 골드 / Epic 핑크 / Rare 블루 / Common 순환, 천천히 회전·확대. 퍼포머를 ViewportFrame에 복제해 Motor6D.Transform을 매 프레임 따라 춤. 자막(시그 이름·퍼포머)은 배경 위.
+- 시그 길이 2배: `Config.SigTurn.DurationMultiplier = 2` (서버 턴 길이 → 게이지 Attribute·카메라·배경·음악 모두 이 길이를 따름).
+- 시그 종료 음성 제거: 시그 정산(SigPayout) 후원은 전자음성(Speak)을 읽지 않음(화면 멘트만).

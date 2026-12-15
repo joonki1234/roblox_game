@@ -9,7 +9,7 @@
 --   (현장 디테일) 눈부심 완화 + 전 좌석 책상 마이크·대표 마이크 제어 + 좌석 직급 명패 + 후원/시그 출격 사운드 연출
 -- Step3: 시그 가챠(1회/10회)·인벤토리·대표 시그 장착 + 등급별 혜택(후원 배율·텐션 충전·LED 화려함·대표석 방어)
 --        + 시그별 댄스 모션 + 댄스 EXP/콤보/리액션 보너스·댄스 Lv.1~50
--- 방송 HUD: 10석(01~05 블루·06~10 레드) 좌석 번호 + 역할(시청자/플레이어)·채널·참가 대기(RoleService)
+-- 방송 HUD: 10석(01~05 왼쪽·06~10 오른쪽, 팀 없음) 좌석 번호 + 역할(시청자/플레이어)·채널·참가 대기(RoleService)
 --        + 회차·타이머·시청자 수·큰손 순위·명예의 전당(BroadcastService) + 접속 보상(AttendanceService)
 --        + 뽑기권 교환·응원 선물·네온 머리띠/오라 치장(ItemService) + 시그 40종(개수·전용 LED 색)
 -- 로비 리뉴얼: 피지컬 강화(PhysiqueService, 남자 BJ 피지컬 / 여자 BJ 스타일 라인, DataStore 저장)
@@ -40,6 +40,7 @@ local PhysiqueService = require(Server.PhysiqueService)
 local LobbyAvatarService = require(Server.LobbyAvatarService)
 local MonetizationService = require(Server.MonetizationService)
 local LeaderboardService = require(Server.LeaderboardService)
+local RankSeatService = require(Server.RankSeatService)
 
 local parts = WorldSetup.EnsureParts()
 
@@ -82,5 +83,6 @@ PhysiqueService.Init() -- 로비 피지컬 강화 (R15 표준 바디 스케일 +
 LobbyAvatarService.Init() -- 로비 쇼케이스 아바타 (서버에서 깨끗한 R15 모델 생성 -> ReplicatedStorage)
 MonetizationService.Init() -- 로벅스 상품 (대표석 즉시 착석 · 프리미엄 시그 · FD 한정 치장), ProcessReceipt
 LeaderboardService.Init() -- 무대 양옆 리더보드 2종 (별풍선 후원 / 방송 참여)
+RankSeatService.Init() -- 9차: 순위 역전 배너 + 서열 좌석(1위 대표석 → 부대표 → …) 즉시 교체
 
 print("[init.server] 초기화 완료: LED 스튜디오 + 크루/통제실 + ExcelBoard + 회사 간판 + Economy + Seats + ChatHype + Donation + SigTurn + 무대 테마 + 책상 마이크·명패 + 시그 가챠·댄스 EXP + 역할/채널/참가 대기 + 방송 회차·큰손 + 접속 보상 + 교환·선물·치장 + 피지컬 강화")

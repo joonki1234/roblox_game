@@ -1,7 +1,7 @@
 --!strict
 -- src/client/RoleSelectUI.luau
 -- 역할 변경 좌석 배치도 모달 + 참가 대기 좌석 제안 팝업.
---  - 최상단 금빛 [대표석] + 좌우 대칭 계단형 01~05(블루팀) / 06~10(레드팀) 좌석 버튼
+--  - 최상단 금빛 [대표석] + 좌우 대칭 계단형 01~05 / 06~10 날개석 버튼 (팀 없음, 별풍선 순위대로 서열 좌석 자동 교체)
 --    각 좌석에는 자리 직급(Config.Seats.SlotTitles)이 고정으로 박혀 있고, 착석자 닉네임·채널 점을 표시한다
 --  - 빈 좌석 클릭 = 즉시 착석(플레이어 전환), 점유된 대표석 클릭 = 대표석 도전
 --  - 하단 [빠른 출연] + [시청자로 관전] + [참가 대기]/[대기 취소] (대기 N번째). 버튼은 퍼플 테마 스타일만 쓴다
@@ -224,13 +224,14 @@ local function build()
 	-- 대표석
 	makeSeatButton(body, 0, Vector2.new(0.5, 0.17), Vector2.new(0.3, 0.1))
 
-	-- 팀 라벨
-	local blue = Seats.Teams.Blue
-	local red = Seats.Teams.Red
-	UIKit.Label(body, { Text = blue.Label, Pos = UDim2.fromScale(0, 0.25), Size = UDim2.fromScale(0.14, 0.05), Align = Enum.TextXAlignment.Left, Color = blue.Color, Font = UI.FontBlack, Z = 55 })
-	UIKit.Label(body, { Text = blue.Range, Pos = UDim2.fromScale(0, 0.305), Size = UDim2.fromScale(0.12, 0.035), Align = Enum.TextXAlignment.Left, Color = UI.SubText, Z = 55 })
-	UIKit.Label(body, { Text = red.Label, Pos = UDim2.fromScale(0.86, 0.25), Size = UDim2.fromScale(0.14, 0.05), Align = Enum.TextXAlignment.Right, Color = red.Color, Font = UI.FontBlack, Z = 55 })
-	UIKit.Label(body, { Text = red.Range, Pos = UDim2.fromScale(0.88, 0.305), Size = UDim2.fromScale(0.12, 0.035), Align = Enum.TextXAlignment.Right, Color = UI.SubText, Z = 55 })
+	-- 날개석 라벨 (팀 아님: 순위가 바뀌면 서열대로 자리가 자동 교체된다)
+	local left = Seats.Wings.Left
+	local right = Seats.Wings.Right
+	UIKit.Label(body, { Text = left.Label, Pos = UDim2.fromScale(0, 0.25), Size = UDim2.fromScale(0.16, 0.05), Align = Enum.TextXAlignment.Left, Color = left.Color, Font = UI.FontBlack, Z = 55 })
+	UIKit.Label(body, { Text = left.Range, Pos = UDim2.fromScale(0, 0.305), Size = UDim2.fromScale(0.12, 0.035), Align = Enum.TextXAlignment.Left, Color = UI.SubText, Z = 55 })
+	UIKit.Label(body, { Text = right.Label, Pos = UDim2.fromScale(0.84, 0.25), Size = UDim2.fromScale(0.16, 0.05), Align = Enum.TextXAlignment.Right, Color = right.Color, Font = UI.FontBlack, Z = 55 })
+	UIKit.Label(body, { Text = right.Range, Pos = UDim2.fromScale(0.88, 0.305), Size = UDim2.fromScale(0.12, 0.035), Align = Enum.TextXAlignment.Right, Color = UI.SubText, Z = 55 })
+	UIKit.Label(body, { Text = "별풍선 순위가 바뀌면 서열대로 자리가 자동 교체돼요", Pos = UDim2.fromScale(0.5, 0.58), Anchor = Vector2.new(0.5, 0), Size = UDim2.fromScale(0.32, 0.07), Color = UI.SubText, Font = UI.FontBody, Z = 55 })
 
 	for number, pos in SEAT_POS do
 		makeSeatButton(body, number, pos, Vector2.new(0.135, 0.1))

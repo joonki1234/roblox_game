@@ -289,7 +289,7 @@ local function buildHud()
 	local box = Instance.new("Frame")
 	box.Name = "LevelBox"
 	box.AnchorPoint = Vector2.new(0, 0)
-	box.Position = UDim2.fromScale(0.115, 0.015) -- 방송 HUD 왼쪽 위 [로비로] 옆 (아래쪽은 팀 순위표)
+	box.Position = UDim2.fromScale(0.115, 0.015) -- 방송 HUD 왼쪽 위 [로비로] 옆 (왼쪽 아래는 직급 서열표)
 	box.Size = UDim2.fromScale(0.12, 0.055)
 	box.BackgroundColor3 = Color3.fromRGB(18, 12, 28)
 	box.BackgroundTransparency = 0.15

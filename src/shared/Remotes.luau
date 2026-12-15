@@ -35,6 +35,9 @@ Remotes.Names = {
 	-- Server -> Client: 로벅스 구매 연출 (fx: { Kind: "CeoSeat" | "PremiumSig" | "Cosmetic", Buyer: Player, BuyerName: string,
 	--   Title: string, Text: string, Color: Color3 }). 모두에게 전체 공지 배너 + 카메라 쉐이크 + 효과음
 	PremiumFx = "PremiumFx",
+	-- Server -> Client: 순위 역전·서열 좌석 교체 배너 (fx: { Player: Player, Name: string, Rank: number, Passed: string?,
+	--   Seated: boolean?, Seat: number?, SeatTitle: string?, SeatOnly: boolean? }). 서열표·무대 좌석이 바뀌었음을 모두에게 알린다
+	RankShift = "RankShift",
 }
 
 -- RemoteFunction 정의 (Client -> Server 요청, 서버가 결과를 돌려준다)

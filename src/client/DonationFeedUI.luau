@@ -369,7 +369,7 @@ function DonationFeedUI.ShowDanceCall(performerName: string, isMe: boolean, seco
 		end
 	end)
 	-- 시그가 시작되지 못했을 때를 대비한 안전 종료
-	task.delay(seconds + Config.SigTurn.IntroDelay + Config.SigTurn.TurnDuration + 5, function()
+	task.delay(seconds + Config.SigTurn.IntroDelay + Config.SigTurn.TurnDuration * Config.SigTurn.DurationMultiplier + 5, function()
 		if token == callToken then
 			DonationFeedUI.HideDanceCall()
 		end

@@ -144,7 +144,7 @@ local function runTurn(performer: Player, burst: boolean)
 		character:PivotTo(floorMarkCFrame())
 	end
 
-	local duration = cfg.IntroDelay + (if sig.Duration > 0 then sig.Duration else cfg.TurnDuration)
+	local duration = cfg.IntroDelay + (if sig.Duration > 0 then sig.Duration else cfg.TurnDuration) * (cfg.DurationMultiplier or 1)
 	-- 프리미엄 시그: 전용 Royal 5면 LED + 더 큰 ThemeBoost
 	local boost = if sig.Premium then math.max(perks.ThemeBoost, premium.ThemeBoost) else perks.ThemeBoost
 	StageThemeService.BeginSig(performer.DisplayName, baseGrade, sig.Name, boost, {
