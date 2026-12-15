@@ -66,3 +66,30 @@
 - 이미지 ID 실제 그림(Studio에서 나란히 띄워 확인): 105475675842407 타이틀 박힌 왕관 무대(스타트 씬), 126561372080948 문구 없는 보라·골드 무대(로비·스크린 기본), 134134390337529 핑크 소용돌이, 77348689045086 골드 소용돌이, 83240682924845 블루 빛 폭발. 받은 설명과 다르므로 그림 기준으로 매핑.
 - 시그 길이 2배: `Config.SigTurn.DurationMultiplier = 2` (서버 턴 길이 → 게이지 Attribute·카메라·배경·음악 모두 이 길이를 따름).
 - 시그 종료 음성 제거: 시그 정산(SigPayout) 후원은 전자음성(Speak)을 읽지 않음(화면 멘트만).
+
+## 시그 11종 최종 확정 (2026-12-15)
+
+일반(가챠) 시그는 아래 11종만 남겼다. 로벅스 전용 프리미엄 시그 4종(`SigCatalog` Premium, `Config.Monetization`)은 그대로다.
+
+| # | 시그 | 등급 | 별풍선(가격) | Id | 오디오 ID (GetProductInfo Name으로 자동 매칭) |
+|---|---|---|---|---|---|
+| 1 | 링링 | Common | 100 | `sig_ringring` | 81647333373437 |
+| 2 | 곶감 | Common | 200 | `sig_gotgam` | 96140379553077 |
+| 3 | L을 가져가 | Common | 300 | `sig_take_l` | 101776546688715 |
+| 4 | 샤넬 | Rare | 500 | `sig_chanel` | 85411668587005 |
+| 5 | 줴줴이야 | Rare | 800 | `sig_jwejwe` | 103063917736093 |
+| 6 | 모찌송 | Rare | 1,000 | `sig_mochi` | 124892087048719 |
+| 7 | BAD | Epic | 1,500 | `sig_bad` | 112889612326777 |
+| 8 | 파라파라 | Epic | 2,000 | `sig_parapara` | 130775168157099 |
+| 9 | 터미널 리믹스 | Epic | 2,500 | `sig_terminal_remix` | 124427229428718 |
+| 10 | 최악의 세대 THE | Mythic | 3,500 | `sig_worst_gen` | 75049586546035 |
+| 11 | 물만난 광어 | Mythic | 5,000 | `sig_flatfish` | 92545787202337 |
+
+- 제외: `체포하겠어`, `GG YE-Z`.
+- 스타터 시그(입장 시 무료 지급·장착) = 링링 (`Config.Gacha.StarterSigId`).
+- 오디오 매핑: `Config.SigAudio.AssetIds`(순서 무관) → 서버 `SigAudioService`가 `MarketplaceService:GetProductInfo(id)`를 pcall로 조회해 `Name`이 `SigCatalog`의 `AudioName`과 같은 시그에 `rbxassetid://id`를 붙인다(공백·대소문자 무시, 없으면 포함 관계). 위 표의 매칭은 2026-12-15에 Roblox 공개 에셋 API로 이름을 확인한 결과와 같다. 서버 Output에 `[SigAudioService] 링링 <- rbxassetid://...` 줄이 찍힌다.
+- 재생 시간: 서버가 곡을 불러와 `math.min(Sound.TimeLength, Config.SigAudio.MaxDuration = 20)`. 못 불러오면 시그 `Duration`(등급 기본 12~16초) + 등급별 기본 곡. 9차의 2배 배율과 IntroDelay는 시그 길이에 더 이상 쓰지 않는다.
+- 동기화: `SigTurnService`가 이 길이로 "Start"(SoundId·Duration 포함)~"End"를 보낸다. 상단 시그 게이지(`SigEndsAt`/`SigDuration`), 무대 ㄷ자 3면 스크린, 시청자 정면캠 3분할, 시그 곡이 모두 같은 길이로 시작·끝난다.
+- 페이드아웃: 클라이언트 `StudioSoundController.StartSigMusic(grade, soundId, duration)`가 끝나기 `Config.SigAudio.FadeOutSeconds`(1초) 전부터 시그 곡 볼륨을 0으로 줄인다.
+- 시그 끝 전자음성(SigPayout)과 "앞으로 나와서 춤을 추세요" 배너·플로어 3D 안내는 띄우지 않는다.
+- AI 시청자 시그 출격 후원(`DonationService.GrantSigCallDonation`) = 정확히 시그 가격(100~5,000개). 좌석·댄스 레벨·부스터·텐션 폭발·프리미엄 보너스는 개수 대신 기여도 배율에 곱한다.

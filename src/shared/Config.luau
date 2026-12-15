@@ -702,10 +702,41 @@ Config.Donation = {
 -- 시그 등급·가챠 혜택은 3단계, SigQueue/카메라는 4단계에서 이 턴 위에 얹는다. 5면 LED 테마 전환은 지금 연결돼 있다.
 -- ============================================================
 
+-- ============================================================
+-- 시그 오디오 (최종 확정 11종, 2026-12-15) — 서버 SigAudioService
+--  - AssetIds: 검증을 통과한 오디오 11개. 순서는 섞여 있어도 된다. 서버 시작 시 MarketplaceService:GetProductInfo(id)를
+--    pcall로 조회해 반환 Name이 SigCatalog의 AudioName과 같은 시그에 rbxassetid://id를 자동으로 붙인다.
+--  - 재생 시간 = math.min(Sound.TimeLength, MaxDuration). 20초 미만 곡은 끝까지, 20초 이상은 정확히 20초에서 끝난다.
+--    상단 시그 게이지, 무대 ㄷ자 3면 스크린, 시청자 3분할 카메라, 시그 곡이 모두 이 길이로 시작하고 끝난다.
+--  - 곡이 뚝 끊기지 않게 끝나기 FadeOutSeconds초 전부터 볼륨을 0까지 줄인다(클라이언트 StudioSoundController).
+--  - 오디오를 못 찾거나 못 불러온 시그는 Config.Audio.SigMusic 등급별 곡 + FallbackDuration으로 재생한다.
+-- ============================================================
+
+Config.SigAudio = {
+	MaxDuration = 20, -- MAX_SIG_DURATION
+	FadeOutSeconds = 1,
+	FallbackDuration = 15,
+	Volume = 0.7,
+	LoadTimeout = 10, -- 서버가 곡 길이를 재려고 기다리는 최대 시간(초)
+	AssetIds = {
+		85411668587005,
+		130775168157099,
+		75049586546035,
+		124427229428718,
+		112889612326777,
+		103063917736093,
+		81647333373437,
+		96140379553077,
+		101776546688715,
+		92545787202337,
+		124892087048719,
+	} :: { number },
+}
+
 Config.SigTurn = {
 	TurnInterval = 30, -- 텐션이 안 차도 이 간격마다 다음 착석자에게 턴(초)
 	TurnDuration = 12, -- 한 턴 기본 길이(초, 시그별 Duration이 있으면 그 값)
-	DurationMultiplier = 2, -- 시그 공연·카메라·배경 연출 길이 배율 (9차: 2배). 상단 시그 게이지도 이 길이에 맞춰진다
+	-- (2026-12-15) 시그 길이는 곡 길이 기준(Config.SigAudio, 최대 20초)으로 바뀌었다. 9차의 2배 배율은 더 이상 쓰지 않는다.
 	IntroDelay = 2, -- 턴 안내 후 실제 카운트 시작까지(초)
 	ChatHypePerMessage = 1, -- 턴 중 다른 플레이어의 인정된 채팅 1개당 호응 점수
 
@@ -985,7 +1016,7 @@ Config.Gacha = {
 	TenPullGuarantee = "Rare",
 	-- 이미 가진 시그를 또 뽑으면 보유 수만 늘고, 등급별 코인을 일부 돌려준다
 	DuplicateRefund = { Common = 5, Rare = 12, Epic = 30, Mythic = 80 } :: { [string]: number },
-	StarterSigId = "sig_office_groove", -- 입장 시 무료 지급·자동 장착
+	StarterSigId = "sig_ringring", -- 입장 시 무료 지급·자동 장착 (최종 11종 중 링링)
 	-- 시그 뽑기권: 있으면 코인 대신 먼저 쓴다 (1회 = 1장, 10회 = 10장). 접속 보상·교환으로 얻는다.
 	TicketAttribute = "GachaTickets", -- Player Attribute (서버 권위, 세션 단위)
 	RequestCooldown = 0.35, -- 같은 플레이어의 뽑기/장착 요청 간격(초)

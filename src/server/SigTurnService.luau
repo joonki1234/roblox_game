@@ -26,6 +26,7 @@ local DonationService = require(script.Parent.DonationService)
 local StudioScreenService = require(script.Parent.StudioScreenService)
 local StageThemeService = require(script.Parent.StageThemeService)
 local SigGachaService = require(script.Parent.SigGachaService)
+local SigAudioService = require(script.Parent.SigAudioService)
 local DanceExpService = require(script.Parent.DanceExpService)
 local BroadcastService = require(script.Parent.BroadcastService)
 
@@ -120,7 +121,8 @@ local function runTurn(performer: Player, burst: boolean)
 	-- 사용자 지정 VFX: 등급별 출격 이펙트 (에셋 없으면 건너뜀)
 	local ua = Config.UserAssets
 	UserAssetService.Burst(if sig.Premium then ua.PremiumBurst else ua.SigBurst[baseGrade], floorMarkCFrame())
-	-- 시그 출격 시퀀스: 시청자 후원(에어혼·전자음성·멘트) -> "앞으로 나가서 춤을 추세요!" 안내 -> 시그(곡·LED 전환)
+	-- 시그 출격 시퀀스: 시청자 후원(에어혼·전자음성·멘트, 정확히 시그 가격만큼) -> 플로어로 이동 -> 시그(곡·LED 전환)
+	-- ("앞으로 나와서 춤을 추세요" 안내 배너는 없앴다)
 	local callBalloons = DonationService.GrantSigCallDonation(performer, baseGrade, burst)
 	local premium = Config.Monetization.PremiumSig
 	local multiplier = DonationService.GetContributionMultiplier(sig.Rarity) * (if sig.Premium then premium.ContributionBonus else 1)
@@ -144,7 +146,8 @@ local function runTurn(performer: Player, burst: boolean)
 		character:PivotTo(floorMarkCFrame())
 	end
 
-	local duration = cfg.IntroDelay + (if sig.Duration > 0 then sig.Duration else cfg.TurnDuration) * (cfg.DurationMultiplier or 1)
+	-- 시그 재생 시간 = math.min(곡 길이, Config.SigAudio.MaxDuration). 곡·게이지·3면 스크린·3분할 카메라가 모두 이 길이로 끝난다.
+	local soundId, duration = SigAudioService.Get(sig.Id)
 	-- 프리미엄 시그: 전용 Royal 5면 LED + 더 큰 ThemeBoost
 	local boost = if sig.Premium then math.max(perks.ThemeBoost, premium.ThemeBoost) else perks.ThemeBoost
 	StageThemeService.BeginSig(performer.DisplayName, baseGrade, sig.Name, boost, {
@@ -172,6 +175,7 @@ local function runTurn(performer: Player, burst: boolean)
 	sigTurnRemote:FireAllClients("Start", performer, {
 		Backdrop = backdrops[math.random(1, #backdrops)],
 		Duration = duration,
+		SoundId = soundId, -- nil이면 클라이언트가 등급별 기본 곡을 쓴다
 		Burst = burst,
 		Grade = baseGrade,
 		SigId = sig.Id,

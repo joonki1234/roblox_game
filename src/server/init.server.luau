@@ -31,6 +31,7 @@ local StudioCrewSetup = require(Server.StudioCrewSetup)
 local MicService = require(Server.MicService)
 local SeatNameplateService = require(Server.SeatNameplateService)
 local SigGachaService = require(Server.SigGachaService)
+local SigAudioService = require(Server.SigAudioService)
 local DanceExpService = require(Server.DanceExpService)
 local RoleService = require(Server.RoleService)
 local BroadcastService = require(Server.BroadcastService)
@@ -54,6 +55,7 @@ end
 
 EconomyService.Init()
 SigGachaService.Init() -- 장착 시그 혜택을 좌석·채팅·후원 서비스가 읽으므로 먼저 준비
+SigAudioService.Init() -- 시그 11종 오디오 ID를 GetProductInfo 이름으로 매핑하고 곡 길이(최대 20초)를 잰다
 SeatService.Init(parts)
 RoleService.Init()
 BroadcastService.Init()

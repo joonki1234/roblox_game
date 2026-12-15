@@ -161,23 +161,25 @@ local function premiumBonus(performer: Player): (number, number)
 	return 1, 1
 end
 
+-- (2026-12-15) 시그 출격 후원은 정확히 시그 가격(SigCatalog Balloons: 100 ~ 5,000개)이다. 시청자 AI가 그 가격만큼 쏘면 시그가 발동한다.
+--  좌석·댄스 레벨·부스터·텐션 폭발·프리미엄 보너스는 별풍선 개수 대신 기여도 배율에 곱한다.
 function DonationService.GrantSigCallDonation(performer: Player, grade: string, burst: boolean): number
 	local sig = SigGachaService.GetEquippedSig(performer)
-	local base = if sig.Balloons and sig.Balloons > 0 then sig.Balloons else Config.SigTurn.CallBalloons
+	local price = if sig.Balloons and sig.Balloons > 0 then sig.Balloons else Config.SigTurn.CallBalloons
 	local balloonBonus, contributionBonus = premiumBonus(performer)
-	local balloons = base * personalMultiplier(performer, true) * balloonBonus
+	local bonus = personalMultiplier(performer, true) * balloonBonus
 	if burst then
-		balloons *= Config.SigTurn.TensionBurstMultiplier
+		bonus *= Config.SigTurn.TensionBurstMultiplier
 	end
 	return grant(
 		performer,
-		math.max(1, balloons),
+		price,
 		"SigCall",
 		grade,
 		grade,
 		true,
 		sig.ChatLines,
-		DonationService.GetContributionMultiplier(sig.Rarity) * contributionBonus
+		DonationService.GetContributionMultiplier(sig.Rarity) * contributionBonus * bonus
 	)
 end
 
@@ -188,13 +190,9 @@ end
 
 -- 시그 출격 후원 예상치 (HUD 시그 카드 표시용)
 function DonationService.PreviewSigCall(performer: Player, burst: boolean): number
+	local _ = burst
 	local sig = SigGachaService.GetEquippedSig(performer)
-	local base = if sig.Balloons and sig.Balloons > 0 then sig.Balloons else Config.SigTurn.CallBalloons
-	local balloons = base * personalMultiplier(performer, true) * (premiumBonus(performer))
-	if burst then
-		balloons *= Config.SigTurn.TensionBurstMultiplier
-	end
-	return math.floor(balloons)
+	return if sig.Balloons and sig.Balloons > 0 then sig.Balloons else Config.SigTurn.CallBalloons
 end
 
 -- 시그 턴 종료 후원. hype = 턴 중 다른 플레이어 채팅 호응 점수, burst = 텐션 폭발 턴 여부, grade = 최종 무대 테마 등급.

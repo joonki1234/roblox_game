@@ -354,17 +354,39 @@ function StudioSoundController.Speak(text: string)
 	end
 end
 
--- 시그 시작: 등급별 후보 중 무작위 1곡으로 크로스페이드 (못 불러오면 다음 후보)
-function StudioSoundController.StartSigMusic(grade: string)
+-- 시그 시작: 서버가 매칭한 시그 곡(soundId)을 처음부터 재생. 없으면 등급별 후보 중 무작위 1곡(못 불러오면 다음 후보).
+-- duration(초)이 있으면 끝나기 Config.SigAudio.FadeOutSeconds 전부터 볼륨을 0까지 줄여 뚝 끊기지 않게 한다.
+local sigFadeToken = 0
+function StudioSoundController.StartSigMusic(grade: string, soundId: string?, duration: number?)
 	if not started then
 		return
 	end
-	local list = Audio.SigMusic[grade] or Audio.SigMusic.Common
+	local gradeList = Audio.SigMusic[grade] or Audio.SigMusic.Common
+	local list = gradeList
+	local startIndex: number? = nil
+	if soundId and soundId ~= "" then
+		-- 시그 곡을 첫 번째로, 못 불러오면 등급별 곡으로 넘어간다
+		list = { { SoundId = soundId, Title = "Sig", Volume = Config.SigAudio.Volume, StartTime = 0 } }
+		for _, t in gradeList do
+			table.insert(list, t)
+		end
+		startIndex = 1
+	end
 	if not list or #list == 0 then
 		return
 	end
+	sigFadeToken += 1
+	local token = sigFadeToken
+	if duration and duration > 0 then
+		local fadeTime = math.min(Config.SigAudio.FadeOutSeconds, duration)
+		task.delay(math.max(0, duration - fadeTime), function()
+			if token == sigFadeToken and sigCh.Active then
+				tweenTo(sigCh.Mix, 0, fadeTime)
+			end
+		end)
+	end
 	sigCh.List = list
-	sigCh.Index = rng:NextInteger(1, #list)
+	sigCh.Index = startIndex or rng:NextInteger(1, #list)
 	sigCh.Track = nil
 	sigCh.Mix.Value = 0
 	activate(sigCh, Audio.SigFadeIn)
@@ -374,6 +396,7 @@ end
 
 -- 시그 끝: 시그 곡을 줄이고 지금 화면의 플레이리스트로 복귀
 function StudioSoundController.StopSigMusic()
+	sigFadeToken += 1
 	if not started or not sigCh.Active then
 		return
 	end

@@ -193,13 +193,7 @@ donationRemote.OnClientEvent:Connect(function(raw: any)
 		DonationFeedUI.ShowDonation(fx)
 	end)
 
-	if fx.Kind == "SigCall" then
-		local isMe = fx.Performer == localPlayer
-		local seconds = math.max(0.5, Config.Audio.DanceCallSeconds - Config.Audio.AnnounceDelay)
-		task.delay(Config.Audio.AnnounceDelay, function()
-			DonationFeedUI.ShowDanceCall(fx.PerformerName, isMe, seconds)
-		end)
-	end
+	-- (2026-12-15) 시그 출격 때 "앞으로 나와서 춤을 추세요" 안내 배너·플로어 3D 안내는 띄우지 않는다
 end)
 
 -- 로벅스 구매 연출: 전체 공지 배너(ShopUI) + 카메라 쉐이크(CameraDirector) + 에어혼
@@ -220,8 +214,11 @@ sigTurnRemote.OnClientEvent:Connect(function(phase: string, performer: Player?, 
 	SigScreenController.OnSigTurn(phase, performer, info)
 	if phase == "Start" then
 		local premium = typeof(info) == "table" and info.Premium == true
-		StudioSoundController.StartSigMusic(if premium then Config.Monetization.PremiumSig.MusicGrade else grade)
-		DonationFeedUI.OnSigStart(name)
+		-- 서버가 매칭한 시그 곡(SoundId)과 재생 시간(최대 20초). 곡이 없으면 등급별 기본 곡
+		local soundId = if typeof(info) == "table" and typeof(info.SoundId) == "string" then info.SoundId else nil
+		local duration = if typeof(info) == "table" and typeof(info.Duration) == "number" then info.Duration else nil
+		StudioSoundController.StartSigMusic(if premium then Config.Monetization.PremiumSig.MusicGrade else grade, soundId, duration)
+		local _ = name
 	elseif phase == "End" then
 		StudioSoundController.StopSigMusic()
 		DonationFeedUI.HideDanceCall()
