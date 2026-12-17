@@ -203,7 +203,12 @@ Config.Studio = {
 	-- 템플릿 Baseplate의 격자 Texture가 스튜디오 바닥(윗면 0.05) 위로 비쳐 보였다: 텍스처를 떼고 어두운 무광으로 칠한다
 	Baseplate = { Name = "Baseplate", Color = Color3.fromRGB(10, 9, 16), Material = Enum.Material.SmoothPlastic },
 	-- 줌아웃하면 카메라가 천장 조명 빔 사이로 빠져 화면이 하얗게 덮였다: 최대 줌 거리를 스튜디오 안으로 묶는다
-	CameraMaxZoom = 32,
+	CameraMaxZoom = 22,
+	-- (2026-12-17) 앉았다 점프·줌아웃하면 카메라가 천장 LED 패널 위로 올라가 패널이 인물을 덮는 "층"처럼 보였고,
+	-- 시청자 화면도 위쪽이 어두운 천장에 막혔다: 천장(LED 패널·천장판·외벽 천장)을 보이지 않게 열고,
+	-- 카메라 높이를 조명 트러스(y 32~33) 아래로 묶는다 (CameraDirector)
+	HideCeiling = true,
+	CameraMaxY = 29,
 	-- 눈부심 완화: Bloom 세기·번짐 크기를 낮추고 Threshold를 올려 정말 밝은 부분만 은은하게 번지게 한다.
 	Bloom = { Intensity = 0.4, Size = 18, Threshold = 0.95 },
 	ColorCorrection = { Brightness = -0.03, Contrast = 0.2, Saturation = 0.1, TintColor = Color3.fromRGB(255, 255, 255) },

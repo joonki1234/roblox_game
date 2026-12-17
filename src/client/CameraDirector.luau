@@ -408,6 +408,31 @@ function CameraDirector.ApplyRoleDefault(role: string)
 	CameraDirector.SetMode(if role == "Player" then "Free" else "Auto")
 end
 
+-- (2026-12-17) 어떤 모드든 카메라가 조명 트러스·천장 높이 위로 올라가지 않게 한다.
+-- 내 시점(Custom)에서 앉았다 점프·줌아웃할 때도, 방송 컷이 높게 잡힐 때도 시선 방향을 따라 아래로 끌어내린다.
+local CLAMP_NAME = "ExcelCameraHeightClamp"
+local function clampHeight()
+	local camera = Workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local maxY = Config.Studio.CameraMaxY
+	local cf = camera.CFrame
+	local pos = cf.Position
+	if pos.Y <= maxY then
+		return
+	end
+	local look = cf.LookVector
+	local newPos: Vector3
+	if look.Y < -0.15 then
+		-- 바라보는 곳(인물·무대) 쪽으로 미끄러져 내려가 구도는 유지한다
+		newPos = pos + look * ((pos.Y - maxY) / -look.Y)
+	else
+		newPos = Vector3.new(pos.X, maxY, pos.Z)
+	end
+	camera.CFrame = cf.Rotation + newPos
+end
+
 function CameraDirector.Init()
 	if started then
 		return
@@ -418,6 +443,7 @@ function CameraDirector.Init()
 		baseCF.Value = camera.CFrame
 	end
 	RunService:BindToRenderStep(RENDER_NAME, Enum.RenderPriority.Camera.Value + 1, onRender)
+	RunService:BindToRenderStep(CLAMP_NAME, Enum.RenderPriority.Camera.Value + 2, clampHeight)
 	player.CharacterAdded:Connect(function()
 		if mode == "Free" then
 			task.defer(setCameraType, false)

@@ -340,7 +340,10 @@ local function addLightRig(rig: BasePart, floor: BasePart, folder: Folder)
 
 		-- 천장에서 내려오는 행거 봉
 		local hangLength = math.max(0.5, ceilingBottom - rigY)
-		decorPart("Hanger" .. i, Vector3.new(0.3, hangLength, 0.3), CFrame.new(origin + Vector3.new(0, hangLength / 2, 0)), metal, Enum.Material.Metal, folder)
+		local hanger = decorPart("Hanger" .. i, Vector3.new(0.3, hangLength, 0.3), CFrame.new(origin + Vector3.new(0, hangLength / 2, 0)), metal, Enum.Material.Metal, folder)
+		if Config.Studio.HideCeiling then
+			hanger:Destroy() -- 천장을 열었으니 천장에 매단 봉도 뺀다
+		end
 
 		local fixture = decorPart("Fixture" .. i, Vector3.new(1.4, 1.4, 2), CFrame.lookAt(origin, target), Color3.fromRGB(25, 25, 30), Enum.Material.Metal, folder)
 		fixture:SetAttribute("SweepSign", if i % 2 == 0 then 1 else -1)
@@ -454,7 +457,9 @@ local function ensureDecor(parts: { [string]: BasePart })
 
 	local rig = parts.CeilingLEDRig
 	if rig then
-		addCeilingPanels(rig, folder)
+		if not Config.Studio.HideCeiling then
+			addCeilingPanels(rig, folder)
+		end
 		if danceFloor then
 			addLightRig(rig, danceFloor, folder)
 		end
@@ -495,6 +500,39 @@ end
 -- ============================================================
 
 -- 누락된 파트만 생성하고 장식/조명을 적용한 뒤, Name -> Part 매핑을 돌려준다.
+-- 천장을 열어 둔다: 천장판·외벽 천장·LED 패널이 카메라와 인물 사이를 덮지 않게 (저장된 장식이 있어도 적용)
+local function openCeiling(parts: { [string]: BasePart })
+	if not Config.Studio.HideCeiling then
+		return
+	end
+	local function hide(part: BasePart)
+		part.Transparency = 1
+		part.CastShadow = false
+		part.CanCollide = false
+		part.CanQuery = false
+		for _, d in part:GetDescendants() do
+			if d:IsA("SurfaceGui") or d:IsA("Decal") or d:IsA("Texture") then
+				d:Destroy()
+			end
+		end
+	end
+	if parts.CeilingLEDRig then
+		hide(parts.CeilingLEDRig)
+	end
+	local decor = Workspace:FindFirstChild(Config.Studio.DecorFolderName)
+	if decor then
+		for _, d in decor:GetDescendants() do
+			if d:IsA("BasePart") and (d.Name == "ShellCeiling" or string.match(d.Name, "^CeilingPanel%d+_%d+$") or string.match(d.Name, "^Hanger%d+$")) then
+				if d.Name == "ShellCeiling" then
+					hide(d)
+				else
+					d:Destroy()
+				end
+			end
+		end
+	end
+end
+
 -- 템플릿 Baseplate(격자 Texture)가 스튜디오 바닥 위로 비치지 않게 텍스처를 떼고 어둡게 칠한다
 local function tameBaseplate()
 	local spec = Config.Studio.Baseplate
@@ -579,6 +617,7 @@ function WorldSetup.EnsureParts(): { [string]: BasePart }
 	tameBaseplate()
 	setupPlayerView()
 	ensureDecor(parts)
+	openCeiling(parts)
 	ensureSpawn()
 
 	return parts
