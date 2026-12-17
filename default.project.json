@@ -33,11 +33,6 @@
             0.0627
           ],
           "Locked": true,
-          "Position": [
-            0,
-            -10,
-            0
-          ],
           "Size": [
             512,
             20,
@@ -45,7 +40,33 @@
           ],
           "Material": "SmoothPlastic",
           "TopSurface": "Smooth",
-          "BottomSurface": "Smooth"
+          "BottomSurface": "Smooth",
+          "CFrame": {
+            "CFrame": {
+              "position": [
+                0,
+                -10,
+                0
+              ],
+              "orientation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          }
         }
       }
     },

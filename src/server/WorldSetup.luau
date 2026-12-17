@@ -543,6 +543,9 @@ local function tameBaseplate()
 				child:Destroy()
 			end
 		end
+		-- (2026-12-17) Rojo는 project.json의 Position을 무시해 Baseplate(높이 20)가 원점에 놓였다:
+		-- 윗면이 y = 10이 되어 무대·바닥을 덮고 "검은 층"처럼 보였다. 윗면이 바닥(y = 0)에 오게 내려 둔다.
+		base.CFrame = CFrame.new(base.Position.X, -base.Size.Y / 2, base.Position.Z)
 		base.Color = spec.Color
 		base.Material = spec.Material
 		base.TopSurface = Enum.SurfaceType.Smooth
