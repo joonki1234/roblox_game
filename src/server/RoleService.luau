@@ -220,6 +220,7 @@ local function onInvoke(player: Player, action: any, arg: any): any
 			clearOffer(nil)
 		end
 		local left = SeatService.Leave(player)
+		player:SetAttribute(RoleCfg.Attribute, "Viewer")
 		if left then
 			moveToViewerStand(player)
 		end
@@ -376,8 +377,10 @@ function RoleService.Init()
 		if player.Parent == nil then
 			return
 		end
-		player:SetAttribute(RoleCfg.Attribute, if seated then "Player" else "Viewer")
+		-- (2026-12-18) 자리에서 일어났다고(점프·대표석 스틸) 시청자로 바꾸지 않는다: 시청자 전환은 캐릭터를 숨기고
+		-- 시청자 구역으로 옮기므로, 점프로 일어날 때마다 내 캐릭터가 사라졌다. 시청자 전환은 [시청자] 버튼("Viewer")만 한다.
 		if seated then
+			player:SetAttribute(RoleCfg.Attribute, "Player")
 			removeFromQueue(player)
 		end
 	end)
