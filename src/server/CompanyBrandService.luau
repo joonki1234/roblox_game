@@ -81,6 +81,9 @@ local function ensureThroneSign(thronePart: BasePart)
 	if existing then
 		existing:Destroy() -- 저장된 간판은 라벨 참조/태그가 없을 수 있으므로 다시 만든다.
 	end
+	if not Brand.ShowThroneSign then
+		return -- (2026-12-17) 가운데 벽 순위판을 가려서 세우지 않는다 (저장된 간판도 위에서 지웠다)
+	end
 
 	local sign = Instance.new("Part")
 	sign.Name = Brand.ThroneSignName

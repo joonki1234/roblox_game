@@ -5,7 +5,7 @@
 --  2) 어두운 실내 조명(Lighting) + BloomEffect + ColorCorrectionEffect
 --  3) LED 장식(StudioDecor 폴더). 폴더가 이미 있으면(수동 배치 등) 건드리지 않는다.
 --     - 바닥: FloorLEDStage·MainStage 네온 격자 라인, 단상 테두리, 앞쪽 계단, DanceFloor 테두리·시그 마크
---     - 뒤쪽 벽: ExcelBoard 네온 프레임 + 양옆 세로 네온 이퀄라이저
+--     - 뒤쪽 벽: (예전 네온 프레임·이퀄라이저는 더 이상 만들지 않는다)
 --     - 좌우 벽: 위/아래 네온 라인 (벽 전체 스크린 SurfaceGui는 StudioScreenService)
 --     - 천장: LED 패널 그리드 + 다중 컬러 SpotLight 빔 배열
 --     - 좌석 테이블: 네온 테두리
@@ -276,20 +276,9 @@ local function addBackWallDecor(wall: BasePart, board: BasePart?, folder: Folder
 		ledPart("BackWallBottomLine", Vector3.new(wall.Size.X, 0.4, 0.3), wall.CFrame * CFrame.new(0, -hh + 1.2, frontZ), "Primary", 0.5, folder)
 	end
 
-	-- ExcelBoard 네온 프레임
-	if board then
-		local bw, bh = board.Size.X / 2, board.Size.Y / 2
-		local fz = -board.Size.Z / 2 - 0.1
-		local frame: { { Size: Vector3, Offset: CFrame } } = {
-			{ Size = Vector3.new(board.Size.X + 1, 0.5, 0.3), Offset = CFrame.new(0, bh + 0.25, fz) },
-			{ Size = Vector3.new(0.5, board.Size.Y + 1, 0.3), Offset = CFrame.new(bw + 0.25, 0, fz) },
-			{ Size = Vector3.new(board.Size.X + 1, 0.5, 0.3), Offset = CFrame.new(0, -bh - 0.25, fz) },
-			{ Size = Vector3.new(0.5, board.Size.Y + 1, 0.3), Offset = CFrame.new(-bw - 0.25, 0, fz) },
-		}
-		for i, edge in frame do
-			ledPart("BoardFrame" .. i, edge.Size, board.CFrame * edge.Offset, "Secondary", (i - 1) / #frame, folder)
-		end
-	end
+	-- ExcelBoard 네온 프레임: (2026-12-17) 만들지 않는다. 순위판 크기가 바뀌면(ExcelBoardService) 예전 크기 테두리가
+	-- 순위판 앞에 다른 박스처럼 겹쳐 보였다. 저장된 플레이스의 BoardFrame1~4는 StudioScreenService가 지운다.
+	local _ = board
 end
 
 -- 좌우 벽 위/아래 네온 라인 (벽 전체 스크린은 StudioScreenService의 SurfaceGui)

@@ -272,8 +272,12 @@ local function ensureSigScreens()
 end
 
 -- 예전 ㄷ자 벽(뒤·왼쪽·오른쪽) LED 화면·패널·장식(이퀄라이저 기둥, 위아래 네온 라인)을 치운다. 3면 스크린이 그 자리를 채운다.
--- (저장된 플레이스에 이미 만들어진 StudioDecor가 있어도 지운다. ExcelBoard 네온 프레임은 남긴다)
+-- (저장된 플레이스에 이미 만들어진 StudioDecor가 있어도 지운다. 2026-12-17부터 ExcelBoard 네온 프레임도 지운다)
 local OLD_WALL_DECOR = {
+	BoardFrame1 = true,
+	BoardFrame2 = true,
+	BoardFrame3 = true,
+	BoardFrame4 = true,
 	BackWallTopLine = true,
 	BackWallBottomLine = true,
 	LeftLEDWallTopLine = true,

@@ -45,6 +45,7 @@ local busy = false
 local offerFrame: Frame
 local offerText: TextLabel
 local offerToken = 0
+local THRONE_TITLE_COLOR = Color3.fromRGB(255, 244, 200) -- 대표석 "대표" 글씨 (밝은 크림, 진한 외곽선과 함께)
 
 -- 좌석 버튼 배치 (Scale, 버튼 중심). 레퍼런스처럼 대표석 아래로 V자 계단
 local SEAT_POS: { [number]: Vector2 } = {
@@ -122,8 +123,9 @@ local function refreshSeat(sb: SeatButton)
 		UIKit.SetStyle(sb.Button, if isThrone then "Gold" else "Ghost")
 	end
 	sb.NumLabel.Text = if isThrone then slotTitle(0) else ("%02d  %s"):format(sb.Number, slotTitle(sb.Number))
-	sb.NumLabel.TextColor3 = if isThrone then UI.DeepPurple else UI.Gold
-	sb.NameLabel.TextColor3 = if isThrone then UI.DeepPurple else UI.Text
+	-- (2026-12-17) 대표석은 금색 버튼 위라 검정·보라 글씨가 묻힌다: 밝은 글씨 + 진한 외곽선
+	sb.NumLabel.TextColor3 = if isThrone then THRONE_TITLE_COLOR else UI.Gold
+	sb.NameLabel.TextColor3 = UI.Text
 	local mine = owner == player
 	local highlight = mine or reservedFor == player.UserId
 	if sb.Stroke then
@@ -174,6 +176,21 @@ local function makeSeatButton(parent: Instance, number: number, pos: Vector2, si
 	local stroke = UIKit.FillOf(b):FindFirstChildOfClass("UIStroke")
 	local num = UIKit.Label(b, { Name = "Num", Text = ("%02d  %s"):format(number, slotTitle(number)), Pos = UDim2.fromScale(0.08, 0.1), Size = UDim2.fromScale(0.84, 0.38), Font = UI.FontBlack, Color = UI.Gold, Z = 58 })
 	local name = UIKit.Label(b, { Name = "Who", Text = "공석", Pos = UDim2.fromScale(0.06, 0.54), Size = UDim2.fromScale(0.88, 0.34), Font = UI.FontBody, Z = 58 })
+	if isThrone then
+		-- 대표석 버튼은 금색 스킨 테두리 장식이 위아래로 두꺼워 글자가 테두리와 겹친다: 안쪽으로 모으고 외곽선을 둔다
+		num.Position = UDim2.fromScale(0.18, 0.2)
+		num.Size = UDim2.fromScale(0.64, 0.34)
+		name.Position = UDim2.fromScale(0.16, 0.55)
+		name.Size = UDim2.fromScale(0.68, 0.26)
+		for _, l in { num, name } do
+			local st = Instance.new("UIStroke")
+			st.Name = "ReadStroke"
+			st.Thickness = 2
+			st.Color = Color3.fromRGB(40, 8, 50)
+			st.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+			st.Parent = l
+		end
+	end
 	local dot = Instance.new("Frame")
 	dot.Name = "ChannelDot"
 	dot.AnchorPoint = Vector2.new(1, 0)
@@ -222,7 +239,7 @@ local function build()
 	end
 
 	-- 대표석
-	makeSeatButton(body, 0, Vector2.new(0.5, 0.17), Vector2.new(0.3, 0.1))
+	makeSeatButton(body, 0, Vector2.new(0.5, 0.165), Vector2.new(0.3, 0.12))
 
 	-- 날개석 라벨 (팀 아님: 순위가 바뀌면 서열대로 자리가 자동 교체된다)
 	local left = Seats.Wings.Left

@@ -417,6 +417,8 @@ Config.Brand = {
 	UseThroneOwnerFallback = true, -- 별풍선 1위가 없으면(전원 0개) 대표석 주인 이름 사용
 
 	-- 대표석 상단 네온 간판 (CenterThrone 기준 상대 위치, 앞면이 관객 쪽)
+	-- (2026-12-17) 관객 카메라에서 가운데 벽 별풍선 후원 순위판 앞을 가려서 세우지 않는다 (회사명은 순위판 타이틀에 그대로 나온다)
+	ShowThroneSign = false,
 	ThroneSignName = "CompanySign",
 	ThroneSignOffset = CFrame.new(0, 10.7, 4.5),
 	ThroneSignSize = Vector3.new(16, 2.6, 0.4),
@@ -2120,14 +2122,15 @@ Config.Settings = {
 -- ============================================================
 
 Config.WallBoards = {
-	ExcelSize = Vector3.new(60, 25, 1), -- 가운데 벽 ExcelBoard 크기 (가운데 벽 88 x 36)
+	-- (2026-12-17) 가운데는 예전(60 x 25)의 2/3, 좌우는 예전(벽의 0.7 x 0.74)의 절반. 글씨가 흐려지지 않게 PixelsPerStud는 그만큼 올린다
+	ExcelSize = Vector3.new(40, 50 / 3, 1), -- 가운데 벽 ExcelBoard 크기 (가운데 벽 88 x 36)
 	ExcelCenterY = 21, -- 바닥 쪽은 BJ들에게 가리니 위로 올린다
-	ExcelPixelsPerStud = 16,
+	ExcelPixelsPerStud = 24,
 	-- 좌우 벽 순위판: 벽(SigScreenLeft/Right) 안에서 차지하는 비율
-	SideWidthScale = 0.7,
-	SideHeightScale = 0.74,
+	SideWidthScale = 0.35,
+	SideHeightScale = 0.37,
 	SideCenterYScale = 0.42, -- 위에서부터 (0.5 = 정가운데)
-	SidePixelsPerStud = 14,
+	SidePixelsPerStud = 28,
 	RefreshSeconds = 2,
 	TierTitle = "직급 서열표",
 	PlaytimeTitle = "방송 참여 순위",
