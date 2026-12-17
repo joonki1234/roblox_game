@@ -127,3 +127,13 @@
 - 로비 역할 선택 아이콘: 시청자 = T_MCU_Ranks_mafia_ranks_10 (TierIntern), BJ = T_MCU_Ranks_mafia_ranks_4 (RankTop).
 - 선물하기: 새 `GiftUI` (화면 94% x 92%). 왼쪽 BJ 지목 목록(스크롤, 최대 3명), 오른쪽 [시그니처]/[아이템] 탭 + 3열 큰 카드 그리드(스크롤),
   아래 후원 멘트 · 합계 · [선물하기]. ShopUI의 Gift 탭/OpenShop("Gift")은 모두 GiftUI로 연다.
+
+## 벽 순위판 크기 · 멘트 창 · 대표석 라벨 · 시그별 춤 (2026-12-17)
+
+- 가운데 벽 순위판 앞에 겹쳐 보이던 박스 제거: 예전 크기(36x18)로 남아 있던 ExcelBoard 네온 프레임(BoardFrame1~4)과 대표석 위 "OO상사" 간판(`Config.Brand.ShowThroneSign = false`). 회사명은 순위판 타이틀에 그대로 나온다.
+- 크기: 가운데 별풍선 후원 순위 = 예전의 2/3 (40 x 16.7), 좌·우 벽 순위판 = 예전의 절반 (벽의 0.35 x 0.37). PixelsPerStud를 올려 글씨 선명도는 유지.
+- 시그 선물 멘트 창: 고정 크기 대신 멘트 글자 크기(TextService:GetTextSize)에 맞춰 창을 계산. 등장은 UIScale 팝.
+- 좌석 선택 대표석 버튼: 글자를 금색 테두리 안쪽으로 모으고 밝은 크림색 + 진한 외곽선.
+- 시그 15종(일반 11 + 프리미엄 4) 모두 서로 다른 춤 (`SigCatalog`): 링링 Dance1 / 곶감 Baby / L을 가져가 Dance2 / 샤넬 Swan / 줴줴이야 Floss / 모찌송 Dorky /
+  BAD Break / 파라파라 Line / 터미널 리믹스 Air / 최악의 세대 Hype / 물만난 광어 Dolphin / 로열 다이아몬드 Fancy Feet / 황금 황제 Top Rock / 네온 갤럭시 퀸 Twirl / 대표님 그랜드 피날레 Side to Side.
+  새로 넣은 6종은 공식 이모트에서 꺼낸 Roblox(Creator 1) Animation ID. 예비: Dance3 · Monkey · Robot (`SigCatalog.SpareDances`).

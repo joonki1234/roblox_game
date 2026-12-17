@@ -64,6 +64,17 @@ local AIR = anim(10713957138) -- Emote_AirDance
 local DOLPHIN = anim(10714068222) -- Emote_DolphinDance
 local HYPE = anim(10714369624) -- Hype Dance
 local SWAN = anim(10714352930) -- Swan Dance
+-- (2026-12-17) 시그마다 춤이 겹치지 않게 공식 댄스 이모트 6종 추가. 이모트 에셋(타입 61)을 받아 안의 Animation ID를 꺼내고,
+-- economy API로 제작자 Roblox(Creator Id 1)·에셋 타입 24(Animation)를 확인했다. ("... Face" 이름도 몸 전체 + 표정 모션이다)
+local ROBOT = anim(10714392151) -- Emote_Robot (이모트 3576721660)
+local TWIRL = anim(10714293450) -- Twirl (이모트 3716633898)
+local MONKEY = anim(10714388352) -- Monkey (이모트 3716636630)
+local SIDE = anim(10714366910) -- Side to Side (이모트 3762641826)
+local TOPROCK = anim(10714336041) -- Top Rock (이모트 3570535774)
+local FANCY = anim(10714076981) -- Emote_FancyFeet (이모트 3934988903)
+
+-- 시그 15종(일반 11 + 프리미엄 4)은 모두 서로 다른 춤을 쓴다. 남는 춤(DANCE3·MONKEY·ROBOT)은 새 시그용 예비.
+SigCatalog.SpareDances = { DANCE3, MONKEY, ROBOT } :: { string }
 
 local DEFAULTS = {
 	Common = { Duration = 12, Vfx = "CommonPulse", Fallback = DANCE1 },
@@ -137,7 +148,7 @@ SigCatalog.List = {
 	sig({ Id = "sig_jwejwe", Name = "줴줴이야", AudioName = "줴줴이야", Rarity = "Rare", Balloons = 800, Bpm = 130, Anim = FLOSS, Speed = 1.1,
 		Color = rgb(255, 80, 140), Color2 = rgb(255, 220, 90), Pattern = "Chase",
 		Announce = "줴줴이야 800개! 신나게 흔들어", Lines = { "줴줴이야~ ㅋㅋㅋ", "{name}님 텐션 미쳤다" }, Desc = "신나게 흔드는 중독 시그" }),
-	sig({ Id = "sig_mochi", Name = "모찌송", AudioName = "모찌송", Rarity = "Rare", Balloons = 1000, Bpm = 118, Anim = BABY, Speed = 1.05,
+	sig({ Id = "sig_mochi", Name = "모찌송", AudioName = "모찌송", Rarity = "Rare", Balloons = 1000, Bpm = 118, Anim = DORKY, Speed = 1.05,
 		Color = rgb(255, 200, 225), Color2 = rgb(200, 255, 230), Pattern = "Wave",
 		Announce = "모찌송 1,000개! 말랑말랑 시그", Lines = { "모찌모찌 ㅎㅎ", "{name}님 말랑 귀여움" }, Desc = "말랑말랑 귀여운 시그" }),
 
@@ -163,19 +174,19 @@ SigCatalog.List = {
 	-- ===================== Premium (로벅스 전용, 가챠 제외) =====================
 	-- 등급 표기는 Mythic(신화) 테이블을 그대로 쓰되 Premium = true. 전용 "Royal" 5면 LED 패턴 + 콤보 댄스 + 후원·기여도 보너스
 	-- (Config.Monetization.PremiumSig). 곡은 Config.Audio.SigMusic.Premium.
-	sig({ Id = "sig_royal_diamond", Name = "로열 다이아몬드", Rarity = "Mythic", Premium = true, Balloons = 120000, Bpm = 128, Anim = HYPE, Speed = 1.05,
+	sig({ Id = "sig_royal_diamond", Name = "로열 다이아몬드", Rarity = "Mythic", Premium = true, Balloons = 120000, Bpm = 128, Anim = FANCY, Speed = 1.05,
 		Combo = { HYPE, FLOSS, AIR, BREAK }, ComboSeconds = 3.2, Duration = 18,
 		Color = rgb(120, 230, 255), Color2 = rgb(255, 255, 255), Pattern = "Royal", Vfx = "PremiumRoyal",
 		Announce = "로열 다이아몬드!!! 다이아가 쏟아진다!!", Lines = { "다이아 시그 실화냐!!!", "{name}님 다이아 수저 인증" }, Desc = "로벅스 전용 · 다이아 빛 5면 LED와 4단 콤보 댄스" }),
-	sig({ Id = "sig_golden_emperor", Name = "황금 황제", Rarity = "Mythic", Premium = true, Balloons = 150000, Bpm = 110, Anim = SWAN, Speed = 1,
+	sig({ Id = "sig_golden_emperor", Name = "황금 황제", Rarity = "Mythic", Premium = true, Balloons = 150000, Bpm = 110, Anim = TOPROCK, Speed = 1,
 		Combo = { SWAN, HYPE, DOLPHIN, LINE }, ComboSeconds = 3.6, Duration = 18,
 		Color = rgb(255, 200, 50), Color2 = rgb(255, 245, 210), Pattern = "Royal", Vfx = "PremiumRoyal",
 		Announce = "황금 황제 즉위!!! 전원 무릎 꿇어!!", Lines = { "황제 폐하 납시오!!!", "{name} 황제 만세!!" }, Desc = "로벅스 전용 · 황금 5면 LED와 황제 콤보 댄스" }),
-	sig({ Id = "sig_neon_galaxy", Name = "네온 갤럭시 퀸", Rarity = "Mythic", Premium = true, Balloons = 130000, Bpm = 132, Anim = AIR, Speed = 1.1,
+	sig({ Id = "sig_neon_galaxy", Name = "네온 갤럭시 퀸", Rarity = "Mythic", Premium = true, Balloons = 130000, Bpm = 132, Anim = TWIRL, Speed = 1.1,
 		Combo = { AIR, DOLPHIN, FLOSS, HYPE }, ComboSeconds = 3.0, Duration = 18,
 		Color = rgb(170, 80, 255), Color2 = rgb(80, 220, 255), Pattern = "Royal", Vfx = "PremiumRoyal",
 		Announce = "네온 갤럭시 퀸 강림!!! 은하가 춤춘다!!", Lines = { "갤럭시 퀸 등장!!!", "{name}님 우주 최강 비주얼" }, Desc = "로벅스 전용 · 은하 5면 LED와 갤럭시 콤보 댄스" }),
-	sig({ Id = "sig_ceo_finale", Name = "대표님 그랜드 피날레", Rarity = "Mythic", Premium = true, Balloons = 200000, Bpm = 140, Anim = HYPE, Speed = 1.1,
+	sig({ Id = "sig_ceo_finale", Name = "대표님 그랜드 피날레", Rarity = "Mythic", Premium = true, Balloons = 200000, Bpm = 140, Anim = SIDE, Speed = 1.1,
 		Combo = { HYPE, BREAK, AIR, SWAN, FLOSS, DOLPHIN }, ComboSeconds = 2.8, Duration = 20,
 		Color = rgb(255, 120, 200), Color2 = rgb(255, 205, 60), Pattern = "Royal", Vfx = "PremiumRoyal",
 		Announce = "대표님 그랜드 피날레!!! 20만개!!! 스튜디오 폭발!!!", Lines = { "피날레다!!! 전원 기립!!!", "{name} 대표님 레전드 갱신!!" }, Desc = "로벅스 전용 최상위 · 풀 5면 LED 쇼와 6단 피날레 댄스" }),
