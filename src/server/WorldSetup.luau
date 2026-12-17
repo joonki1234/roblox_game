@@ -16,6 +16,7 @@
 
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -101,6 +102,7 @@ local function applyLighting()
 	Lighting.FogEnd = spec.FogEnd
 	Lighting.EnvironmentDiffuseScale = spec.EnvironmentDiffuseScale
 	Lighting.EnvironmentSpecularScale = spec.EnvironmentSpecularScale
+	Lighting.ExposureCompensation = spec.ExposureCompensation
 
 	-- 기본값만 넣는다. 시그 테마에 따른 세기/색조 변화는 클라이언트 StudioLEDController가 로컬로 조정한다.
 	local bloom = ensureEffect("BloomEffect", Config.Studio.BloomName) :: BloomEffect
@@ -377,7 +379,7 @@ local function addLightRig(rig: BasePart, floor: BasePart, folder: Folder)
 			NumberSequenceKeypoint.new(1, Config.Studio.Comfort.BeamTransparency[2]),
 		})
 		beam.Width0 = 0.8
-		beam.Width1 = 7
+		beam.Width1 = Config.Studio.Comfort.BeamWidth
 		beam.FaceCamera = true
 		beam.Segments = 1
 		beam.Parent = fixture
@@ -493,6 +495,55 @@ end
 -- ============================================================
 
 -- 누락된 파트만 생성하고 장식/조명을 적용한 뒤, Name -> Part 매핑을 돌려준다.
+-- 템플릿 Baseplate(격자 Texture)가 스튜디오 바닥 위로 비치지 않게 텍스처를 떼고 어둡게 칠한다
+local function tameBaseplate()
+	local spec = Config.Studio.Baseplate
+	local base = Workspace:FindFirstChild(spec.Name)
+	if base and base:IsA("BasePart") then
+		for _, child in base:GetChildren() do
+			if child:IsA("Texture") or child:IsA("Decal") then
+				child:Destroy()
+			end
+		end
+		base.Color = spec.Color
+		base.Material = spec.Material
+		base.TopSurface = Enum.SurfaceType.Smooth
+		base.BottomSurface = Enum.SurfaceType.Smooth
+	end
+end
+
+-- 캐릭터 보조광 + 최대 줌 거리 (아바타가 시커멓게 보이지 않게, 줌아웃으로 스튜디오 밖이 보이지 않게)
+local function setupPlayerView()
+	local fill = Config.Studio.CharacterFillLight
+	local function onCharacter(character: Model)
+		local root = character:WaitForChild("HumanoidRootPart", 10)
+		if not (root and root:IsA("BasePart")) or root:FindFirstChild(fill.Name) then
+			return
+		end
+		local att = Instance.new("Attachment")
+		att.Name = fill.Name
+		att.Position = Vector3.new(0, 1.5, -2.5) -- 얼굴 앞쪽 위
+		att.Parent = root
+		local light = Instance.new("PointLight")
+		light.Brightness = fill.Brightness
+		light.Range = fill.Range
+		light.Color = fill.Color
+		light.Shadows = false
+		light.Parent = att
+	end
+	local function onPlayer(player: Player)
+		player.CameraMaxZoomDistance = Config.Studio.CameraMaxZoom
+		player.CharacterAdded:Connect(onCharacter)
+		if player.Character then
+			task.spawn(onCharacter, player.Character)
+		end
+	end
+	Players.PlayerAdded:Connect(onPlayer)
+	for _, p in Players:GetPlayers() do
+		onPlayer(p)
+	end
+end
+
 function WorldSetup.EnsureParts(): { [string]: BasePart }
 	-- 예전 단계에서 자동 생성하던 파트(MainBooth, 뒤편 3면 스크린 시절의 LeftScreen/RightScreen)는 새 LED 벽과 겹치므로 치운다.
 	for _, retired in Config.RetiredParts do
@@ -525,6 +576,8 @@ function WorldSetup.EnsureParts(): { [string]: BasePart }
 	end
 
 	applyLighting()
+	tameBaseplate()
+	setupPlayerView()
 	ensureDecor(parts)
 	ensureSpawn()
 

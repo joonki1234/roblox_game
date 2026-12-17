@@ -143,6 +143,8 @@ local function ensureGui(boothPart: BasePart): Frame
 	gui.Face = Enum.NormalId.Front
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = Config.WallBoards.ExcelPixelsPerStud
+	gui.LightInfluence = 0 -- 조명·스포트라이트에 하얗게 날아가지 않게 (2026-12-17)
+	gui.Brightness = 1
 	gui.Parent = boothPart
 
 	local body = Instance.new("Frame")
@@ -189,7 +191,13 @@ local function refresh()
 			rowState.Cells.Status.Text = status
 			rowState.Row.Visible = true
 		else
-			rowState.Row.Visible = false
+			-- (2026-12-17) 빈 순위도 줄을 남겨 둔다 (한두 명일 때 판 전체가 하얀 빈칸으로 보이지 않게)
+			rowState.Cells.Rank.Text = tostring(i)
+			rowState.Cells.Tier.Text = ""
+			rowState.Cells.Name.Text = "-"
+			rowState.Cells.Balloons.Text = ""
+			rowState.Cells.Status.Text = ""
+			rowState.Row.Visible = true
 		end
 	end
 

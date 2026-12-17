@@ -186,16 +186,24 @@ Config.Studio = {
 	},
 
 	-- 어두운 실내 스튜디오 조명 (배경은 더 어둡게 눌러 네온·스크린과의 대비를 또렷하게)
+	-- (2026-12-17) 게시 후 플레이에서 아바타가 실루엣처럼 시커멓게 보였다: 실내 기본광(Ambient)을 올리고 캐릭터 보조광을 단다
 	Lighting = {
 		ClockTime = 0,
-		Brightness = 0.4,
-		Ambient = Color3.fromRGB(20, 16, 28),
-		OutdoorAmbient = Color3.fromRGB(12, 10, 18),
+		Brightness = 1,
+		Ambient = Color3.fromRGB(110, 100, 125),
+		OutdoorAmbient = Color3.fromRGB(95, 85, 110),
 		FogColor = Color3.fromRGB(10, 6, 16),
 		FogEnd = 600,
-		EnvironmentDiffuseScale = 0.2,
+		EnvironmentDiffuseScale = 0.6,
 		EnvironmentSpecularScale = 0.6,
+		ExposureCompensation = 0.25,
 	},
+	-- 캐릭터마다 몸 앞에 다는 은은한 보조광 (그림자 없음). 어두운 무대에서도 얼굴·옷이 보이게 한다
+	CharacterFillLight = { Brightness = 1.4, Range = 9, Color = Color3.fromRGB(255, 240, 230), Name = "StudioFillLight" },
+	-- 템플릿 Baseplate의 격자 Texture가 스튜디오 바닥(윗면 0.05) 위로 비쳐 보였다: 텍스처를 떼고 어두운 무광으로 칠한다
+	Baseplate = { Name = "Baseplate", Color = Color3.fromRGB(10, 9, 16), Material = Enum.Material.SmoothPlastic },
+	-- 줌아웃하면 카메라가 천장 조명 빔 사이로 빠져 화면이 하얗게 덮였다: 최대 줌 거리를 스튜디오 안으로 묶는다
+	CameraMaxZoom = 32,
 	-- 눈부심 완화: Bloom 세기·번짐 크기를 낮추고 Threshold를 올려 정말 밝은 부분만 은은하게 번지게 한다.
 	Bloom = { Intensity = 0.4, Size = 18, Threshold = 0.95 },
 	ColorCorrection = { Brightness = -0.03, Contrast = 0.2, Saturation = 0.1, TintColor = Color3.fromRGB(255, 255, 255) },
@@ -206,7 +214,8 @@ Config.Studio = {
 		LEDFloor = 0.08, -- 패턴이 꺼진 순간의 최소 밝기 (0~1)
 		ScreenGuiBrightness = 1.1, -- 좌우 LED 벽·통제실 모니터 SurfaceGui 밝기 (이전 1.6~1.8)
 		SignGuiBrightness = 1.3, -- 회사 간판·좌석 명패 SurfaceGui 밝기 (이전 2)
-		BeamTransparency = { 0.55, 0.92 } :: { number }, -- 스포트라이트 빔 시작/끝 투명도 (이전 0.35/0.85)
+		BeamTransparency = { 0.8, 0.97 } :: { number }, -- 스포트라이트 빔 시작/끝 투명도 (2026-12-17 화면을 하얗게 덮어 더 낮춤, 이전 0.55/0.92)
+		BeamWidth = 3.5, -- 빔 바닥 쪽 폭 (이전 7)
 		CeilingPanelTransparency = 0.35, -- 천장 LED 패널 투명도 (이전 0.15)
 		StrobeOffRatio = 0.25, -- Strobe 패턴 꺼짐 순간 스포트라이트 밝기 비율
 	},
